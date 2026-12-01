@@ -184,7 +184,27 @@ GROUPS = {
               lambda n: n == "health_check"),
     "evolve": (("evolu", "amelior", "ameliore", "competence", "apprend", "progress"),
                lambda n: n.startswith("evol")),
+    # anciens outils « toujours envoyés » : chargés seulement quand la demande en parle
+    "fichiers": (("fichier", "dossier", "document", "pdf", "word", "excel", "powerpoint", "docx", "xlsx", "txt", "telecharg",
+                  "bureau", "lis ", "lire", "ecris", "enregistre", "sauvegarde", "resume", "index", "cherche dans", "trouve"),
+                 lambda n: n in ("find_files", "list_dir", "read_file", "write_file", "search_in_files", "summarize_file",
+                                 "index_now", "index_status")),
+    "ecran": (("ecran", "clique", "clic", "tape", "souris", "clavier", "fenetre", "regarde", "vois", " mains", "ma main", "geste", "pilote",
+               "autopilot", "fais-le", "remplis", "formulaire", "bouton"),
+              lambda n: n in ("screen_look", "screen_task", "screen_stop", "keyboard", "mouse", "hand_control")),
+    "taches": (("tache", "rappel", "rappelle", "pause", "briefing", "a faire", "todo", "noublie", "oublie pas", "demain", "programme du jour"),
+               lambda n: n in ("task_add", "task_done", "tasks_list", "remind", "reminder_remove", "reminders_list", "pause_set", "briefing")),
+    "competences": (("competence", "skill", "apprends a", "cree un outil", "supprime la competence"),
+                    lambda n: n in ("create_skill", "delete_skill", "list_skills")),
+    "activite": (("activite", "temps passe", "temps sur", "qu'ai-je fait", "qu ai je fait", "productiv"),
+                 lambda n: n == "activity_today"),
+    "commande": (("commande", "powershell", "terminal", "script", "installe", "desinstalle", "processus", "redemarre", "eteins"),
+                 lambda n: n == "run_command"),
 }
+
+MORE_TOOLS = ("plus_d_outils", "Si l'outil nécessaire n'est pas dans ta liste (fichiers, écran, clavier/souris, tâches, rappels, "
+              "compétences, commandes, téléphone, mails, agenda, missions…), appelle ceci : tous les outils te seront donnés.",
+              {"type": "object", "properties": {}, "required": []})
 
 
 def _plain(s):
@@ -192,12 +212,24 @@ def _plain(s):
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
 
 
-def select_tools(messages):
-    """Envoie seulement les outils utiles (requêtes plus légères = plus rapides, limites Groq respectées)."""
+def select_tools(messages, all_tools=False):
+    """Envoie seulement les outils utiles : un noyau + les groupes cités dans la demande + « plus_d_outils » en secours
+    (requêtes plus légères = plus rapides, moins de quota, pas d'erreur « requête trop grosse »)."""
+    if all_tools:
+        return list(tools.SPECS)
     recent = " ".join(_plain(m["content"]) for m in messages if m.get("role") == "user" and isinstance(m.get("content"), str))[-1500:]
     special = [f for _, (kw, f) in GROUPS.items()]
     wanted = [f for kw, f in GROUPS.values() if any(k in recent for k in kw)]
-    return [s for s in tools.SPECS if not any(f(s[0]) for f in special) or any(f(s[0]) for f in wanted)]
+    picked = [s for s in tools.SPECS if not any(f(s[0]) for f in special) or any(f(s[0]) for f in wanted)]
+    return picked + [MORE_TOOLS] if len(picked) < len(tools.SPECS) else picked
+
+
+def _exec(st, c):
+    """Exécute un outil ; « plus_d_outils » débloque toute la liste pour la suite de la demande."""
+    if c["name"] == "plus_d_outils":
+        st["all_tools"] = True
+        return "Tous les outils sont maintenant disponibles : utilise celui qu'il faut."
+    return tools.execute(c["name"], c["args"])
 
 
 def _claude_tools():
@@ -229,7 +261,7 @@ def _call_model(st):
         text = " ".join(b.text for b in r.content if b.type == "text").strip()
     elif st["backend"].startswith("oa:"):
         p = next((x for x in providers.load() if x["id"] == st["backend"][3:]), None)
-        specs = select_tools(st["messages"])
+        specs = select_tools(st["messages"], st.get("all_tools"))
         otools = [{"type": "function", "function": {"name": n, "description": d, "parameters": s}} for n, d, s in specs]
         msg = providers.call(p, [{"role": "system", "content": system_prompt()}] + st["messages"], otools)
         msg = {k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")}
@@ -274,7 +306,7 @@ def _loop(st):
     while True:
         safe = [c for c in st["queue"] if not (CONFIRM and c["name"] in tools.DANGEROUS and not c.get("approved"))]
         if len(safe) > 1 and len(safe) == len(st["queue"]):   # aucun à valider : tout en même temps
-            for c, out in run_parallel(st["queue"], lambda c: (c, tools.execute(c["name"], c["args"]))):
+            for c, out in run_parallel(st["queue"], lambda c: (c, _exec(st, c))):
                 st["log"].append(f"{c['name']} → {out[:160]}")
                 st["results"].append((c, out))
             st["queue"] = []
@@ -286,7 +318,7 @@ def _loop(st):
                 return {"confirm": {"id": pid, "tool": c["name"], "args": c["args"]},
                         "log": st["log"], "backend": st["backend"]}
             st["queue"].pop(0)
-            out = tools.execute(c["name"], c["args"])
+            out = _exec(st, c)
             st["log"].append(f"{c['name']} → {out[:160]}")
             st["results"].append((c, out))
         if st["results"]:
@@ -429,7 +461,7 @@ def delegate(task: str, level: str = "simple", allowed=None, max_rounds=8):
                 return c, "Refusé : un sous-agent ne peut pas faire d'action sensible."
             if allowed is not None and c["name"] not in allowed:
                 return c, "Outil non autorisé pour ce rôle. Outils permis : " + (", ".join(sorted(allowed)) or "aucun")
-            return c, tools.execute(c["name"], c["args"])
+            return c, _exec(st, c)
         try:
             text = _call_model(st)
             while text is None:
