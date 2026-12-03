@@ -24,3 +24,6 @@ python-docx
 openpyxl
 python-pptx
 fpdf2
+# atelier de code (python_run)
+pandas
+matplotlib
