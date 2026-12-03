@@ -45,10 +45,20 @@ def check_and_apply(restart=True):
         if sha == current():
             STATE["status"] = "à jour"
             return False
+        try:
+            bad = json.loads((BASE / "data" / "bad_versions.json").read_text(encoding="utf-8"))
+        except Exception:
+            bad = []
+        if sha in bad:
+            STATE["status"] = f"version {sha[:7]} écartée (empêchait Jarvis de démarrer)"
+            return False
         z = httpx.get(f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}", timeout=300,
                       follow_redirects=True)
         z.raise_for_status()
         before = _req_hash()
+        bdir = BASE / "data" / "update_backup" / sha
+        shutil.rmtree(BASE / "data" / "update_backup", ignore_errors=True)   # on ne garde que la dernière
+        changed, new = [], []
         with zipfile.ZipFile(io.BytesIO(z.content)) as zf:
             root = zf.namelist()[0].split("/")[0] + "/"
             for name in zf.namelist():
@@ -59,8 +69,20 @@ def check_and_apply(restart=True):
                 if name.endswith("/"):
                     dest.mkdir(parents=True, exist_ok=True)
                 else:
+                    data = zf.read(name)
+                    if dest.exists() and dest.read_bytes() == data:
+                        continue
+                    if dest.exists():   # sauvegarde pour un retour en arrière par le gardien
+                        (bdir / rel).parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(dest, bdir / rel)
+                    else:
+                        new.append(rel)
+                    changed.append(rel)
                     dest.parent.mkdir(parents=True, exist_ok=True)
-                    dest.write_bytes(zf.read(name))
+                    dest.write_bytes(data)
+        bdir.mkdir(parents=True, exist_ok=True)
+        (bdir.parent / "last.json").write_text(json.dumps({"from": current(), "to": sha, "t": time.time(),
+                                                           "files": changed, "new": new}), encoding="utf-8")
         try:
             import repair
             repair.reapply()   # garde les auto-réparations locales encore valables

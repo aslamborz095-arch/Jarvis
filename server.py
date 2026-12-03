@@ -581,6 +581,12 @@ def hands_set(request: Request, p: Hands, x_jarvis_token: str = Header("")):
     return {"reply": hands_native.hand_control(p.on), **hands_native.STATE}
 
 
+@app.get("/api/ping")
+def ping():
+    """Signe de vie pour le gardien (sans code d'accès, ne révèle rien)."""
+    return {"ok": True}
+
+
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 
 if __name__ == "__main__":
@@ -590,6 +596,7 @@ if __name__ == "__main__":
     if os.getenv("AUTO_UPDATE", "true").lower() == "true":
         updater.start_background()
     brain.warmup()
+    threading.Timer(30, lambda: __import__("watchdog").install()).start()   # gardien : relance + retour en arrière
     import memory_ext, proactive
     memory_ext.start_background()
     proactive.start()
