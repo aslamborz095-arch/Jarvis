@@ -16,7 +16,8 @@ MAX_STEPS = 8
 # En arrière-plan, sans l'utilisateur : lecture, préparation et brouillons seulement (rien n'est envoyé ni cliqué)
 SAFE = {"web_search", "fetch_url", "recall", "read_file", "list_dir", "system_status", "gmail_read", "gmail_search",
         "gmail_draft", "calendar_list", "tasks_list", "task_add", "reminders_list", "remind", "remember", "briefing",
-        "phone_status", "phone_notifications", "performance_report", "project_recall", "project_note"}
+        "phone_status", "phone_notifications", "performance_report", "project_recall", "project_note",
+        "python_run", "create_document", "search_in_files", "summarize_file", "find_files"}
 
 
 def _allowed():
@@ -118,7 +119,7 @@ def _worker():
         else:
             final = brain.delegate("Rédige le LIVRABLE FINAL de cette mission pour l'utilisateur : le contenu concret et complet "
                                    "(pas un renvoi vers un mail ou un brouillon), clair, sans remplissage, 2500 caractères max. "
-                                   "N'affirme jamais avoir envoyé ou enregistré quoi que ce soit (fichier, mail) : seul ce texte est livré.\nObjectif : "
+                                   "N'affirme un envoi ou un fichier enregistré que si une étape l'a réellement fait (« Document créé : chemin ») et donne alors ce chemin.\nObjectif : "
                                    + todo["goal"] + "\nRésultats des étapes :\n" + "\n".join(f"- {x['do']} → {x['result'][:1200]}" for x in todo["steps"]),
                                    "complex", allowed=set())
             final = final.split("] ", 1)[-1]

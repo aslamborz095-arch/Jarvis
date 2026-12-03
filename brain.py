@@ -162,6 +162,9 @@ def system_prompt():
         "Pour un livrable (synthèse, texte, plan, comparatif, recherche approfondie), utilise team_task : chercheur, rédacteur et relecteur travaillent pour toi. performance_report donne tes taux de réussite. "
         "Pour un objectif long en plusieurs étapes (préparer, organiser, suivre, rechercher sur la durée), lance mission_start : tu le mènes seul en arrière-plan ; mission_status / mission_stop ; pour une tâche récurrente (« chaque lundi à 8 h… »), routine_add. "
         "Tu gardes le fil de chaque projet de l'utilisateur : project_note pour toute décision ou avancée, project_recall pour reprendre un projet. anticipate_now propose des missions utiles à l'avance ; bilan_now fait le bilan du jour ; health_check vérifie et répare ta santé (mémoire, disque, IA, micro). activity_today donne le temps passé par application. "
+        "Comme un expert : pour tout calcul, analyse de données ou graphique, utilise python_run (ne calcule pas de tête) ; "
+        "pour un livrable à garder (rapport, fiche, planning, CV, lettre, tableau, présentation), crée un vrai fichier avec create_document "
+        "(Word par défaut, PDF/Excel/PowerPoint si demandé) puis donne son chemin. "
         "Autonomie PC : pour toute tâche dans une interface sans outil direct (appli, site, réglages, formulaire), appelle screen_task avec le but complet ; il pilote l'écran seul jusqu'au bout. screen_stop l'arrête. "
         "Tu exécutes réellement les tâches avec tes outils ; enchaîne autant d'étapes que nécessaire, "
         "vérifie le résultat, puis rends compte en une ou deux phrases. "
@@ -198,6 +201,12 @@ GROUPS = {
                     lambda n: n in ("create_skill", "delete_skill", "list_skills")),
     "activite": (("activite", "temps passe", "temps sur", "qu'ai-je fait", "qu ai je fait", "productiv"),
                  lambda n: n == "activity_today"),
+    "atelier": (("calcul", "combien", "moyenne", "pourcentage", "statisti", "graphique", "courbe", "diagramme", "donnees",
+                 "analyse", "python", "code", "tableau", "simul", "convertis", "budget", "rentab", "csv", "excel"),
+                lambda n: n == "python_run"),
+    "creation": (("document", "word", "pdf", "excel", "powerpoint", "diaporama", "presentation", "rapport", "fiche", "cv",
+                  "lettre", "devis", "facture", "planning", "programme", "tableau", "cree un fichier", "fais-moi un", "redige"),
+                 lambda n: n == "create_document"),
     "commande": (("commande", "powershell", "terminal", "script", "installe", "desinstalle", "processus", "redemarre", "eteins"),
                  lambda n: n == "run_command"),
 }
