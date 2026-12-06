@@ -589,8 +589,29 @@ def ping():
 
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 
+def _wait_port_free(port=8765, limit=90):
+    """Après une mise à jour, l'ancien Jarvis met quelques secondes à libérer le port : on attend au lieu de quitter
+    (cause de l'arrêt du 01/12 : « Errno 10048 » → les deux processus arrêtés)."""
+    import socket, time
+    for i in range(limit):
+        s = socket.socket()
+        try:
+            s.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            if i == 0:
+                print(f"[démarrage] port {port} encore occupé : attente (max {limit} s)", flush=True)
+            time.sleep(1)
+        finally:
+            s.close()
+    print(f"[démarrage] port {port} toujours occupé : un autre Jarvis tourne déjà", flush=True)
+    return False
+
+
 if __name__ == "__main__":
     import uvicorn, threading
+    if not _wait_port_free():
+        sys.exit(0)
     import hands_native
     threading.Thread(target=hands_native.fetch_model, daemon=True).start()
     if os.getenv("AUTO_UPDATE", "true").lower() == "true":
