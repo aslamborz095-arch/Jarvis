@@ -36,21 +36,53 @@ def _llm(p, tokens, fast):
     return (evolve._llm(p, tokens, fast=fast) or "").strip()
 
 
+GEMINI_IMAGE_MODELS = ("gemini-3.5-flash-image", "gemini-2.5-flash-image", "gemini-2.0-flash-preview-image-generation")
+
+
+def _gemini_image(prompt, w, h):
+    """Génération d'image par l'API Gemini (renvoie les octets, ou None si indisponible / quota)."""
+    import os, base64, httpx, providers
+    g = next((p for p in providers.available() if p["id"] == "gemini"), None)
+    key = g["key"] if g else os.getenv("GEMINI_API_KEY")
+    if not key:
+        return None
+    ratio = "1:1" if abs(w - h) < 64 else ("16:9" if w / h > 1.6 else "4:3" if w > h else "9:16" if h / w > 1.6 else "3:4")
+    for model in ([os.getenv("GEMINI_IMAGE_MODEL")] if os.getenv("GEMINI_IMAGE_MODEL") else []) + list(GEMINI_IMAGE_MODELS):
+        try:
+            r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                           params={"key": key}, timeout=120,
+                           json={"contents": [{"parts": [{"text": f"{prompt}. Aspect ratio {ratio}."}]}],
+                                 "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]}})
+            if r.status_code != 200:
+                continue
+            for part in r.json().get("candidates", [{}])[0].get("content", {}).get("parts", []):
+                data = (part.get("inlineData") or part.get("inline_data") or {}).get("data")
+                if data:
+                    return base64.b64decode(data)
+        except Exception:
+            continue
+    return None
+
+
 def generate_image(description: str, format: str = "carre"):
     """format : carre | portrait | paysage | story | banniere."""
     import httpx
     w, h = SIZES.get(_slug(format).lower().replace("-", ""), SIZES["carre"])
     prompt = _llm(PROMPT.format(d=description), 200, True).strip('"').split("\n")[0][:600] or description
-    url = (f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}"
-           f"?width={w}&height={h}&nologo=true&enhance=false&seed={random.randint(1, 10**6)}")
+    d = ROOT / "Images"
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / f"{_slug(description)[:40]}-{time.strftime('%Y%m%d-%H%M%S')}.jpg"
+    img = _gemini_image(prompt, w, h)                  # 1) Gemini (meilleure qualité, clé déjà configurée)
+    if img:
+        p.write_bytes(img)
+        return f"Image créée (Gemini) : {p}\n(lien téléphone : /api/doc/Images/{p.name})\nPrompt utilisé : {prompt}"
+    url = (f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}"   # 2) Flux gratuit
+           f"?width={w}&height={h}&model=flux&nologo=true&enhance=true&seed={random.randint(1, 10**6)}")
     last = ""
     for attempt in range(2):
         try:
             r = httpx.get(url, timeout=120, follow_redirects=True)
             if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
-                d = ROOT / "Images"
-                d.mkdir(parents=True, exist_ok=True)
-                p = d / f"{_slug(description)[:40]}-{time.strftime('%Y%m%d-%H%M%S')}.jpg"
                 p.write_bytes(r.content)
                 return f"Image créée : {p}\n(lien téléphone : /api/doc/Images/{p.name})\nPrompt utilisé : {prompt}"
             last = f"{r.status_code} {r.text[:120]}"
