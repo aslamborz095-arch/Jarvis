@@ -81,7 +81,9 @@ def generate_image(description: str, format: str = "carre"):
     last = ""
     for attempt in range(2):
         try:
-            r = httpx.get(url, timeout=120, follow_redirects=True)
+            import os
+            tok = os.getenv("POLLINATIONS_TOKEN")   # jeton gratuit (auth.pollinations.ai) : haute définition, sans filigrane
+            r = httpx.get(url, timeout=120, follow_redirects=True, headers={"Authorization": f"Bearer {tok}"} if tok else {})
             if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
                 p.write_bytes(r.content)
                 return f"Image créée : {p}\n(lien téléphone : /api/doc/Images/{p.name})\nPrompt utilisé : {prompt}"
