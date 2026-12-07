@@ -41,6 +41,75 @@ def speak(text):
     voice.speak_local(text)
 
 
+_SENT = re.compile(r"^[\s\S]*?[.!?…:](?=\s)|^[\s\S]*?\n")
+_MD = re.compile(r"\*\*|__|`+|^#+\s*|^\s*[-*•]\s+", re.M)
+TOOL_FR = {"web_search": "RECHERCHE WEB", "fetch_url": "LECTURE PAGE", "deep_research": "RECHERCHE", "read_file": "LECTURE FICHIER",
+           "python_run": "CALCUL", "create_document": "DOCUMENT", "generate_image": "IMAGE", "create_webpage": "SITE",
+           "memory_search": "MÉMOIRE", "skill_get_weather": "MÉTÉO"}
+
+
+class LiveSpeaker:
+    """Réponse du mot d'éveil en direct : texte poussé à l'écran au fil de l'eau, voix qui démarre dès la 1re phrase.
+    Les phrases arrivées pendant qu'il parle sont dites d'un bloc ensuite (moins de coupures entre phrases)."""
+
+    def __init__(self):
+        self.buf, self.said, self.spoken, self.done = "", 0, False, False
+        self.cv = threading.Condition()
+        self.last_push = 0.0
+        self.th = threading.Thread(target=self._run, daemon=True)
+        self.th.start()
+
+    def event(self, ev):
+        t = ev.get("t")
+        with self.cv:
+            if t == "delta":
+                self.buf += ev["text"]
+                self.cv.notify()
+            elif t == "reset" and not self.spoken:
+                self.buf, self.said = "", 0
+            elif t == "tool":
+                push("state", state="thinking", label=TOOL_FR.get(ev["name"], ev["name"].replace("_", " ").upper()))
+        if t == "delta" and time.time() - self.last_push > 0.4:
+            self.last_push = time.time()
+            push("live", text=_MD.sub("", self.buf))
+
+    def _take(self):
+        rest = self.buf[self.said:]
+        if self.done:
+            self.said = len(self.buf)
+            return rest
+        end = 0
+        while True:
+            m = _SENT.match(rest[end:])
+            if not m:
+                break
+            end += m.end()
+        self.said += end
+        return rest[:end]
+
+    def _run(self):
+        while True:
+            with self.cv:
+                chunk = self._take()
+                while not _MD.sub("", chunk).strip() and not self.done:
+                    self.cv.wait(0.5)
+                    chunk += self._take()
+                if not _MD.sub("", chunk).strip() and self.done:
+                    return
+            self.spoken = True
+            push("state", state="speaking")
+            speak(_MD.sub("", chunk).strip())
+
+    def finish(self, full=""):
+        """Fin du flux : dit le reste puis attend la fin de la voix. Rien reçu en direct → dit la réponse finale."""
+        with self.cv:
+            if not self.buf.strip() and full:
+                self.buf = full
+            self.done = True
+            self.cv.notify()
+        self.th.join(timeout=180)
+
+
 def _rms(a):
     import numpy as np
     return float(np.sqrt(np.mean(a.astype(np.float32) ** 2)))
@@ -138,14 +207,19 @@ def _handle(q, noise, text=None):
             return
         for turn in range(FOLLOWUPS + 1):
             push("user", text=text)
-            res = brain.ask(text)
+            ls = LiveSpeaker()
+            try:
+                res = brain.ask_stream(text, ls.event)
+            except Exception as e:
+                res = {"reply": f"Erreur : {e}", "log": []}
             if res.get("confirm"):
+                ls.finish()
                 push("confirm", res=res)
                 speak("J'ai besoin de votre autorisation à l'écran.")
                 break
             push("reply", res=res)
             push("state", state="speaking")
-            speak(res.get("reply", ""))
+            ls.finish(res.get("reply", ""))
             if turn == FOLLOWUPS or not FOLLOWUPS:
                 break
             # conversation continue : on écoute la suite quelques secondes, sans mot d'éveil

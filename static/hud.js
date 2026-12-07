@@ -243,7 +243,7 @@ function typeOut(text, userText) {
   let i = 0;
   typer = setInterval(() => { t.data = text.slice(0, i += 2); if (i >= text.length) { clearInterval(typer); el.classList.remove("typing"); } }, 28);
 }
-let lastAsked = "";
+let lastAsked = "", lastWake = "";
 
 // ---------- Conversation mains libres ----------
 let CONV = false;
@@ -381,13 +381,17 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", generate_image: "IMAGE", create_webpage: "SITE", memory_search: "MÉMOIRE" };
-async function askLive(text) {
+  python_run: "CALCUL", create_document: "DOCUMENT", generate_image: "IMAGE", create_webpage: "SITE", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
-  const r = await fetch("/api/chat_stream", { method: "POST", headers: { "X-Jarvis-Token": TOKEN, "Content-Type": "application/json" },
-    body: JSON.stringify({ message: text }) });
+  if (form) form.append("live", "1");
+  const r = await fetch(form ? "/api/image" : "/api/chat_stream", { method: "POST",
+    headers: { "X-Jarvis-Token": TOKEN, ...(form ? {} : { "Content-Type": "application/json" }) },
+    body: form || JSON.stringify({ message: text }) });
   if (r.status === 401) { askToken(); throw new Error("auth"); }
-  if (r.status === 404 || !r.body) return { res: await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text }) }) };   // ancien serveur
+  const ct = r.headers.get("content-type") || "";
+  if (!form && (r.status === 404 || !r.body)) return { res: await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text }) }) };   // ancien serveur
+  if (!ct.includes("ndjson") || !r.body) return { res: await r.json() };
   liveStart(text);
   const rd = r.body.getReader(), dec = new TextDecoder();
   let pend = "", res = null;
@@ -403,6 +407,7 @@ async function askLive(text) {
       if (e.t === "delta") { if (!live.buf) setState("thinking", "RÉPONSE"); liveAdd(e.text); }
       else if (e.t === "reset") liveReset();
       else if (e.t === "tool") setState("thinking", TOOL_FR[e.name] || e.name.replace(/_/g, " ").toUpperCase());
+      else if (e.t === "stage") setState("thinking", e.label);
       else if (e.t === "done") res = e.res;
     }
   }
@@ -444,8 +449,8 @@ $("img-file").onchange = async () => {
   el.append(q || "Photo envoyée"); el.appendChild(im); $("feed").appendChild(el); $("feed").scrollTop = 1e9;
   lastAsked = q || "Photo"; setState("thinking", "ANALYSE"); typeOut("…", lastAsked);
   const fd = new FormData(); fd.append("file", f, f.name || "photo.jpg"); fd.append("question", q);
-  try { handle(await api("/api/image", { method: "POST", body: fd })); }
-  catch (e) { line("Erreur : " + e.message); setState(""); }
+  try { const { res, streamed } = await askLive(lastAsked, fd); handle(res, streamed && !res.confirm ? "streamed" : true); }
+  catch (e) { live.on = false; line("Erreur : " + e.message); setState(""); }
 };
 
 // ---------- Voix (entrée) : arrêt automatique quand vous vous taisez ----------
@@ -636,8 +641,12 @@ async function pollEvents() {
     if (lastEvt < 0) { lastEvt = r.last; return; }
     for (const e of r.events) {
       lastEvt = e.id;
-      if (e.type === "state") setState(e.state === "idle" ? "" : e.state);
-      if (e.type === "user") line(e.text, "user");
+      if (e.type === "state") setState(e.state === "idle" ? "" : e.state, e.label);
+      if (e.type === "live") {   // « Hey Jarvis » : texte en direct (la voix sort des haut-parleurs du PC)
+        if (!live.on) { liveStart(lastWake); live.failed = true; }   // pas de voix navigateur en double
+        live.buf = e.text; live.node.data = clean(e.text);
+      }
+      if (e.type === "user") { line(e.text, "user"); lastWake = e.text; }
       if (e.type === "reply" || e.type === "confirm") handle(e.res, false);
       if (e.type === "reminder") { line("⏰ Rappel : " + e.text); typeOut("⏰ " + e.text); }
       if (e.type === "evolve") evolveCard(e);

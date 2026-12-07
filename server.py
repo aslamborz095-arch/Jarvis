@@ -69,22 +69,20 @@ def chat(request: Request, m: Msg, x_jarvis_token: str = Header("")):
     return brain.ask(m.message)
 
 
-@app.post("/api/chat_stream")
-async def chat_stream(request: Request, m: Msg, x_jarvis_token: str = Header("")):
-    """Réponse en direct (NDJSON) : {"t":"delta","text"} au fur et à mesure, {"t":"tool","name"}, {"t":"reset"},
-    puis {"t":"done","res":{...}} identique à /api/chat."""
-    auth(x_jarvis_token, request)
+def _ndjson(work):
+    """Réponse en direct (NDJSON). work(cb) tourne dans un fil et renvoie le résultat final ;
+    cb reçoit {"t":"delta"|"tool"|"reset"|"stage",…} ; dernier évènement : {"t":"done","res":{...}}."""
     import json as _json, queue as _queue, threading as _th
     from fastapi.responses import StreamingResponse
     q = _queue.Queue()
 
-    def work():
+    def run():
         try:
-            res = brain.ask_stream(m.message, q.put)
+            res = work(q.put)
         except Exception as e:
             res = {"reply": f"Erreur : {e}", "log": [], "backend": None}
         q.put({"t": "done", "res": res})
-    _th.Thread(target=work, daemon=True).start()
+    _th.Thread(target=run, daemon=True).start()
 
     async def gen():
         while True:
@@ -94,6 +92,13 @@ async def chat_stream(request: Request, m: Msg, x_jarvis_token: str = Header("")
                 break
     return StreamingResponse(gen(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/api/chat_stream")
+async def chat_stream(request: Request, m: Msg, x_jarvis_token: str = Header("")):
+    """Comme /api/chat mais en direct : texte au fur et à mesure, outil en cours, puis {"t":"done","res"}."""
+    auth(x_jarvis_token, request)
+    return _ndjson(lambda cb: brain.ask_stream(m.message, cb))
 
 
 @app.get("/api/doc/{sub}/{name}")
@@ -108,7 +113,8 @@ def doc_file(sub: str, name: str, request: Request, t: str = "", x_jarvis_token:
 
 
 @app.post("/api/image")
-async def image(request: Request, file: UploadFile = File(...), question: str = Form(""), x_jarvis_token: str = Header("")):
+async def image(request: Request, file: UploadFile = File(...), question: str = Form(""), live: str = Form(""),
+                x_jarvis_token: str = Header("")):
     """Photo envoyée depuis l'interface (PC ou téléphone) : rangée dans Documents\\Jarvis\\Photos, décrite, puis traitée comme une demande."""
     auth(x_jarvis_token, request)
     import datetime, vision
@@ -121,16 +127,22 @@ async def image(request: Request, file: UploadFile = File(...), question: str = 
     p = d / f"photo-{datetime.datetime.now():%Y%m%d-%H%M%S}{ext if ext in ('.jpg', '.jpeg', '.png', '.webp', '.heic') else '.jpg'}"
     p.write_bytes(data)
     q = question.strip() or "Que vois-tu ?"
-    try:
-        desc = await asyncio.to_thread(vision.ask, data, "Décris précisément cette image : objets, personnes (sans les identifier), lieu, "
-                                       "tout le texte visible mot pour mot, chiffres. Puis réponds à : " + q)
-        desc = desc[0]
-    except Exception as e:
-        desc = f"(analyse impossible : {e})"
-    msg = f"{q}\n[Image envoyée, enregistrée dans {p} — analyse visuelle : {desc}]"
-    res = await asyncio.to_thread(brain.ask, msg)
-    res["image"] = str(p)
-    return res
+
+    def work(cb=None):
+        if cb:
+            cb({"t": "stage", "label": "VISION"})
+        try:
+            desc = vision.ask(data, "Décris précisément cette image : objets, personnes (sans les identifier), lieu, "
+                                    "tout le texte visible mot pour mot, chiffres. Puis réponds à : " + q)[0]
+        except Exception as e:
+            desc = f"(analyse impossible : {e})"
+        msg = f"{q}\n[Image envoyée, enregistrée dans {p} — analyse visuelle : {desc}]"
+        res = brain.ask_stream(msg, cb) if cb else brain.ask(msg)
+        res["image"] = str(p)
+        return res
+    if live:
+        return _ndjson(work)
+    return await asyncio.to_thread(work)
 
 
 @app.post("/api/confirm")
