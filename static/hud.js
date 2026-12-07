@@ -330,6 +330,21 @@ async function send(text) {
 }
 $("form").onsubmit = (e) => { e.preventDefault(); send($("input").value); $("input").value = ""; };
 
+// ---------- Photo : 📎 → choisir / prendre une photo ; la question tapée (facultative) l'accompagne ----------
+$("btn-img").onclick = () => $("img-file").click();
+$("img-file").onchange = async () => {
+  const f = $("img-file").files[0]; $("img-file").value = "";
+  if (!f) return;
+  const q = $("input").value.trim(); $("input").value = "";
+  const el = document.createElement("div"); el.className = "line user";
+  const im = document.createElement("img"); im.src = URL.createObjectURL(f); im.style.cssText = "max-width:160px;max-height:160px;border-radius:6px;display:block;margin-top:4px";
+  el.append(q || "Photo envoyée"); el.appendChild(im); $("feed").appendChild(el); $("feed").scrollTop = 1e9;
+  lastAsked = q || "Photo"; setState("thinking", "ANALYSE"); typeOut("…", lastAsked);
+  const fd = new FormData(); fd.append("file", f, f.name || "photo.jpg"); fd.append("question", q);
+  try { handle(await api("/api/image", { method: "POST", body: fd })); }
+  catch (e) { line("Erreur : " + e.message); setState(""); }
+};
+
 // ---------- Voix (entrée) : arrêt automatique quand vous vous taisez ----------
 let rec = null, chunks = [], meter = null, srec = null;
 function soloListen() {

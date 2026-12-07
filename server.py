@@ -1,3 +1,4 @@
+import asyncio
 import re
 """Serveur Jarvis : interface HUD + API (PC et téléphone)."""
 import os, sys, pathlib, tempfile
@@ -10,7 +11,7 @@ if sys.stdout is None or sys.stderr is None:
 from dotenv import load_dotenv
 load_dotenv(pathlib.Path(__file__).parent / ".env")
 
-from fastapi import FastAPI, Header, HTTPException, UploadFile, File, Request
+from fastapi import FastAPI, Header, HTTPException, UploadFile, File, Form, Request
 from fastapi.responses import FileResponse, Response, RedirectResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -66,6 +67,32 @@ def home():
 def chat(request: Request, m: Msg, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
     return brain.ask(m.message)
+
+
+@app.post("/api/image")
+async def image(request: Request, file: UploadFile = File(...), question: str = Form(""), x_jarvis_token: str = Header("")):
+    """Photo envoyée depuis l'interface (PC ou téléphone) : rangée dans Documents\\Jarvis\\Photos, décrite, puis traitée comme une demande."""
+    auth(x_jarvis_token, request)
+    import datetime, vision
+    data = await file.read()
+    if len(data) > 25 * 2**20:
+        return {"reply": "Image trop lourde (25 Mo maximum)."}
+    d = pathlib.Path.home() / "Documents" / "Jarvis" / "Photos"
+    d.mkdir(parents=True, exist_ok=True)
+    ext = (pathlib.Path(file.filename or "").suffix or ".jpg").lower()
+    p = d / f"photo-{datetime.datetime.now():%Y%m%d-%H%M%S}{ext if ext in ('.jpg', '.jpeg', '.png', '.webp', '.heic') else '.jpg'}"
+    p.write_bytes(data)
+    q = question.strip() or "Que vois-tu ?"
+    try:
+        desc = await asyncio.to_thread(vision.ask, data, "Décris précisément cette image : objets, personnes (sans les identifier), lieu, "
+                                       "tout le texte visible mot pour mot, chiffres. Puis réponds à : " + q)
+        desc = desc[0]
+    except Exception as e:
+        desc = f"(analyse impossible : {e})"
+    msg = f"{q}\n[Image envoyée, enregistrée dans {p} — analyse visuelle : {desc}]"
+    res = await asyncio.to_thread(brain.ask, msg)
+    res["image"] = str(p)
+    return res
 
 
 @app.post("/api/confirm")

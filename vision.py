@@ -29,6 +29,18 @@ def ask(img, question):
             {"type": "text", "text": q}]}])
         return r.content[0].text, (w, h)
     import providers
+    gm = next((p for p in providers.available() if p["id"] == "gemini"), None)
+    if gm:   # Gemini voit très bien les photos (texte, objets, documents)
+        try:
+            r = httpx.post(gm["base"].rstrip("/") + "/chat/completions", timeout=90,
+                           headers={"Authorization": f"Bearer {gm['key']}"},
+                           json={"model": gm["model"], "max_tokens": 1200, "messages": [{"role": "user", "content": [
+                               {"type": "text", "text": q},
+                               {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{data}"}}]}]})
+            if r.status_code == 200:
+                return r.json()["choices"][0]["message"]["content"], (w, h)
+        except Exception:
+            pass
     g = next((p for p in providers.available() if p["id"] == "groq"), None)
     gkey = g["key"] if g else os.getenv("GROQ_API_KEY")
     if gkey:
@@ -68,10 +80,23 @@ def phone_look(question: str = "Décris ce qui est affiché à l'écran du tél�
 
 
 S = {"type": "string"}
+def image_look(path: str, question: str = "Décris cette image en détail (texte visible compris)."):
+    """Analyse une image enregistrée sur le PC (photo envoyée, capture, document scanné)."""
+    import tools
+    try:
+        p = tools._path(path) if hasattr(tools, "_path") else path
+        with open(p, "rb") as f:
+            return ask(f.read(), question)[0]
+    except Exception as e:
+        return f"Image illisible : {e}"
+
+
 SPECS = [
+    ("image_look", "Analyse une image du PC (photo envoyée par l'utilisateur, capture, document scanné, ticket) : description, texte visible, réponse à une question.",
+     {"type": "object", "properties": {"path": {"type": "string"}, "question": {"type": "string"}}, "required": ["path"]}),
     ("screen_look", "Regarde l'écran du PC et répond à une question (lire, trouver un bouton, comprendre).",
      {"type": "object", "properties": {"question": S}, "required": []}),
     ("phone_look", "Regarde l'écran du téléphone (capture) et répond à une question.",
      {"type": "object", "properties": {"question": S}, "required": []}),
 ]
-FUNCS = {"screen_look": screen_look, "phone_look": phone_look}
+FUNCS = {"image_look": image_look, "screen_look": screen_look, "phone_look": phone_look}

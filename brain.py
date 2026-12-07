@@ -157,7 +157,8 @@ def system_prompt():
         "Pour « rappelle-moi » ponctuel, utilise remind ; pour une pause écran selon le temps passé devant le PC, pause_set ; pour « fais le point / briefing », utilise briefing. "
         "Tu apprends en continu : recall pour chercher dans ta mémoire longue ; si une tâche revient souvent ou qu'il te manque un outil, "
         "propose puis crée une compétence avec create_skill (l'utilisateur la valide). "
-        "Tu as des yeux : screen_look (écran du PC) et phone_look (écran du téléphone) quand il faut voir une image, une vidéo ou une interface. "
+        "Tu as des yeux : screen_look (écran du PC) et phone_look (écran du téléphone) quand il faut voir une image, une vidéo ou une interface ; image_look pour une photo ou une image enregistrée sur le PC. "
+        "Quand l'utilisateur t'envoie une photo, son analyse visuelle est jointe à sa demande : sers-t'en (recopier un texte, ranger un ticket dans un tableau, identifier un objet, conseiller…). "
         "Auto-évolution : toutes les 6 h tu analyses tes échecs et crées/testes seul des compétences ; evolve_now lance un cycle, evolution_report montre ce qui attend, evolution_apply active (validation de l'utilisateur). "
         "Pour un livrable (synthèse, texte, plan, comparatif, recherche approfondie), utilise team_task : chercheur, rédacteur et relecteur travaillent pour toi. performance_report donne tes taux de réussite. "
         "Pour un objectif long en plusieurs étapes (préparer, organiser, suivre, rechercher sur la durée), lance mission_start : tu le mènes seul en arrière-plan ; mission_status / mission_stop ; pour une tâche récurrente (« chaque lundi à 8 h… »), routine_add. "
@@ -205,6 +206,8 @@ GROUPS = {
     "recherche": (("recherche", "renseigne", "comparatif", "compare", "meilleur", "avis", "actualit", "source", "enquete",
                    "etude", "statistique", "prix", "tendance", "marche", "explique-moi", "c'est quoi", "qu'est-ce", "pourquoi"),
                   lambda n: n == "deep_research"),
+    "image": (("image", "photo", "capture", "scan", "ticket", "facture", "document scanne"),
+              lambda n: n == "image_look"),
     "atelier": (("calcul", "combien", "moyenne", "pourcentage", "statisti", "graphique", "courbe", "diagramme", "donnees",
                  "analyse", "python", "code", "tableau", "simul", "convertis", "budget", "rentab", "csv", "excel"),
                 lambda n: n == "python_run"),
