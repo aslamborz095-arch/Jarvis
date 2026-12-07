@@ -29,6 +29,38 @@ def save_history():
         pass
 PENDING = {}          # id -> état d'une tâche en attente de validation
 
+import threading
+_TLS = threading.local()   # _TLS.cb : réception des événements en direct (texte au fur et à mesure, outils)
+
+
+def emit(ev):
+    cb = getattr(_TLS, "cb", None)
+    if cb:
+        try:
+            cb(ev)
+        except Exception:
+            pass
+
+
+def _delta_cb(st):
+    """Fonction qui envoie les morceaux de texte à l'interface (None si pas de flux ou sous-agent)."""
+    if st.get("sub") or not getattr(_TLS, "cb", None):
+        return None
+
+    def on(piece):
+        st["streamed"] = True
+        emit({"t": "delta", "text": piece})
+    return on
+
+
+def ask_stream(message, cb):
+    """Comme ask(), mais cb reçoit les événements pendant le travail : delta (texte), tool (outil lancé), reset."""
+    _TLS.cb = cb
+    try:
+        return ask(message)
+    finally:
+        _TLS.cb = None
+
 
 _NET = [0.0, False]
 
@@ -286,7 +318,8 @@ def _call_model(st):
         p = next((x for x in providers.load() if x["id"] == st["backend"][3:]), None)
         specs = select_tools(st["messages"], st.get("all_tools"))
         otools = [{"type": "function", "function": {"name": n, "description": d, "parameters": s}} for n, d, s in specs]
-        msg = providers.call(p, [{"role": "system", "content": system_prompt()}] + st["messages"], otools)
+        msg = providers.call(p, [{"role": "system", "content": system_prompt()}] + st["messages"], otools,
+                             on_delta=_delta_cb(st))
         msg = {k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")}
         msg["role"] = "assistant"
         st["messages"].append(msg)
@@ -301,15 +334,33 @@ def _call_model(st):
             calls.append({"id": c["id"], "name": c["function"]["name"], "args": args})
         text = (msg.get("content") or "").strip()
     else:
-        r = local_http().post(f"{OLLAMA_URL}/api/chat", timeout=600, json={
-            "model": OLLAMA_MODEL, "stream": False, "tools": _ollama_tools(), **OLLAMA_OPTS,
-            "messages": [{"role": "system", "content": system_prompt()}] + st["messages"]}).json()
-        msg = r.get("message", {})
+        on = _delta_cb(st)
+        body = {"model": OLLAMA_MODEL, "stream": bool(on), "tools": _ollama_tools(), **OLLAMA_OPTS,
+                "messages": [{"role": "system", "content": system_prompt()}] + st["messages"]}
+        if not on:
+            msg = local_http().post(f"{OLLAMA_URL}/api/chat", timeout=600, json=body).json().get("message", {})
+        else:   # flux NDJSON : texte affiché au fur et à mesure
+            msg, parts = {"role": "assistant", "content": ""}, []
+            with local_http().stream("POST", f"{OLLAMA_URL}/api/chat", timeout=600, json=body) as r:
+                for ln in r.iter_lines():
+                    try:
+                        m = json.loads(ln).get("message") or {}
+                    except Exception:
+                        continue
+                    if m.get("tool_calls"):
+                        msg.setdefault("tool_calls", []).extend(m["tool_calls"])
+                    if m.get("content"):
+                        parts.append(m["content"])
+                        if not msg.get("tool_calls"):
+                            on(m["content"])
+            msg["content"] = "".join(parts)
         st["messages"].append(msg)
         calls = [{"id": uuid.uuid4().hex, "name": c["function"]["name"],
                   "args": c["function"].get("arguments") or {}} for c in msg.get("tool_calls") or []]
         text = (msg.get("content") or "").strip()
     st["queue"], st["results"] = calls, []
+    if calls and st.pop("streamed", False):
+        emit({"t": "reset"})   # le texte affiché n'était qu'un préambule avant des outils
     return None if calls else text
 
 
@@ -328,6 +379,8 @@ def _flush(st):
 def _loop(st):
     while True:
         safe = [c for c in st["queue"] if not (CONFIRM and c["name"] in tools.DANGEROUS and not c.get("approved"))]
+        for c in safe:
+            emit({"t": "tool", "name": c["name"]})
         if len(safe) > 1 and len(safe) == len(st["queue"]):   # aucun à valider : tout en même temps
             for c, out in run_parallel(st["queue"], lambda c: (c, _exec(st, c))):
                 st["log"].append(f"{c['name']} → {out[:160]}")
@@ -423,6 +476,7 @@ def ask(message):
         if lessons:
             msgs[-1]["content"] = "[Leçons apprises lors de tâches similaires : " + " | ".join(lessons) + "]\n" + msgs[-1]["content"]
         st = {"backend": backend, "messages": msgs, "queue": [], "results": [], "steps": 0, "log": log}
+        emit({"t": "reset"})   # nouvelle IA : on efface un éventuel texte partiel de la précédente
         t0 = __import__("time").time()
         try:
             text = _call_model(st)

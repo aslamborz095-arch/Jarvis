@@ -291,6 +291,7 @@ window.speechSynthesis?.getVoices();
 function handle(res, voice = true) {
   (res.log || []).forEach((l) => line("› " + l, "log"));
   if (res.confirm) {
+    live.on = false;
     const c = res.confirm;
     const a = c.args || {};
     $("cbody").textContent = c.tool === "create_skill"
@@ -305,8 +306,108 @@ function handle(res, voice = true) {
     return;
   }
   line(res.reply || "…");
-  typeOut(res.reply || "…", lastAsked);
+  if (live.on) liveEnd(res.reply || "…"); else typeOut(res.reply || "…", lastAsked);
+  if (voice === "streamed") return sayDone(res.reply || "");
   if (voice) speak(res.reply || ""); else { setState(""); nextTurn(); }
+}
+
+// ---------- Réponse en direct : texte affiché au fur et à mesure + voix phrase par phrase ----------
+const live = { on: false, node: null, buf: "", said: 0, q: [], busy: false, done: false, failed: false, gen: 0 };
+const clean = (t) => t.replace(/\*\*|__|`+/g, "").replace(/^#+\s*/gm, "").replace(/^\s*[-*•]\s+/gm, "");
+function liveStart(userText) {
+  const el = $("say"); clearInterval(typer);
+  el.innerHTML = ""; el.classList.add("typing");
+  if (userText) { const u = document.createElement("span"); u.className = "u"; u.textContent = "« " + userText + " »"; el.appendChild(u); }
+  live.node = document.createTextNode("…"); el.appendChild(live.node);
+  Object.assign(live, { on: true, buf: "", said: 0, q: [], busy: false, done: false, failed: false, gen: live.gen + 1 });
+  player?.pause(); window.speechSynthesis?.cancel();
+}
+function liveAdd(piece) {
+  live.buf += piece; live.node.data = clean(live.buf);
+  $("say").scrollTop = 1e9;
+  for (let m; (m = live.buf.slice(live.said).match(/^[\s\S]*?[.!?…:](?=\s)|^[\s\S]*?\n/)); ) {   // phrase complète → voix tout de suite
+    live.said += m[0].length;
+    if (clean(m[0]).trim().length > 1) sayQueue(clean(m[0]).trim());
+  }
+}
+function liveReset() {
+  live.buf = ""; live.said = 0; live.q = []; live.gen++; live.busy = false;
+  if (live.node) live.node.data = "…";
+  player?.pause();
+}
+function liveEnd(text) {
+  live.on = false; if (live.node) live.node.data = text;
+  $("say").classList.remove("typing");
+}
+function sayQueue(sentence) { if (!live.failed) { live.q.push(sentence); sayNext(); } }
+function sayDone(full) {   // fin du flux : dernière phrase, puis retour à l'écoute quand tout est dit
+  const rest = clean(live.buf.slice(live.said)).trim();
+  if (!live.buf.trim()) return speak(full);   // rien reçu en direct (réponse instantanée…) : voix classique
+  live.done = true;
+  if (live.failed) return speakBrowser(full);
+  if (rest) sayQueue(rest); else sayNext();
+}
+async function sayNext() {
+  if (live.busy) return;
+  if (!live.q.length) { if (live.done) { live.done = false; setState(""); nextTurn(); } return; }
+  live.busy = true; const g = live.gen;
+  const text = live.q.shift();
+  const next = live.q[0];
+  try {
+    const blob = await ttsBlob(text);
+    if (next) ttsBlob(next).catch(() => {});   // préchargement de la phrase suivante
+    if (g !== live.gen) return;
+    await new Promise((ok) => {
+      player = new Audio(URL.createObjectURL(blob));
+      player.onplay = () => setState("speaking");
+      player.onended = player.onpause = player.onerror = ok;
+      player.play().catch(ok);
+    });
+  } catch {   // voix du serveur indisponible : voix du navigateur à la fin
+    live.failed = true; live.q = []; live.busy = false;
+    if (live.done) speakBrowser(clean(live.buf));
+    return;
+  }
+  if (g !== live.gen) return;
+  live.busy = false; sayNext();
+}
+const ttsCache = new Map();
+function ttsBlob(text) {
+  if (!ttsCache.has(text)) {
+    ttsCache.set(text, fetch("/api/tts?t=" + encodeURIComponent(text.slice(0, 1500)), { headers: { "X-Jarvis-Token": TOKEN } })
+      .then((r) => { if (!r.ok) throw 0; return r.blob(); }));
+    while (ttsCache.size > 12) ttsCache.delete(ttsCache.keys().next().value);
+  }
+  return ttsCache.get(text);
+}
+const TOOL_FR = { web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
+  python_run: "CALCUL", create_document: "DOCUMENT", generate_image: "IMAGE", create_webpage: "SITE", memory_search: "MÉMOIRE" };
+async function askLive(text) {
+  if (EMBED) throw new TypeError("hors ligne");
+  const r = await fetch("/api/chat_stream", { method: "POST", headers: { "X-Jarvis-Token": TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: text }) });
+  if (r.status === 401) { askToken(); throw new Error("auth"); }
+  if (r.status === 404 || !r.body) return { res: await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text }) }) };   // ancien serveur
+  liveStart(text);
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let pend = "", res = null;
+  while (!res) {
+    const { value, done } = await rd.read();
+    if (done) break;
+    pend += dec.decode(value, { stream: true });
+    let i;
+    while ((i = pend.indexOf("\n")) >= 0) {
+      const l = pend.slice(0, i); pend = pend.slice(i + 1);
+      if (!l.trim()) continue;
+      let e; try { e = JSON.parse(l); } catch { continue; }
+      if (e.t === "delta") { if (!live.buf) setState("thinking", "RÉPONSE"); liveAdd(e.text); }
+      else if (e.t === "reset") liveReset();
+      else if (e.t === "tool") setState("thinking", TOOL_FR[e.name] || e.name.replace(/_/g, " ").toUpperCase());
+      else if (e.t === "done") res = e.res;
+    }
+  }
+  if (!res) throw new Error("réponse interrompue");
+  return { res, streamed: true };
 }
 async function decide(id, approve) {
   $("confirm").hidden = true; setState("thinking", "EXÉCUTION");
@@ -321,8 +422,10 @@ async function send(text) {
   lastAsked = text; line(text, "user"); setState("thinking"); typeOut("…", text);
   try {
     if (SOLO) return handle(await soloAsk(text));
-    handle(await api("/api/chat", { method: "POST", body: JSON.stringify({ message: text }) }));
+    const { res, streamed } = await askLive(text);
+    handle(res, streamed && !res.confirm ? "streamed" : true);
   } catch (e) {
+    live.on = false;
     if (e.message === "auth") return setState("");
     if (!SOLO && e instanceof TypeError) { setSolo(true); return handle(await soloAsk(text)); }   // PC coupé en pleine demande
     line("Erreur : " + e.message); setState("");

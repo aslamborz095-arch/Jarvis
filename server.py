@@ -69,6 +69,33 @@ def chat(request: Request, m: Msg, x_jarvis_token: str = Header("")):
     return brain.ask(m.message)
 
 
+@app.post("/api/chat_stream")
+async def chat_stream(request: Request, m: Msg, x_jarvis_token: str = Header("")):
+    """Réponse en direct (NDJSON) : {"t":"delta","text"} au fur et à mesure, {"t":"tool","name"}, {"t":"reset"},
+    puis {"t":"done","res":{...}} identique à /api/chat."""
+    auth(x_jarvis_token, request)
+    import json as _json, queue as _queue, threading as _th
+    from fastapi.responses import StreamingResponse
+    q = _queue.Queue()
+
+    def work():
+        try:
+            res = brain.ask_stream(m.message, q.put)
+        except Exception as e:
+            res = {"reply": f"Erreur : {e}", "log": [], "backend": None}
+        q.put({"t": "done", "res": res})
+    _th.Thread(target=work, daemon=True).start()
+
+    async def gen():
+        while True:
+            ev = await asyncio.to_thread(q.get)
+            yield (_json.dumps(ev, ensure_ascii=False) + "\n").encode("utf-8")
+            if ev.get("t") == "done":
+                break
+    return StreamingResponse(gen(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 @app.get("/api/doc/{sub}/{name}")
 def doc_file(sub: str, name: str, request: Request, t: str = "", x_jarvis_token: str = Header("")):
     """Ouvre depuis le téléphone un fichier créé par Jarvis (Documents\\Jarvis\\Images|Sites|Photos|racine). ?t=code accepté."""

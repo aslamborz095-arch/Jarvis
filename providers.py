@@ -150,36 +150,86 @@ def _client():
     return _HTTP[0]
 
 
-def _post(p, model, messages, tools_spec, max_tokens, _retry=False):
+def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
+    """Envoie la requête. Avec on_delta : réponse en flux (SSE), le texte part vers on_delta au fur et à mesure.
+    Renvoie (statut, texte_erreur, en-têtes, message)."""
+    body = {k: v for k, v in {"model": model, "messages": messages, "tools": tools_spec,
+                              "max_tokens": max_tokens}.items() if v is not None}
+    hdr = {"Authorization": f"Bearer {p['key']}", "HTTP-Referer": "http://127.0.0.1:8765", "X-Title": "Jarvis"}
+    url = p["base"].rstrip("/") + "/chat/completions"
+    if not on_delta:
+        r = _client().post(url, timeout=120, headers=hdr, json=body)
+        if r.status_code != 200:
+            return r.status_code, r.text, r.headers, None
+        data = r.json()
+        if "choices" not in data or not data["choices"]:
+            return 502, json.dumps(data)[:200], r.headers, None
+        return 200, "", r.headers, data["choices"][0]["message"]
+    with _client().stream("POST", url, timeout=120, headers=hdr, json={**body, "stream": True}) as r:
+        if r.status_code != 200:
+            r.read()
+            return r.status_code, r.text, r.headers, None
+        content, calls = [], {}
+        for line in r.iter_lines():
+            if not line.startswith("data:"):
+                continue
+            line = line[5:].strip()
+            if line == "[DONE]":
+                break
+            try:
+                ch = (json.loads(line).get("choices") or [{}])[0]
+            except Exception:
+                continue
+            d = ch.get("delta") or ch.get("message") or {}
+            if d.get("content"):
+                content.append(d["content"])
+                if not calls:   # texte d'un tour avec outils : pas affiché
+                    try:
+                        on_delta(d["content"])
+                    except Exception:
+                        pass
+            for tc in d.get("tool_calls") or []:
+                x = calls.setdefault(tc.get("index", len(calls)), {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
+                x["id"] = tc.get("id") or x["id"]
+                f = tc.get("function") or {}
+                x["function"]["name"] += f.get("name") or ""
+                x["function"]["arguments"] += f.get("arguments") or ""
+    msg = {"role": "assistant", "content": "".join(content)}
+    if calls:
+        msg["tool_calls"] = [calls[k] for k in sorted(calls)]
+        for i, c in enumerate(msg["tool_calls"]):
+            c["id"] = c["id"] or f"call_{i}"
+    if not content and not calls:
+        return 502, "flux vide", {}, None
+    return 200, "", {}, msg
+
+
+def _post(p, model, messages, tools_spec, max_tokens, _retry=False, on_delta=None):
     import httpx
     try:
-        r = _client().post(p["base"].rstrip("/") + "/chat/completions", timeout=120,
-                       headers={"Authorization": f"Bearer {p['key']}", "HTTP-Referer": "http://127.0.0.1:8765", "X-Title": "Jarvis"},
-                       json={k: v for k, v in {"model": model, "messages": messages, "tools": tools_spec,
-                                               "max_tokens": max_tokens}.items() if v is not None})
+        status, text, headers, msg = _send(p, model, messages, tools_spec, max_tokens, on_delta)
     except httpx.HTTPError as e:
         raise ProviderError(p["id"], 503, str(e))
-    if r.status_code == 400 and tools_spec and "validation failed" in r.text.lower() and not _retry:
+    if on_delta and status in (400, 422) and "stream" in text.lower():   # fournisseur sans flux : requête classique
+        return _post(p, model, messages, tools_spec, max_tokens, _retry)
+    if status == 400 and tools_spec and "validation failed" in text.lower() and not _retry:
         # Le modèle a mal rempli un outil (souvent null pour un paramètre facultatif) : 2e essai avec schéma assoupli
         note = {"role": "system", "content": "Pour chaque outil, respecte exactement son schéma ; omets les paramètres facultatifs au lieu de mettre null."}
         i = 1 if messages and messages[0].get("role") == "system" else 0
-        return _post(p, model, messages[:i] + [note] + messages[i:], _loosen(tools_spec), max_tokens, _retry=True)
-    if r.status_code == 413 and tools_spec and _retry != "slim":
+        return _post(p, model, messages[:i] + [note] + messages[i:], _loosen(tools_spec), max_tokens, True, on_delta)
+    if status == 413 and tools_spec and _retry != "slim":
         # requête trop grosse pour le quota du modèle : outils allégés + historique raccourci
         sys_m = [m for m in messages[:1] if m.get("role") == "system"]
         rest = messages[len(sys_m):][-6:]
         while rest and rest[0].get("role") == "tool":
             rest = rest[1:]
-        return _post(p, model, sys_m + rest, _slim(tools_spec), max_tokens, _retry="slim")
-    if r.status_code != 200:
-        raise ProviderError(p["id"], r.status_code, r.text, r.headers.get("retry-after"))
-    data = r.json()
-    if "choices" not in data or not data["choices"]:
-        raise ProviderError(p["id"], 502, json.dumps(data)[:200])
-    return data["choices"][0]["message"]
+        return _post(p, model, sys_m + rest, _slim(tools_spec), max_tokens, "slim", on_delta)
+    if status != 200:
+        raise ProviderError(p["id"], status, text, headers.get("retry-after"))
+    return msg
 
 
-def call(p, messages, tools_spec, max_tokens=1200):
+def call(p, messages, tools_spec, max_tokens=1200, on_delta=None):
     """Appelle le modèle principal ; s'il a atteint son quota (429), essaie les modèles de secours du même fournisseur."""
     now = time.time()
     models = [p["model"]] + [m for m in ALTS.get(p["id"], []) if m != p["model"]]
@@ -195,7 +245,7 @@ def call(p, messages, tools_spec, max_tokens=1200):
         if MODEL_COOL.get((p["id"], m), 0) > now:
             continue
         try:
-            return _post(p, m, messages, tools_spec, max_tokens)
+            return _post(p, m, messages, tools_spec, max_tokens, on_delta=on_delta)
         except ProviderError as e:
             last = e
             if e.status == 429:
