@@ -33,7 +33,7 @@ def log(msg):
         pass
 
 
-def alive(timeout=6):
+def alive(timeout=20):
     for path in ("/api/ping", "/"):
         try:
             with urllib.request.urlopen("http://127.0.0.1:8765" + path, timeout=timeout) as r:
@@ -54,15 +54,23 @@ def port_busy():
 
 
 def kill_frozen():
-    """Serveur figé (port occupé mais muet) : on arrête uniquement le processus server.py de Jarvis."""
+    """Serveur VRAIMENT figé (port occupé, muet ET processeur à ~0 %) : on arrête uniquement server.py.
+    Un serveur lent parce que le PC est chargé consomme du processeur : on ne le touche pas
+    (sinon boucle arrêt → redémarrage gourmand → PC encore plus chargé, vu le 07/12)."""
     try:
         import psutil
         for c in psutil.net_connections(kind="tcp"):
             if c.laddr and c.laddr.port == 8765 and c.status == psutil.CONN_LISTEN and c.pid:
                 pr = psutil.Process(c.pid)
-                if any("server.py" in a for a in pr.cmdline()):
-                    pr.kill()
-                    log(f"serveur figé arrêté (pid {c.pid})")
+                if not any("server.py" in a for a in pr.cmdline()):
+                    continue
+                busy = pr.cpu_percent(interval=5)
+                if busy > 1:
+                    log(f"serveur lent mais actif ({busy:.0f} % processeur) : on le laisse travailler")
+                    return False
+                pr.kill()
+                log(f"serveur figé arrêté (pid {c.pid})")
+                return True
     except Exception as e:
         log(f"arrêt du serveur figé impossible : {e}")
 
@@ -121,7 +129,8 @@ def heal():
         if port_busy() and alive(10):
             return True
         if port_busy():
-            kill_frozen()
+            if not kill_frozen():
+                return False          # occupé à travailler : ce n'est pas une panne
             time.sleep(3)
         if not port_busy():
             launch()
@@ -162,17 +171,27 @@ def main():
             heal()
         return
     log("gardien démarré")
-    time.sleep(20)
+    me = pathlib.Path(__file__).stat().st_mtime
+    time.sleep(240)            # démarrage de Jarvis (modèles vocaux, index) : on le laisse finir
     misses = 0
     while True:
+        try:
+            if pathlib.Path(__file__).stat().st_mtime != me:
+                log("nouvelle version du gardien : relève")
+                return     # la tâche JarvisGarde / le serveur relancent la nouvelle version
+        except OSError:
+            pass
         if alive():
             misses = 0
+        elif not port_busy():
+            misses += 3           # plus personne sur le port : vraie panne, on réagit vite
         else:
-            misses += 1
-            if misses >= 3:
-                log("serveur muet depuis ~90 s")
-                heal()
-                misses = 0
+            misses += 1           # port occupé mais lent : on patiente
+        if misses >= 10:          # ≈ 5 min de silence (ou ~1,5 min si le port est libre)
+            log("serveur muet : vérification")
+            heal()
+            misses = 0
+            time.sleep(240)
         time.sleep(30)
 
 
