@@ -17,7 +17,7 @@ MAX_STEPS = 8
 SAFE = {"web_search", "fetch_url", "recall", "read_file", "list_dir", "system_status", "gmail_read", "gmail_search",
         "gmail_draft", "calendar_list", "tasks_list", "task_add", "reminders_list", "remind", "remember", "briefing",
         "phone_status", "phone_notifications", "performance_report", "project_recall", "project_note",
-        "python_run", "create_document", "search_in_files", "summarize_file", "find_files"}
+        "python_run", "create_document", "deep_research", "search_in_files", "summarize_file", "find_files"}
 
 
 def _allowed():
