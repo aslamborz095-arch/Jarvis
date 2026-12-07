@@ -204,6 +204,9 @@ GROUPS = {
                     lambda n: n in ("create_skill", "delete_skill", "list_skills")),
     "activite": (("activite", "temps passe", "temps sur", "qu'ai-je fait", "qu ai je fait", "productiv"),
                  lambda n: n == "activity_today"),
+    "memoire": (("souvien", "rappelle", "hier", "avant-hier", "on avait", "derniere fois", "parle de", "on a parle", "deja dit",
+                 "semaine derniere", "l'autre jour", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
+                lambda n: n == "memory_search"),
     "recherche": (("recherche", "renseigne", "comparatif", "compare", "meilleur", "avis", "actualit", "source", "enquete",
                    "etude", "statistique", "prix", "tendance", "marche", "explique-moi", "c'est quoi", "qu'est-ce", "pourquoi"),
                   lambda n: n == "deep_research"),
@@ -398,6 +401,8 @@ def ask(message):
     try:
         import projects
         lessons = projects.context_for(message) + lessons   # fil des projets cités
+        import memindex
+        lessons = memindex.context_for(message) + lessons   # souvenirs si la demande parle du passé
     except Exception:
         pass
     try:

@@ -49,13 +49,26 @@ def _score(q, text):
 def archive(user, reply, log):
     DATA.mkdir(exist_ok=True)
     with _lock, ARCHIVE.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"t": datetime.datetime.now().isoformat(timespec="minutes"), "user": user,
+        t = datetime.datetime.now().isoformat(timespec="seconds")
+        f.write(json.dumps({"t": t, "user": user,
                             "reply": reply, "actions": [l[:120] for l in log][:8]}, ensure_ascii=False) + "\n")
+    try:   # mémoire longue indexée (recherche instantanée)
+        import memindex
+        threading.Thread(target=memindex.sync, daemon=True).start()
+    except Exception:
+        pass
 
 
 def recall(query: str):
     """Cherche dans tout ce que Jarvis a vécu et appris (conversations passées, notes, leçons)."""
     hits = []
+    try:   # mémoire longue indexée d'abord (toutes les conversations, résumés de journées)
+        import memindex
+        memindex.sync()
+        for i, h in enumerate(memindex.search(query, 6)):
+            hits.append((10 - i, memindex.fmt([h], 250)))
+    except Exception:
+        pass
     if ARCHIVE.exists():
         for line in ARCHIVE.read_text(encoding="utf-8").splitlines()[-5000:]:
             try:

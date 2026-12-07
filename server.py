@@ -665,6 +665,7 @@ if __name__ == "__main__":
     __import__("anticipate").start()
     __import__("routines").start()
     __import__("health").start()
+    __import__("memindex").start()
     __import__("awareness").start()
     __import__("fileindex").start()
     if os.getenv("WAKE_WORD", "true").lower() == "true":
