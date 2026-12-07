@@ -163,6 +163,7 @@ def system_prompt():
         "Pour un livrable (synthèse, texte, plan, comparatif, recherche approfondie), utilise team_task : chercheur, rédacteur et relecteur travaillent pour toi. performance_report donne tes taux de réussite. "
         "Pour un objectif long en plusieurs étapes (préparer, organiser, suivre, rechercher sur la durée), lance mission_start : tu le mènes seul en arrière-plan ; mission_status / mission_stop ; pour une tâche récurrente (« chaque lundi à 8 h… »), routine_add. "
         "Tu gardes le fil de chaque projet de l'utilisateur : project_note pour toute décision ou avancée, project_recall pour reprendre un projet. anticipate_now propose des missions utiles à l'avance ; bilan_now fait le bilan du jour ; health_check vérifie et répare ta santé (mémoire, disque, IA, micro). activity_today donne le temps passé par application. "
+        "Tu crées aussi des images (generate_image) et des pages web complètes (create_webpage), puis tu donnes leur chemin. "
         "Pour une question qui demande des faits à jour, un comparatif ou une recherche sérieuse, utilise deep_research (sources citées) plutôt qu'une simple recherche. "
         "Comme un expert : pour tout calcul, analyse de données ou graphique, utilise python_run (ne calcule pas de tête) ; "
         "pour un livrable à garder (rapport, fiche, planning, CV, lettre, tableau, présentation), crée un vrai fichier avec create_document "
@@ -206,6 +207,9 @@ GROUPS = {
     "recherche": (("recherche", "renseigne", "comparatif", "compare", "meilleur", "avis", "actualit", "source", "enquete",
                    "etude", "statistique", "prix", "tendance", "marche", "explique-moi", "c'est quoi", "qu'est-ce", "pourquoi"),
                   lambda n: n == "deep_research"),
+    "creatif": (("dessine", "genere une image", "cree une image", "illustration", "visuel", "affiche", "logo", "fond d'ecran",
+                 "miniature", "site", "page web", "landing", "html", "vitrine"),
+                lambda n: n in ("generate_image", "create_webpage")),
     "image": (("image", "photo", "capture", "scan", "ticket", "facture", "document scanne"),
               lambda n: n == "image_look"),
     "atelier": (("calcul", "combien", "moyenne", "pourcentage", "statisti", "graphique", "courbe", "diagramme", "donnees",

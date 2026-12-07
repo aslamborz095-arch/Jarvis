@@ -69,6 +69,17 @@ def chat(request: Request, m: Msg, x_jarvis_token: str = Header("")):
     return brain.ask(m.message)
 
 
+@app.get("/api/doc/{sub}/{name}")
+def doc_file(sub: str, name: str, request: Request, t: str = "", x_jarvis_token: str = Header("")):
+    """Ouvre depuis le téléphone un fichier créé par Jarvis (Documents\\Jarvis\\Images|Sites|Photos|racine). ?t=code accepté."""
+    auth(x_jarvis_token or t, request)
+    root = (pathlib.Path.home() / "Documents" / "Jarvis").resolve()
+    p = (root / ("" if sub == "_" else sub) / name).resolve()
+    if root not in p.parents or not p.is_file():
+        raise HTTPException(404, "introuvable")
+    return FileResponse(p)
+
+
 @app.post("/api/image")
 async def image(request: Request, file: UploadFile = File(...), question: str = Form(""), x_jarvis_token: str = Header("")):
     """Photo envoyée depuis l'interface (PC ou téléphone) : rangée dans Documents\\Jarvis\\Photos, décrite, puis traitée comme une demande."""
