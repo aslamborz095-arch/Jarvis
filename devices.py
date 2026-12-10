@@ -164,7 +164,7 @@ def _guess(d):
     for kw, kind in (("googlecast", "chromecast"), ("chromecast", "chromecast"), ("android-adb", "android"), ("adb-tls", "android"),
                      ("androidtv", "android-tv"), ("airplay", "apple"), ("raop", "apple"), ("iphone", "iphone"), ("hue", "philips-hue"),
                      ("sonos", "sonos"), ("esphome", "esphome"), ("shelly", "shelly"), ("wled", "wled"), ("roku", "roku"),
-                     ("samsung", "samsung-tv"), ("lg-tv", "lg-tv"), ("webos", "lg-tv"), ("mediarenderer", "upnp-media"),
+                     ("samsung", "samsung-tv"), ("lg-tv", "lg-tv"), ("webos", "lg-tv"), ("[lg]", "lg-tv"), ("lg tv", "lg-tv"), ("mediarenderer", "upnp-media"),
                      ("ipp", "imprimante"), ("printer", "imprimante"), ("imprimante", "imprimante"), ("camera", "camera"),
                      ("internetgateway", "box-routeur"), ("web", "web")):
         if kw in tags:
@@ -272,6 +272,10 @@ def device_connect(name: str, target: str, kind: str = ""):
             msg = f"enregistré, test Chromecast impossible : {e}"
     elif kind == "ble":
         msg = ble_services(target)
+    elif kind == "lg-tv":
+        msg = _lg(info, "status", "", d)
+    elif kind == "samsung-tv":
+        msg = _samsung(info, "status", "")
     d[name.lower().strip()] = info
     _save(d)
     return f"{name} ({kind}, {info['target']}) : {msg}"[:3000]
@@ -334,6 +338,7 @@ def device_action(name: str, action: str, value: str = ""):
     upnp-media : play_url
     ble : services, read (value=uuid), write (value="uuid=hex")
     http (shelly, tasmota, esphome, wled…) : get (value=chemin ou URL), post (value="chemin|json"), on, off, toggle
+    lg-tv / samsung-tv : on, off, volume, muet, key (accueil, retour, ok, haut…, volume+, chaine+), app (youtube, netflix, prime, disney, URL), message (LG), play, pause
     tout appareil avec MAC : wake (Wake-on-LAN)"""
     d = _load()
     info = d.get(name.lower().strip())
@@ -379,6 +384,12 @@ def device_action(name: str, action: str, value: str = ""):
             p.write_bytes(r.stdout)
             return f"Capture : {p}"
         return "Actions Android : key, text, open, screenshot."
+    if k == "lg-tv":
+        r = _lg(info, a, v, d)
+        _save(d)
+        return r
+    if k == "samsung-tv":
+        return _samsung(info, a, v)
     if k == "upnp-media" or (a == "play_url" and k not in ("ble",)):
         return _upnp_play(info["ip"], v)
     if k == "ble":
@@ -403,6 +414,93 @@ def device_action(name: str, action: str, value: str = ""):
         r = httpx.get(url, timeout=8) if a == "get" else httpx.post(url, json=json.loads(v.split("|", 1)[1] or "{}"), timeout=8)
         return f"{r.status_code} : {r.text[:1500]}"
     return "Action inconnue pour ce type. Voir la description de device_action."
+
+
+TV_KEYS = {"accueil": ("HOME", "KEY_HOME"), "retour": ("BACK", "KEY_RETURN"), "ok": ("ENTER", "KEY_ENTER"), "haut": ("UP", "KEY_UP"),
+           "bas": ("DOWN", "KEY_DOWN"), "gauche": ("LEFT", "KEY_LEFT"), "droite": ("RIGHT", "KEY_RIGHT"), "menu": ("MENU", "KEY_MENU"),
+           "chaine+": ("CHANNELUP", "KEY_CHUP"), "chaine-": ("CHANNELDOWN", "KEY_CHDOWN"), "volume+": ("VOLUMEUP", "KEY_VOLUP"),
+           "volume-": ("VOLUMEDOWN", "KEY_VOLDOWN"), "muet": ("MUTE", "KEY_MUTE"), "play": ("PLAY", "KEY_PLAY"), "pause": ("PAUSE", "KEY_PAUSE"),
+           "source": ("INPUT", "KEY_SOURCE"), "info": ("INFO", "KEY_INFO")}
+LG_APPS = {"youtube": "youtube.leanback.v4", "netflix": "netflix", "prime": "amazon", "disney": "com.disney.disneyplus-prod",
+           "navigateur": "com.webos.app.browser", "live": "com.webos.app.livetv", "spotify": "spotify-beehive", "twitch": "twitch"}
+
+
+def _lg(info, a, v, store):
+    """TV LG webOS. 1re connexion : accepter la demande sur l'écran de la TV (clé gardée ensuite)."""
+    import asyncio
+    try:
+        from aiowebostv import WebOsClient
+    except Exception:
+        return "Module aiowebostv absent (installé à la prochaine mise à jour)."
+    if a in ("on", "allume") and info.get("mac"):
+        return _wol(info["mac"]) + " (TV LG : « Allumer via Wi-Fi » doit être activé dans Réglages → Connexion)."
+
+    async def go():
+        c = WebOsClient(info["ip"], info.get("key"))
+        await c.connect()
+        try:
+            if c.client_key and c.client_key != info.get("key"):
+                info["key"] = c.client_key
+            if a in ("status", "test"):
+                st = getattr(c, "tv_state", c)
+                return f"TV LG connectée. Appli : {getattr(st, 'current_app_id', '?')}, volume {getattr(st, 'volume', '?')}."
+            if a in ("off", "eteins", "power_off"):
+                await c.power_off(); return "TV éteinte."
+            if a == "volume":
+                await c.set_volume(int(float(v or 15))); return f"Volume {v}."
+            if a in ("muet", "mute"):
+                await c.set_mute(True); return "Son coupé."
+            if a in ("key", "touche"):
+                await c.button(TV_KEYS.get(v.lower(), (v.upper(),))[0]); return "Touche envoyée."
+            if a in ("app", "open", "lance"):
+                if "://" in v:
+                    await c.launch_app_with_params("com.webos.app.browser", {"target": v}); return "Lien ouvert dans le navigateur de la TV."
+                await c.launch_app(LG_APPS.get(v.lower(), v)); return f"{v} lancé."
+            if a in ("message", "toast"):
+                await c.send_message(v); return "Message affiché sur la TV."
+            if a in ("play", "pause", "stop"):
+                await getattr(c, a)(); return f"{a} envoyé."
+            if a == "source":
+                await c.set_input(v); return f"Source {v}."
+            if a == "apps":
+                apps = await c.get_apps()
+                return ", ".join(f"{x.get('title')}={x.get('id')}" for x in apps[:40])
+            return "Actions TV LG : on, off, volume, muet, key, app (youtube, netflix, URL…), message, play, pause, source, apps."
+        finally:
+            await c.disconnect()
+    try:
+        return asyncio.run(go())
+    except Exception as e:
+        return f"TV LG injoignable ({type(e).__name__}: {str(e)[:120]}). TV allumée ? 1re fois : accepte la demande sur la TV."
+
+
+def _samsung(info, a, v):
+    """TV Samsung (Tizen). 1re connexion : autoriser sur l'écran de la TV (jeton gardé)."""
+    try:
+        from samsungtvws import SamsungTVWS
+    except Exception:
+        return "Module samsungtvws absent (installé à la prochaine mise à jour)."
+    if a in ("on", "allume") and info.get("mac"):
+        return _wol(info["mac"])
+    tok = BASE / "data" / f"samsung-{info['ip']}.token"
+    try:
+        tv = SamsungTVWS(host=info["ip"], port=8002, token_file=str(tok), name="Jarvis", timeout=8)
+        if a in ("status", "test"):
+            return f"TV Samsung : {tv.rest_device_info().get('device', {}).get('name', 'connectée')}."
+        if a in ("off", "eteins"):
+            tv.send_key("KEY_POWER"); return "TV éteinte."
+        if a in ("key", "touche"):
+            tv.send_key(TV_KEYS.get(v.lower(), (None, v.upper() if v.upper().startswith("KEY_") else "KEY_" + v.upper()))[1]); return "Touche envoyée."
+        if a == "volume":
+            return "Volume exact non géré sur Samsung : utilise key volume+ / volume-."
+        if a in ("app", "open", "lance"):
+            if "://" in v:
+                tv.open_browser(v); return "Lien ouvert."
+            apps = {"youtube": "111299001912", "netflix": "3201907018807", "prime": "3201910019365", "disney": "3201901017640", "spotify": "3201606009684"}
+            tv.run_app(apps.get(v.lower(), v)); return f"{v} lancé."
+        return "Actions TV Samsung : on, off, key, app (youtube, netflix, URL…)."
+    except Exception as e:
+        return f"TV Samsung injoignable ({type(e).__name__}: {str(e)[:120]}). 1re fois : autorise Jarvis sur la TV."
 
 
 def ble_services(address):
@@ -461,7 +559,7 @@ SPECS = [
      "et Bluetooth (montres, bracelets, écouteurs, capteurs). kind = all | wifi | bluetooth ; quick = sans balayage complet.",
      {"type": "object", "properties": {"kind": S, "quick": {"type": "boolean"}}}),
     ("device_connect", "Enregistre un appareil sous un nom et teste la liaison (Android/Android TV en ADB Wi-Fi, Chromecast, BLE, HTTP). "
-     "target = IP, IP:port ou adresse Bluetooth ; kind facultatif (chromecast, android, android-tv, upnp-media, ble, http).",
+     "target = IP, IP:port ou adresse Bluetooth ; kind facultatif (chromecast, android, android-tv, lg-tv, samsung-tv, upnp-media, ble, http).",
      {"type": "object", "properties": {"name": S, "target": S, "kind": S}, "required": ["name", "target"]}),
     ("device_action", device_action.__doc__.replace("\n    ", " "),
      {"type": "object", "properties": {"name": S, "action": S, "value": S}, "required": ["name", "action"]}),

@@ -31,3 +31,5 @@ matplotlib
 bleak
 zeroconf
 PyChromecast
+aiowebostv
+samsungtvws
