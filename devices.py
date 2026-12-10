@@ -21,6 +21,18 @@ MDNS_TYPES = ["_googlecast._tcp.local.", "_airplay._tcp.local.", "_raop._tcp.loc
               "_androidtvremote2._tcp.local.", "_adb-tls-connect._tcp.local.", "_sonos._tcp.local.", "_http._tcp.local.", "_wled._tcp.local."]
 
 
+def _need(mod, pkg):
+    """Installe un module à la première utilisation (hors requirements : une mise à jour ne doit jamais casser le démarrage)."""
+    import importlib, sys
+    try:
+        return importlib.import_module(mod)
+    except Exception:
+        exe = sys.executable.replace("pythonw.exe", "python.exe")
+        subprocess.run([exe, "-m", "pip", "install", "-q", pkg], capture_output=True, timeout=300, creationflags=NOWIN)
+        importlib.invalidate_caches()
+        return importlib.import_module(mod)
+
+
 def _load():
     try:
         return json.loads(SAVED.read_text(encoding="utf-8"))
@@ -429,9 +441,9 @@ def _lg(info, a, v, store):
     """TV LG webOS. 1re connexion : accepter la demande sur l'écran de la TV (clé gardée ensuite)."""
     import asyncio
     try:
-        from aiowebostv import WebOsClient
-    except Exception:
-        return "Module aiowebostv absent (installé à la prochaine mise à jour)."
+        WebOsClient = _need("aiowebostv", "aiowebostv").WebOsClient
+    except Exception as e:
+        return f"Installation du pilote LG impossible : {e}"
     if a in ("on", "allume") and info.get("mac"):
         return _wol(info["mac"]) + " (TV LG : « Allumer via Wi-Fi » doit être activé dans Réglages → Connexion)."
 
@@ -477,9 +489,9 @@ def _lg(info, a, v, store):
 def _samsung(info, a, v):
     """TV Samsung (Tizen). 1re connexion : autoriser sur l'écran de la TV (jeton gardé)."""
     try:
-        from samsungtvws import SamsungTVWS
-    except Exception:
-        return "Module samsungtvws absent (installé à la prochaine mise à jour)."
+        SamsungTVWS = _need("samsungtvws", "samsungtvws").SamsungTVWS
+    except Exception as e:
+        return f"Installation du pilote Samsung impossible : {e}"
     if a in ("on", "allume") and info.get("mac"):
         return _wol(info["mac"])
     tok = BASE / "data" / f"samsung-{info['ip']}.token"
