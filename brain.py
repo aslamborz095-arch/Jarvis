@@ -208,6 +208,9 @@ def system_prompt():
 
 
 GROUPS = {
+    "appareils": (("appareil", "bluetooth", "wifi", "wi-fi", "reseau", "tv", "tele", "chromecast", "enceinte", "montre", "bracelet",
+                   "ampoule", "prise", "lampe", "imprimante", "console", "ecouteur", "casque", "connecte", "la box", "camera", "allume", "eteins"),
+                  lambda n: n.startswith("device") or n in ("devices_scan", "bluetooth_settings")),
     "phone": (("telephone", "mobile", "redmi", "portable", "phone", "sms", "notif", "appel", "whatsapp", "insta", "tiktok", "snap"),
               lambda n: n.startswith("phone_")),
     "google": (("mail", "courrier", "agenda", "rendez", "rdv", "calendrier", "evenement", "reunion", "brouillon"),

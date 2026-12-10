@@ -27,3 +27,7 @@ fpdf2
 # atelier de code (python_run)
 pandas
 matplotlib
+# appareils Wi-Fi / Bluetooth (devices.py)
+bleak
+zeroconf
+PyChromecast
