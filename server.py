@@ -360,6 +360,13 @@ def tableau(request: Request, x_jarvis_token: str = Header("")):
     return proactive.dashboard()
 
 
+@app.get("/api/colis")
+def colis(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import parcels
+    return parcels.listing()
+
+
 @app.get("/api/briefing")
 def briefing(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
@@ -703,6 +710,7 @@ if __name__ == "__main__":
     __import__("missions").start()
     __import__("anticipate").start()
     __import__("routines").start()
+    __import__("parcels").start()
     __import__("health").start()
     __import__("memindex").start()
     __import__("awareness").start()

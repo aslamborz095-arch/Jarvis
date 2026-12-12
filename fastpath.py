@@ -35,6 +35,8 @@ RULES = [
     (re.compile(r"^(quelle heure (est il|il est)|il est quelle heure|l heure( s il te plait)?|tu as l heure)$"), _heure),
     (re.compile(r"^(on est|nous sommes) quel jour( aujourd hui)?$|^quel jour (on est|sommes nous|est on)( aujourd hui)?$|^(quelle est la|la) date( d aujourd hui)?$"), _date),
     (re.compile(r"^(etat|statut) du (pc|systeme|ordinateur)$|^comment va (le pc|l ordinateur|le systeme)$"), _etat),
+    (re.compile(r"^(et )?(ou|o) en (sont|est) (mes|mon|le|les) colis|^(mes|les) colis( en cours)?$|^(suivi|etat) (de |des )?(mes |les )?colis$|^(j ai|ai je|est ce que j ai) des colis"),
+     lambda: __import__("parcels").summary()),
     (re.compile(r"^(merci|merci beaucoup|merci jarvis)$"), lambda: "À votre service, monsieur."),
     (re.compile(r"^(salut|bonjour|bonsoir|coucou)$"), lambda: ("Bonsoir" if datetime.datetime.now().hour >= 18 else "Bonjour") + ", monsieur. Que puis-je faire pour vous ?"),
 ]

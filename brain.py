@@ -235,6 +235,7 @@ GROUPS = {
               lambda n: n in ("screen_look", "screen_task", "screen_stop", "keyboard", "mouse", "hand_control")),
     "taches": (("tache", "rappel", "rappelle", "pause", "briefing", "a faire", "todo", "noublie", "oublie pas", "demain", "programme du jour"),
                lambda n: n in ("task_add", "task_done", "tasks_list", "remind", "reminder_remove", "reminders_list", "pause_set", "briefing")),
+    "colis": (("colis", "livraison", "livre", "suivi", "transporteur", "tracking"), lambda n: n == "parcels_status"),
     "competences": (("competence", "skill", "apprends a", "cree un outil", "supprime la competence"),
                     lambda n: n in ("create_skill", "delete_skill", "list_skills")),
     "activite": (("activite", "temps passe", "temps sur", "qu'ai-je fait", "qu ai je fait", "productiv"),

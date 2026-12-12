@@ -59,6 +59,9 @@ Le modèle local reste chargé en mémoire et les consignes + outils sont mis en
 - **Google** : bouton ⚙ → coller le fichier OAuth (client « Application de bureau » créé dans Google Cloud) → CONNECTER GOOGLE (sur le PC). Jarvis lit/cherche les mails, crée des brouillons, envoie (avec validation), gère l'agenda.
 - **Musique** : lecture/pause/suivant/volume et recherche Spotify, sur le PC ou le téléphone.
 
+## Colis
+`parcels.py` lit tes mails de suivi (AliExpress, Amazon, DPD, Colissimo, Chronopost, UPS, GLS, Mondial Relay, Vinted, Leboncoin…) via Gmail, toutes les 30 min. Section **Colis** sur `/tableau`, annonce vocale quand un colis passe « en livraison » ou « livré », et « où en sont mes colis ? ». Inactif tant que Google n'est pas connecté. État dans `data/parcels.json`.
+
 ## Auto-apprentissage
 - **Leçons** : après chaque tâche, Jarvis analyse ce qui a marché ou échoué et en tire des règles (`data/lessons.json`), réinjectées quand une demande similaire revient.
 - **Faits** : ce que tu dis de toi est retenu automatiquement (`data/notes.json`).
