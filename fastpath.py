@@ -37,6 +37,8 @@ RULES = [
     (re.compile(r"^(etat|statut) du (pc|systeme|ordinateur)$|^comment va (le pc|l ordinateur|le systeme)$"), _etat),
     (re.compile(r"^(et )?(ou|o) en (sont|est) (mes|mon|le|les) colis|^(mes|les) colis( en cours)?$|^(suivi|etat) (de |des )?(mes |les )?colis$|^(j ai|ai je|est ce que j ai) des colis"),
      lambda: __import__("parcels").summary()),
+    (re.compile(r"^(et )?(ou|o) en (sont|est) (mes|mon|le|les) (ventes?|annonces?)|^(mes|les) (ventes?|annonces?)( leboncoin| le bon coin)?$|^(suivi|etat) (de |des )?(mes |les )?(ventes|annonces)|^(mes )?annonces (leboncoin|le bon coin)$|^(ai je|j ai|est ce que j ai) (des |un )?(nouveau )?(messages?|offres?) (leboncoin|le bon coin)"),
+     lambda: __import__("leboncoin").summary()),
     (re.compile(r"^(merci|merci beaucoup|merci jarvis)$"), lambda: "À votre service, monsieur."),
     (re.compile(r"^(salut|bonjour|bonsoir|coucou)$"), lambda: ("Bonsoir" if datetime.datetime.now().hour >= 18 else "Bonjour") + ", monsieur. Que puis-je faire pour vous ?"),
 ]

@@ -367,6 +367,13 @@ def colis(request: Request, x_jarvis_token: str = Header("")):
     return parcels.listing()
 
 
+@app.get("/api/ventes")
+def ventes(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import leboncoin
+    return leboncoin.listing()
+
+
 @app.get("/api/briefing")
 def briefing(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
@@ -711,6 +718,7 @@ if __name__ == "__main__":
     __import__("anticipate").start()
     __import__("routines").start()
     __import__("parcels").start()
+    __import__("leboncoin").start()
     __import__("health").start()
     __import__("memindex").start()
     __import__("awareness").start()

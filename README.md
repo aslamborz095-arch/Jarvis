@@ -62,6 +62,9 @@ Le modèle local reste chargé en mémoire et les consignes + outils sont mis en
 ## Colis
 `parcels.py` lit tes mails de suivi (AliExpress, Amazon, DPD, Colissimo, Chronopost, UPS, GLS, Mondial Relay, Vinted, Leboncoin…) via Gmail, toutes les 30 min. Section **Colis** sur `/tableau`, annonce vocale quand un colis passe « en livraison » ou « livré », et « où en sont mes colis ? ». Inactif tant que Google n'est pas connecté. État dans `data/parcels.json`.
 
+## Ventes leboncoin
+`leboncoin.py` lit les mails leboncoin.fr via Gmail, toutes les 20 min : messages d'acheteurs, offres, ventes, annonces en ligne/modifiées/expirées. Section **Ventes leboncoin** sur `/tableau` (messages et offres en haut, en rouge), annonce vocale « Nouveau message leboncoin pour … », et « où en sont mes ventes ? » / « mes annonces leboncoin ». Auto-test : `python leboncoin.py`. État dans `data/leboncoin.json`.
+
 ## Auto-apprentissage
 - **Leçons** : après chaque tâche, Jarvis analyse ce qui a marché ou échoué et en tire des règles (`data/lessons.json`), réinjectées quand une demande similaire revient.
 - **Faits** : ce que tu dis de toi est retenu automatiquement (`data/notes.json`).
