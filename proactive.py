@@ -83,15 +83,59 @@ def pending():
     return [r for r in _load() if not r.get("done")]
 
 
+def parse_when(w, now=None):
+    """Heure de rappel tolérante : ISO, « +30m », « +1h30 », « +2j », « 15:00 », « 15h », « demain 9h », « 10/12 15:00 »,
+    « 12-10 15:00 » (jour-mois), « 12-10-10 15:00 » (année courte). Une heure déjà passée aujourd'hui = demain."""
+    import re
+    now = now or datetime.datetime.now()
+    w = (w or "").strip().lower().replace("à", " ").replace("  ", " ")
+    m = re.fullmatch(r"\+\s*(\d+)\s*(j|d|h|m|min)?\s*(\d+)?\s*(m|min)?", w)
+    if m:
+        n, u, extra = int(m.group(1)), m.group(2) or "m", int(m.group(3) or 0)
+        return now + {"j": datetime.timedelta(days=n), "d": datetime.timedelta(days=n), "h": datetime.timedelta(hours=n, minutes=extra)}.get(u, datetime.timedelta(minutes=n))
+    try:
+        return datetime.datetime.fromisoformat(w.replace(" ", "T", 1) if re.match(r"\d{4}-\d\d-\d\d \d", w) else w)
+    except ValueError:
+        pass
+    day = now.date()
+    if "apres-demain" in w or "après-demain" in w:
+        day += datetime.timedelta(days=2)
+    elif "demain" in w:
+        day += datetime.timedelta(days=1)
+    d = re.search(r"(\d{1,4})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?", w)
+    if d:
+        a, b, c = d.groups()
+        if len(a) == 4:                                 # 2026-12-10
+            y, mo, dd = int(a), int(b), int(c or 1)
+        else:                                           # jour/mois[/année] ; l'ordre est déduit plus bas si besoin
+            dd, mo, y = int(a), int(b), int(c) if c else now.year
+            y += 2000 if y < 100 else 0
+        cands = []
+        for yy, mm_, d_ in ((y, mo, dd), (y, dd, mo), (now.year, mo, dd), (now.year, dd, mo), (now.year + 1, mo, dd), (now.year + 1, dd, mo)):
+            try:
+                cands.append(datetime.date(yy, mm_, d_))
+            except ValueError:
+                pass
+        # date telle qu'écrite si elle est à venir, sinon la plus proche à venir (le modèle mélange parfois jour/mois/année)
+        fut = [x for x in cands if x >= now.date()]
+        day = cands[0] if cands and cands[0] >= now.date() else (min(fut) if fut else day)
+        w = w[:d.start()] + " " + w[d.end():]
+    t = re.search(r"(\d{1,2})\s*(?:h|:)\s*(\d{2})?", w)
+    if not t and not d:
+        raise ValueError(f"heure non comprise : « {w} » (exemples : 15:00, demain 9h, +30m, 2026-12-20T18:00)")
+    hh, mm = (int(t.group(1)), int(t.group(2) or 0)) if t else (9, 0)
+    dt = datetime.datetime.combine(day, datetime.time(hh % 24, mm % 60))
+    if dt <= now and not d and "demain" not in w:
+        dt += datetime.timedelta(days=1)
+    return dt
+
+
 def remind(text: str, when: str):
-    """when : AAAA-MM-JJTHH:MM (heure de Paris), ou « +30m » / « +2h »."""
-    now = datetime.datetime.now()
-    w = when.strip()
-    if w.startswith("+"):
-        n, u = int(w[1:-1]), w[-1]
-        dt = now + (datetime.timedelta(minutes=n) if u == "m" else datetime.timedelta(hours=n))
-    else:
-        dt = datetime.datetime.fromisoformat(w)
+    """when : AAAA-MM-JJTHH:MM (heure de Paris), « +30m », « 15:00 », « demain 9h »…"""
+    try:
+        dt = parse_when(when)
+    except ValueError as e:
+        return f"Erreur : {e}"
     r = _load(); r.append({"text": text, "when": dt.isoformat(timespec="minutes"), "done": False}); _save(r)
     return f"Rappel enregistré pour {dt:%d/%m à %H:%M} : {text}"
 
@@ -101,11 +145,15 @@ def reminders_list():
     return "\n".join(f"{r['when'].replace('T', ' ')} — {r['text']}" for r in p) or "Aucun rappel."
 
 
-def reminder_remove(match: str):
-    """Supprime les rappels à venir dont le texte ou l'heure contient `match`."""
-    m = (match or "").strip().lower()
+def reminder_remove(match: str = "", text: str = "", all: bool = False):
+    """Supprime les rappels à venir dont le texte ou l'heure contient `match` (all=true : tous)."""
+    m = (match or text or "").strip().lower()
+    if all or m in ("tous", "tout", "*"):
+        r = _load(); n = len([x for x in r if not x.get("done")])
+        _save([x for x in r if x.get("done")])
+        return f"{n} rappel(s) supprimé(s)."
     if not m:
-        return "Précise le rappel à supprimer."
+        return "Précise le rappel à supprimer. " + reminders_list()
     r = _load()
     gone = [x for x in r if not x.get("done") and (m in x["text"].lower() or m in x["when"].replace("T", " "))]
     if not gone:
@@ -199,11 +247,11 @@ def dashboard():
 S = {"type": "string"}
 SPECS = [
     ("briefing", "Point du jour : météo, agenda, mails non lus, état PC/téléphone, rappels.", {"type": "object", "properties": {}, "required": []}),
-    ("remind", "Crée un rappel parlé ponctuel (pas pour les pauses écran : pause_set). when = AAAA-MM-JJTHH:MM (heure de Paris) ou +30m / +2h.",
+    ("remind", "Crée un rappel parlé ponctuel (pas pour les pauses écran : pause_set). when = AAAA-MM-JJTHH:MM (heure de Paris), +30m, +2h, 15:00 ou demain 9h.",
      {"type": "object", "properties": {"text": S, "when": S}, "required": ["text", "when"]}),
     ("reminders_list", "Liste les rappels à venir.", {"type": "object", "properties": {}, "required": []}),
     ("reminder_remove", "Supprime un ou des rappels à venir (texte partiel ou heure « AAAA-MM-JJ HH:MM »).",
-     {"type": "object", "properties": {"match": S}, "required": ["match"]}),
+     {"type": "object", "properties": {"match": S, "all": {"type": "boolean"}}}),
     ("task_add", "Ajoute une tâche à la liste (due = AAAA-MM-JJ facultatif).", {"type": "object", "properties": {"text": S, "due": S}, "required": ["text"]}),
     ("task_done", "Coche une tâche (texte partiel).", {"type": "object", "properties": {"text": S}, "required": ["text"]}),
     ("tasks_list", "Liste les tâches en cours.", {"type": "object", "properties": {}, "required": []}),
