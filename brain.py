@@ -237,6 +237,7 @@ GROUPS = {
                lambda n: n in ("task_add", "task_done", "tasks_list", "remind", "reminder_remove", "reminders_list", "pause_set", "briefing")),
     "colis": (("colis", "livraison", "livre", "suivi", "transporteur", "tracking"), lambda n: n == "parcels_status"),
     "ventes": (("vente", "vends", "vendu", "annonce", "leboncoin", "le bon coin", "acheteur"), lambda n: n == "leboncoin_status"),
+    "revenus": (("revenu", "gagne", "gains", "gain ", "encaisse", "chiffre d'affaires", "chiffre d affaires", "rentrees"), lambda n: n == "revenus_status"),
     "competences": (("competence", "skill", "apprends a", "cree un outil", "supprime la competence"),
                     lambda n: n in ("create_skill", "delete_skill", "list_skills")),
     "activite": (("activite", "temps passe", "temps sur", "qu'ai-je fait", "qu ai je fait", "productiv"),

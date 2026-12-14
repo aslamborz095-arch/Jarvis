@@ -39,6 +39,8 @@ RULES = [
      lambda: __import__("parcels").summary()),
     (re.compile(r"^(et )?(ou|o) en (sont|est) (mes|mon|le|les) (ventes?|annonces?)|^(mes|les) (ventes?|annonces?)( leboncoin| le bon coin)?$|^(suivi|etat) (de |des )?(mes |les )?(ventes|annonces)|^(mes )?annonces (leboncoin|le bon coin)$|^(ai je|j ai|est ce que j ai) (des |un )?(nouveau )?(messages?|offres?) (leboncoin|le bon coin)"),
      lambda: __import__("leboncoin").summary()),
+    (re.compile(r"^(combien (est ce que )?(j['’ ]?ai|j['’ ]?ai deja|on a|nous avons) (gagne|encaisse|fait)( aujourd['’ ]?hui| cette semaine| ce mois( ci)?| en tout)?|combien j['’ ]?ai gagne|(mes|les) (revenus|gains|rentrees d['’ ]?argent)( du (jour|mois)| de (la semaine|ce mois))?|(gains?|revenus?|ventes?) (du|de la|de ce|d['’ ]?aujourd['’ ]?hui)( jour| mois| semaine)?( d['’ ]?aujourd['’ ]?hui)?|(etat|suivi) (de |des )?(mes |les )?(revenus|gains)|(ou|o) en (sont|est) (mes|mon|le|les) (revenus|gains)|(mon )?chiffre d['’ ]?affaires)$"),
+     lambda: __import__("revenus").summary()),
     (re.compile(r"^(merci|merci beaucoup|merci jarvis)$"), lambda: "À votre service, monsieur."),
     (re.compile(r"^(salut|bonjour|bonsoir|coucou)$"), lambda: ("Bonsoir" if datetime.datetime.now().hour >= 18 else "Bonjour") + ", monsieur. Que puis-je faire pour vous ?"),
 ]

@@ -374,6 +374,13 @@ def ventes(request: Request, x_jarvis_token: str = Header("")):
     return leboncoin.listing()
 
 
+@app.get("/api/revenus")
+def revenus(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import revenus as rv
+    return rv.listing()
+
+
 @app.get("/api/briefing")
 def briefing(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
@@ -719,6 +726,7 @@ if __name__ == "__main__":
     __import__("routines").start()
     __import__("parcels").start()
     __import__("leboncoin").start()
+    __import__("revenus").start()
     __import__("health").start()
     __import__("memindex").start()
     __import__("awareness").start()
