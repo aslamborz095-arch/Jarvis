@@ -68,6 +68,9 @@ Le modèle local reste chargé en mémoire et les consignes + outils sont mis en
 ## Revenus
 `revenus.py` lit les mails de vente/paiement (Shopify, Amazon KDP, Systeme.io, Stripe, PayPal, Etsy) via Gmail, toutes les 20 min : date, source, montant en €, référence. Section **Revenus** sur `/tableau` (jour, 7 jours, mois, total, par source, dernières ventes), annonce vocale d'une nouvelle vente, et « combien j'ai gagné ? » / « mes revenus » / « gains du mois ». Les versements Shopify Payments sont listés mais exclus des totaux (déjà comptés via les commandes). Auto-test : `python revenus.py`. État dans `data/revenus.json`.
 
+## Courrier administratif
+`admin_mail.py` surveille les mails officiels (Ameli, impôts/DGFiP, URSSAF, guichet unique/INPI, CAF, France Travail, ANTS, préfecture, alertes bancaires) via Gmail, toutes les 15 min. Priorité maximale : section **Courrier administratif** tout en haut de `/tableau` (urgents en rouge), annonce vocale unique de chaque nouveau mail, et « j'ai du courrier administratif ? » / « j'ai traité mon courrier administratif ». Liste des organismes et mots-clés dans la constante `ORGANISMES`. Auto-test : `python admin_mail.py`. État dans `data/admin_mail.json`.
+
 ## Auto-apprentissage
 - **Leçons** : après chaque tâche, Jarvis analyse ce qui a marché ou échoué et en tire des règles (`data/lessons.json`), réinjectées quand une demande similaire revient.
 - **Faits** : ce que tu dis de toi est retenu automatiquement (`data/notes.json`).
