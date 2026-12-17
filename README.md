@@ -71,6 +71,9 @@ Le modèle local reste chargé en mémoire et les consignes + outils sont mis en
 ## Courrier administratif
 `admin_mail.py` surveille les mails officiels (Ameli, impôts/DGFiP, URSSAF, guichet unique/INPI, CAF, France Travail, ANTS, préfecture, alertes bancaires) via Gmail, toutes les 15 min. Priorité maximale : section **Courrier administratif** tout en haut de `/tableau` (urgents en rouge), annonce vocale unique de chaque nouveau mail, et « j'ai du courrier administratif ? » / « j'ai traité mon courrier administratif ». Liste des organismes et mots-clés dans la constante `ORGANISMES`. Auto-test : `python admin_mail.py`. État dans `data/admin_mail.json`.
 
+## Logement
+`logement.py` surveille les mails de logement (CDC Habitat, Tours Habitat, Val Touraine Habitat, Action Logement, demande-logement-social.gouv.fr, Atlantic Aménagement, 3F, ICF, Vilogia, alertes location leboncoin/SeLoger/PAP/Bien'ici) via Gmail, toutes les 15 min. Offre/proposition de logement, visite et commission d'attribution = urgent (rouge, annonce vocale unique) ; dossier à compléter / renouvellement = important ; bienvenue, activation et newsletters ignorés. Section **Logement** sur `/tableau` (urgent en premier), et « j'ai des offres de logement ? ». Listes d'expéditeurs et mots-clés dans les constantes en tête de fichier. Auto-test : `python logement.py`. État dans `data/logement.json`.
+
 ## Auto-apprentissage
 - **Leçons** : après chaque tâche, Jarvis analyse ce qui a marché ou échoué et en tire des règles (`data/lessons.json`), réinjectées quand une demande similaire revient.
 - **Faits** : ce que tu dis de toi est retenu automatiquement (`data/notes.json`).

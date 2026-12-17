@@ -19,6 +19,7 @@ button{background:none;border:1px solid var(--c);color:var(--c);font:600 13px Or
 <h1>URGENCES</h1><div id="at">Chargement…</div>
 <form id="add"><input id="ti" placeholder="Nouvelle tâche…"><button>AJOUTER</button><button type="button" onclick="load()">↻</button></form>
 <div class="col u1 live" id="admin" style="display:none"><h2>COURRIER ADMINISTRATIF</h2><div id="ad"></div></div>
+<div class="col u1 live" id="logement" style="display:none"><h2>LOGEMENT</h2><div id="lg"></div></div>
 <div class="col u3 live" id="ventes" style="display:none"><h2>VENTES LEBONCOIN</h2><div id="vt"></div></div>
 <div class="col u3 live" id="revenus" style="display:none"><h2>REVENUS</h2><div id="rv"></div></div>
 <div class="col u3 live" id="colis" style="display:none"><h2>COLIS</h2><div id="cl"></div></div>
@@ -29,7 +30,7 @@ const H={"X-Jarvis-Token":tok,"Content-Type":"application/json"};
 const ICON={mail:"✉ MAIL",agenda:"◷ AGENDA",tache:"☐ TÂCHE",rappel:"⏰ RAPPEL"};
 const esc=s=>String(s||"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 async function load(){
-  admin();colis();ventes();revenus();
+  admin();logement();colis();ventes();revenus();
   document.getElementById("at").textContent="Analyse en cours…";
   try{const r=await fetch("/api/tableau",{headers:H});if(r.status==401)return document.getElementById("at").textContent="Ouvrez d'abord Jarvis pour entrer le code.";
     const d=await r.json();[1,2,3].forEach(u=>document.getElementById("c"+u).innerHTML=d.items.filter(x=>(x.urgence||3)==u).map(x=>
@@ -42,6 +43,13 @@ async function admin(){
     const box=document.getElementById("admin");if(!d.active||(!d.a_traiter.length&&!d.traites.length)){box.style.display="none";return}
     const f=(m,c)=>`<div class="card ${c}"${c=="urg"?' style="--b:#ff5a5a"':""}><span class="k">${esc(m.organisme)}${m.urgent?" · URGENT":""}</span><div class="t">${esc(m.subject)}</div><div class="d">${esc(m.date.replace("T"," "))}</div></div>`;
     document.getElementById("ad").innerHTML=d.a_traiter.map(m=>f(m,m.urgent?"urg":"")).join("")+d.traites.map(m=>f(m,"done")).join("");box.style.display="";
+  }catch(e){}
+}
+async function logement(){
+  try{const r=await fetch("/api/logement",{headers:H});if(!r.ok)return;const d=await r.json();
+    const box=document.getElementById("logement");if(!d.active||(!d.a_traiter.length&&!d.traites.length)){box.style.display="none";return}
+    const f=(m,c)=>`<div class="card ${c}"${m.niveau=="urgent"&&c!="done"?' style="--b:#ff5a5a"':m.niveau=="important"&&c!="done"?' style="--b:#ffb547"':""}><span class="k">${esc(m.source)}${m.niveau=="urgent"?" · URGENT":m.niveau=="important"?" · important":" · alerte"}</span><div class="t">${esc(m.subject)}</div><div class="d">${esc(m.date.replace("T"," "))}</div></div>`;
+    document.getElementById("lg").innerHTML=d.a_traiter.map(m=>f(m,"")).join("")+d.traites.map(m=>f(m,"done")).join("");box.style.display="";
   }catch(e){}
 }
 async function ventes(){
