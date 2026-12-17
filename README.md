@@ -74,6 +74,9 @@ Le modèle local reste chargé en mémoire et les consignes + outils sont mis en
 ## Logement
 `logement.py` surveille les mails de logement (CDC Habitat, Tours Habitat, Val Touraine Habitat, Action Logement, demande-logement-social.gouv.fr, Atlantic Aménagement, 3F, ICF, Vilogia, alertes location leboncoin/SeLoger/PAP/Bien'ici) via Gmail, toutes les 15 min. Offre/proposition de logement, visite et commission d'attribution = urgent (rouge, annonce vocale unique) ; dossier à compléter / renouvellement = important ; bienvenue, activation et newsletters ignorés. Section **Logement** sur `/tableau` (urgent en premier), et « j'ai des offres de logement ? ». Listes d'expéditeurs et mots-clés dans les constantes en tête de fichier. Auto-test : `python logement.py`. État dans `data/logement.json`.
 
+## Emploi
+`emploi.py` lit les mails d'offres (Adecco, QAPA, Indeed, France Travail, HelloWork, Welcome to the Jungle, jobs.ch, jobup.ch, LinkedIn, agences d'intérim) via Gmail, toutes les 20 min, et ne garde que le profil : agent de sûreté/sécurité, SSIAP, APS, surveillance, sûreté hospitalière, aéroportuaire, et tout ce qui est en Suisse. Le reste est ignoré en silence (« X offres hors profil ignorées »). Section **Emploi** sur `/tableau`, annonce vocale de chaque offre correspondante, et « des offres d'emploi pour moi ? ». Mots-clés dans les constantes `PROFIL` / `SUISSE` / `SOURCES` en tête de fichier. Auto-test : `python emploi.py`. État dans `data/emploi.json`.
+
 ## Auto-apprentissage
 - **Leçons** : après chaque tâche, Jarvis analyse ce qui a marché ou échoué et en tire des règles (`data/lessons.json`), réinjectées quand une demande similaire revient.
 - **Faits** : ce que tu dis de toi est retenu automatiquement (`data/notes.json`).

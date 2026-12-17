@@ -388,6 +388,13 @@ def logement_api(request: Request, x_jarvis_token: str = Header("")):
     return logement.listing()
 
 
+@app.get("/api/emploi")
+def emploi_api(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import emploi
+    return emploi.listing()
+
+
 @app.get("/api/revenus")
 def revenus(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
@@ -743,6 +750,7 @@ if __name__ == "__main__":
     __import__("revenus").start()
     __import__("admin_mail").start()
     __import__("logement").start()
+    __import__("emploi").start()
     __import__("health").start()
     __import__("memindex").start()
     __import__("awareness").start()

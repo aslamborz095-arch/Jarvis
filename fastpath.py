@@ -45,6 +45,8 @@ RULES = [
      lambda: __import__("admin_mail").summary()),
     (re.compile(r"^(est ce que )?(j['’ ]?ai|ai je|y a t il|il y a) (des |une? |de nouvelles? |de nouveaux? )?(nouvelles? |nouveaux? )?(offres?|propositions?|courriers?|mails?|messages?|visites?) (de |d['’ ]?)?(logements?|hlm|bailleurs?)( en attente)?$|^(mes |les )?(offres?|propositions?|mails?|courriers?) (de |d['’ ]?)?(logements?|hlm|bailleurs?)( en attente)?$|^(ou|o) en (est|sont) (ma|mes) (demandes?|dossiers?) (de |d['’ ]?)?(logements?|hlm)$|^(etat|suivi) (de |du |des )?(mon |ma |mes )?(logements?|demandes? de logement)$"),
      lambda: __import__("logement").summary()),
+    (re.compile(r"^(est ce que )?(j['’ ]?ai|ai je|y a t il|il y a) (des |une? |de nouvelles? |de nouveaux? )?(nouvelles? |nouveaux? )?(offres?|annonces?|propositions?) (d['’ ]?)?(emplois?|travail|boulot|jobs?)( pour moi| pour mon profil| qui (me )?correspondent?)?$|^(des |les |mes )?(offres?|annonces?) (d['’ ]?)?(emplois?|travail|boulot|jobs?)( pour moi| pour mon profil)?$|^(ou|o) en (sont|est) (mes|les) (offres?|recherches?) (d['’ ]?)?(emplois?|travail)$|^(du |un )?(travail|boulot|job|emploi) pour moi$"),
+     lambda: __import__("emploi").summary()),
     (re.compile(r"^(merci|merci beaucoup|merci jarvis)$"), lambda: "À votre service, monsieur."),
     (re.compile(r"^(salut|bonjour|bonsoir|coucou)$"), lambda: ("Bonsoir" if datetime.datetime.now().hour >= 18 else "Bonjour") + ", monsieur. Que puis-je faire pour vous ?"),
 ]
