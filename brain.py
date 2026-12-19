@@ -240,6 +240,7 @@ GROUPS = {
     "admin": (("courrier", "administratif", "administration", "impot", "urssaf", "ameli", "caf ", "france travail", "prefecture", "mails officiels"), lambda n: n in ("admin_mail_status", "admin_mail_done")),
     "logement": (("logement", "hlm", "bailleur", "cdc habitat", "appartement", "location", "attribution"), lambda n: n in ("logement_status", "logement_done")),
     "emploi": (("emploi", "offre d'emploi", "offres d'emploi", "travail", "boulot", "job", "interim", "ssiap", "agent de securite", "recrut"), lambda n: n in ("emploi_status", "emploi_done")),
+    "arnaque": (("arnaque", "phishing", "hameconnage", "suspect", "frauduleu", "verifie ce mail", "verifie ce lien", "verifie ce message", "lien sur", "escroquerie", "fuite"), lambda n: n in ("phishing_status", "phishing_check", "phishing_done")),
     "revenus": (("revenu", "gagne", "gains", "gain ", "encaisse", "chiffre d'affaires", "chiffre d affaires", "rentrees"), lambda n: n == "revenus_status"),
     "competences": (("competence", "skill", "apprends a", "cree un outil", "supprime la competence"),
                     lambda n: n in ("create_skill", "delete_skill", "list_skills")),
