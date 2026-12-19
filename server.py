@@ -409,6 +409,13 @@ def revenus(request: Request, x_jarvis_token: str = Header("")):
     return rv.listing()
 
 
+@app.get("/api/placements")
+def placements_api(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import placements
+    return placements.listing()
+
+
 @app.get("/api/briefing")
 def briefing(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
@@ -759,6 +766,7 @@ if __name__ == "__main__":
     __import__("phishing").start()
     __import__("logement").start()
     __import__("emploi").start()
+    __import__("placements").start()
     __import__("health").start()
     __import__("memindex").start()
     __import__("awareness").start()

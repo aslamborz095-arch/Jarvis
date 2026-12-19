@@ -23,6 +23,7 @@ button{background:none;border:1px solid var(--c);color:var(--c);font:600 13px Or
 <div class="col u2 live" id="emploi" style="display:none"><h2>EMPLOI</h2><div id="em"></div></div>
 <div class="col u1 live" id="logement" style="display:none"><h2>LOGEMENT</h2><div id="lg"></div></div>
 <div class="col u3 live" id="ventes" style="display:none"><h2>VENTES LEBONCOIN</h2><div id="vt"></div></div>
+<div class="col u2 live" id="placements" style="display:none"><h2>PLACEMENTS</h2><div id="pl"></div></div>
 <div class="col u3 live" id="revenus" style="display:none"><h2>REVENUS</h2><div id="rv"></div></div>
 <div class="col u3 live" id="colis" style="display:none"><h2>COLIS</h2><div id="cl"></div></div>
 <div id="cols"><div class="col u1"><h2>URGENT</h2><div id="c1"></div></div><div class="col u2"><h2>IMPORTANT</h2><div id="c2"></div></div><div class="col u3"><h2>PLUS TARD</h2><div id="c3"></div></div></div>
@@ -32,7 +33,7 @@ const H={"X-Jarvis-Token":tok,"Content-Type":"application/json"};
 const ICON={mail:"✉ MAIL",agenda:"◷ AGENDA",tache:"☐ TÂCHE",rappel:"⏰ RAPPEL"};
 const esc=s=>String(s||"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 async function load(){
-  arnaque();admin();logement();emploi();colis();ventes();revenus();
+  arnaque();admin();logement();emploi();colis();ventes();revenus();placements();
   document.getElementById("at").textContent="Analyse en cours…";
   try{const r=await fetch("/api/tableau",{headers:H});if(r.status==401)return document.getElementById("at").textContent="Ouvrez d'abord Jarvis pour entrer le code.";
     const d=await r.json();[1,2,3].forEach(u=>document.getElementById("c"+u).innerHTML=d.items.filter(x=>(x.urgence||3)==u).map(x=>
@@ -84,6 +85,22 @@ async function revenus(){
     const src=Object.entries(t.par_source).sort((a,b)=>b[1].total-a[1].total).map(([s,v])=>`${esc(s)} ${eur(v.mois)} ce mois`).join(" · ");
     document.getElementById("rv").innerHTML=k("aujourd'hui",t.jour)+k("7 jours",t.semaine)+k("ce mois",t.mois)+k("depuis le début",t.total)+`<div class="d">${src}</div>`
       +d.dernieres.map(e=>`<div class="card${e.kind=="versement"?" done":""}"><span class="k">${esc(e.source)}${e.kind=="versement"?" · versement":""}</span><div class="t">${eur(e.amount)}</div><div class="d">${esc(e.ref?"n° "+e.ref+" · ":"")}${esc(e.date.replace("T"," "))}</div></div>`).join("");box.style.display="";
+  }catch(e){}
+}
+async function placements(){
+  try{const r=await fetch("/api/placements",{headers:H});if(!r.ok)return;const d=await r.json();
+    const box=document.getElementById("placements");if(!d.active){box.style.display="none";return}
+    const eur=v=>v==null?"?":v.toLocaleString("fr-FR",{minimumFractionDigits:v>=1000?0:2,maximumFractionDigits:v>=1000?0:2})+" €";
+    const pc=v=>v==null?"?":(v>0?"+":"")+v.toFixed(1).replace(".",",")+" %";
+    const col=v=>v==null?"":v>0?"#4ade80":v<0?"#ff5a5a":"";
+    const sp=(v)=>`<b style="color:${col(v)}">${pc(v)}</b>`;
+    const f=a=>{const p=a.position;
+      return `<div class="card${a.stale?" done":""}"><span class="k">${esc(a.name)} · ${esc(a.symbol)}${a.stale?" · cours ancien":""}</span><div class="t">${a.price==null?"indisponible":eur(a.price)}</div>`
+      +`<div class="d">aujourd'hui ${sp(a.day)} · 7 jours ${sp(a.week)}`
+      +(p?`<br>${String(p.qty).replace(".",",")} détenu${p.value!=null?" = "+eur(p.value):""}${p.gain!=null?` · ${p.gain>=0?"plus":"moins"}-value ${eur(Math.abs(p.gain))} (${sp(p.gain_pct)})`:""}`:"")+`</div></div>`};
+    const tot=d.valeur?`<div class="card"><span class="k">TOTAL DES POSITIONS</span><div class="t">${eur(d.valeur)}</div>${d.gain!=null?`<div class="d">${d.gain>=0?"plus":"moins"}-value ${eur(Math.abs(d.gain))}</div>`:""}</div>`:"";
+    const al=d.alertes.map(a=>`${esc(a.asset)} ${a.kind=="above"?"> "+eur(a.value):a.kind=="below"?"< "+eur(a.value):"±"+a.value+" %"}`).join(" · ");
+    document.getElementById("pl").innerHTML=d.actifs.map(f).join("")+tot+`<div class="d">Alertes vocales : ${al}</div>`;box.style.display="";
   }catch(e){}
 }
 async function colis(){

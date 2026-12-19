@@ -80,6 +80,8 @@ Le modèle local reste chargé en mémoire et les consignes + outils sont mis en
 ## Emploi
 `emploi.py` lit les mails d'offres (Adecco, QAPA, Indeed, France Travail, HelloWork, Welcome to the Jungle, jobs.ch, jobup.ch, LinkedIn, agences d'intérim) via Gmail, toutes les 20 min, et ne garde que le profil : agent de sûreté/sécurité, SSIAP, APS, surveillance, sûreté hospitalière, aéroportuaire, et tout ce qui est en Suisse. Le reste est ignoré en silence (« X offres hors profil ignorées »). Section **Emploi** sur `/tableau`, annonce vocale de chaque offre correspondante, et « des offres d'emploi pour moi ? ». Mots-clés dans les constantes `PROFIL` / `SUISSE` / `SOURCES` en tête de fichier. Auto-test : `python emploi.py`. État dans `data/emploi.json`.
 
+`placements.py` suit le bitcoin, NVIDIA et TotalEnergies en euros sans clé d'API (CoinGecko → Gemini → Binance pour le BTC ; Yahoo Finance → stooq pour les actions, USD→EUR via frankfurter), cache 10 min, variation du jour et sur 7 jours, positions (quantité + prix d'achat) avec plus/moins-value, alertes vocales (seuil au-dessus/en dessous ou ±X % sur la journée, ±5 % par défaut, une annonce par alerte et par jour). Section **Placements** sur `/tableau`, commandes « où en sont mes placements ? », « alerte si le bitcoin passe sous 80000 », « j'ai 3 actions NVIDIA achetées à 120 ». Auto-test : `python placements.py`. État dans `data/placements.json`.
+
 ## Auto-apprentissage
 - **Leçons** : après chaque tâche, Jarvis analyse ce qui a marché ou échoué et en tire des règles (`data/lessons.json`), réinjectées quand une demande similaire revient.
 - **Faits** : ce que tu dis de toi est retenu automatiquement (`data/notes.json`).
