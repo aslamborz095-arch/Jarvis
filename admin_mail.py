@@ -39,6 +39,12 @@ def classify(sender, subject, body=""):
     for org, (doms, kws) in ORGANISMES.items():
         if not any(d in snd for d in doms):
             continue
+        try:   # faux domaine (ex. revolut-secure.com) : laissé au bouclier anti-arnaque, jamais classé « officiel »
+            import phishing
+            if phishing.analyse(sender=sender, subject=subject, body=body)["arnaque"]:
+                return None
+        except Exception:
+            pass
         if NEGATIVE.search(subj):
             return None
         if kws and not any(k in (subj + " " + body[:400].lower()) for k in kws):
