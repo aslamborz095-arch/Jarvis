@@ -52,6 +52,17 @@ def ask(img, question):
         if r.status_code != 200:
             return f"Vision indisponible (Groq {r.status_code}) : {r.text[:150]}", (w, h)
         return r.json()["choices"][0]["message"]["content"], (w, h)
+    try:   # hors ligne / sans clé : Muse Glimmer (multimodal) en local s'il est installé
+        import brain
+        if brain.muse_ready() and brain.ollama_ok():
+            r = brain.local_http().post(f"{brain.OLLAMA_URL}/api/chat", timeout=300, json={
+                "model": brain.MUSE_MODEL, "stream": False, "keep_alive": brain.OLLAMA_OPTS["keep_alive"],
+                "messages": [{"role": "user", "content": q, "images": [data]}]})
+            txt = (r.json().get("message") or {}).get("content", "").strip()
+            if txt:
+                return txt, (w, h)
+    except Exception:
+        pass
     return "Vision indisponible : il faut une clé Groq ou Claude (bouton ⚙).", (w, h)
 
 

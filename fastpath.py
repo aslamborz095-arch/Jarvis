@@ -51,6 +51,12 @@ RULES = [
      lambda: __import__("emploi").summary()),
     (re.compile(r"^(est ce (que c['’ ]?est |que ce |qu['’ ]?il y a )?(une? )?(arnaques?|phishing|hame[cç]onnage|escroquerie)( en cours)?|(j['’ ]?ai|ai je|y a t il|il y a) (des |de |un |une |de nouveaux? )?(nouveaux? )?(mails?|messages?|courriers?|arnaques?|phishing)( suspects?| frauduleux| d['’ ]?arnaques?)?( en attente)?|(mes |les )?(mails?|messages?) suspects?|verifie (mes|les) (mails?|messages?))$"),
      lambda: __import__("phishing").phishing_status(False)),
+    (re.compile(r"^(quel|c est quoi (ton|le)) (est )?(ton |le )?cerveau (local|hors ligne)( utilises tu| tu utilises)?$|^(sur )?quel (modele|cerveau) (local )?(tu )?utilises( tu)?( en local| hors ligne)?$"),
+     lambda: __import__("brain").local_brain_say()),
+    (re.compile(r"^(passe|bascule|mets toi|utilise)( toi)?( sur| avec)? (le )?(muse glimmer|muse)( 1 5)?$"),
+     lambda: __import__("brain").local_brain_say("muse")),
+    (re.compile(r"^(passe|bascule|mets toi|utilise)( toi)?( sur| avec)? (le )?(modele |cerveau )?(leger|petit modele|qwen)$"),
+     lambda: __import__("brain").local_brain_say("light")),
     (re.compile(r"^(merci|merci beaucoup|merci jarvis)$"), lambda: "À votre service, monsieur."),
     (re.compile(r"^(salut|bonjour|bonsoir|coucou)$"), lambda: ("Bonsoir" if datetime.datetime.now().hour >= 18 else "Bonjour") + ", monsieur. Que puis-je faire pour vous ?"),
 ]

@@ -7,6 +7,9 @@ import tools, providers
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
+MUSE_MODEL = "muse-glimmer-1.5"   # Meta, 30B, texte + images, 1M de contexte, Apache 2.0 : cerveau local préféré si le PC suit
+MUSE_MODE = os.getenv("OLLAMA_MUSE", "auto").lower()   # auto (selon le matériel) | off | on (forcé)
+MUSE_MIN_VRAM_GB, MUSE_MIN_RAM_GB = 20, 32
 CONFIRM = os.getenv("CONFIRM_DANGEROUS", "true").lower() == "true"
 MAX_STEPS = 25
 # Modèle gardé en mémoire + contexte fixe : le début du prompt (consignes + outils) reste en cache
@@ -120,6 +123,88 @@ def start_ollama(wait=25):
         if ollama_ok(0):
             return True
     return False
+
+
+_MUSE = {"hw": None, "pull": 0.0, "ready": False, "t": 0.0}
+
+
+def muse_hw_ok():
+    """Le PC peut-il faire tourner Muse Glimmer ? GPU >= 20 Go de VRAM, ou >= 32 Go de RAM (CPU/débordement). Échec = non."""
+    if MUSE_MODE == "off":
+        return False
+    if MUSE_MODE == "on":
+        return True
+    if _MUSE["hw"] is None:
+        ok = False
+        try:
+            import subprocess
+            out = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], capture_output=True,
+                                 text=True, timeout=5, creationflags=0x08000000 if os.name == "nt" else 0).stdout
+            ok = any(float(v) / 1024 >= MUSE_MIN_VRAM_GB for v in out.split() if v.replace(".", "").isdigit())
+        except Exception:
+            pass
+        if not ok:
+            try:
+                import psutil
+                ok = psutil.virtual_memory().total / 1024 ** 3 >= MUSE_MIN_RAM_GB
+            except Exception:
+                pass
+        _MUSE["hw"] = ok
+    return _MUSE["hw"]
+
+
+def muse_ready():
+    """Muse Glimmer est-il installé dans Ollama et adapté à ce PC ? (gardé 60 s)"""
+    import time as _t
+    if not muse_hw_ok():
+        return False
+    if _t.time() - _MUSE["t"] > 60:
+        try:
+            tags = local_http().get(f"{OLLAMA_URL}/api/tags", timeout=2).json().get("models", [])
+            _MUSE["ready"] = any((m.get("name") or "").split(":")[0] == MUSE_MODEL for m in tags)
+        except Exception:
+            _MUSE["ready"] = False
+        _MUSE["t"] = _t.time()
+    return _MUSE["ready"]
+
+
+def local_model():
+    """Modèle Ollama à utiliser : Muse Glimmer s'il est installé et que le PC suit, sinon le modèle léger habituel."""
+    return MUSE_MODEL if muse_ready() else OLLAMA_MODEL
+
+
+def local_brain_say(choice=None):
+    """Commande vocale : « quel cerveau local ? » (choice=None) ou « passe sur Muse Glimmer / le modèle léger » (jusqu'au redémarrage)."""
+    global MUSE_MODE
+    if choice:
+        MUSE_MODE = "auto" if choice == "muse" else "off"
+        _MUSE["hw"], _MUSE["t"] = None, 0.0
+        if choice == "muse":
+            _MUSE["pull"] = 0.0
+            muse_pull_bg()
+    if muse_ready():
+        return "Mon cerveau local est Muse Glimmer 1.5, monsieur."
+    if choice == "muse":
+        return "Muse Glimmer n'est pas disponible sur ce PC ou se télécharge encore ; je garde %s." % OLLAMA_MODEL
+    return "Mon cerveau local est %s." % OLLAMA_MODEL + (" Muse Glimmer se télécharge en arrière-plan." if muse_hw_ok() else "")
+
+
+def muse_pull_bg():
+    """Télécharge Muse Glimmer en arrière-plan (une seule fois, retente au plus toutes les 6 h). Échec = silence, repli sur le modèle léger."""
+    import threading, time as _t
+    if not muse_hw_ok() or _t.time() - _MUSE["pull"] < 6 * 3600:
+        return
+    _MUSE["pull"] = _t.time()
+    def run():
+        try:
+            if not (ollama_ok() or start_ollama()) or muse_ready():
+                return
+            r = local_http().post(f"{OLLAMA_URL}/api/pull", timeout=httpx.Timeout(None, connect=3), json={"model": MUSE_MODEL, "stream": False})
+            if r.status_code == 200:
+                _MUSE["t"] = 0.0
+        except Exception:
+            pass
+    threading.Thread(target=run, daemon=True).start()
 
 
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
@@ -347,7 +432,7 @@ def _call_model(st):
         text = (msg.get("content") or "").strip()
     else:
         on = _delta_cb(st)
-        body = {"model": OLLAMA_MODEL, "stream": bool(on), "tools": _ollama_tools(), **OLLAMA_OPTS,
+        body = {"model": local_model(), "stream": bool(on), "tools": _ollama_tools(), **OLLAMA_OPTS,
                 "messages": [{"role": "system", "content": system_prompt()}] + st["messages"]}
         if not on:
             msg = local_http().post(f"{OLLAMA_URL}/api/chat", timeout=600, json=body).json().get("message", {})
@@ -602,16 +687,17 @@ def resume(pid, approve):
 def warmup():
     """Charge le modèle local et met en cache consignes + outils dès le démarrage."""
     import threading
+    muse_pull_bg()
     def run():
         try:
             if online():
                 # En ligne, les cerveaux cloud répondent : on décharge le modèle local (≈2,3 Go de RAM rendus)
                 if ollama_ok():
-                    local_http().post(f"{OLLAMA_URL}/api/generate", timeout=30, json={"model": OLLAMA_MODEL, "keep_alive": 0})
+                    local_http().post(f"{OLLAMA_URL}/api/generate", timeout=30, json={"model": local_model(), "keep_alive": 0})
                 return
             if ollama_ok() or start_ollama():
                 local_http().post(f"{OLLAMA_URL}/api/chat", timeout=900, json={
-                    "model": OLLAMA_MODEL, "stream": False, "tools": _ollama_tools(), **OLLAMA_OPTS,
+                    "model": local_model(), "stream": False, "tools": _ollama_tools(), **OLLAMA_OPTS,
                     "messages": [{"role": "system", "content": system_prompt()},
                                  {"role": "user", "content": "ok"}]})
         except Exception:

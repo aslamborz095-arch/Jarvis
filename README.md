@@ -26,6 +26,7 @@ Le script installe : Python, les dépendances, Ollama + modèle local, le suivi 
 
 ## Hors réseau
 - Coupure internet → bascule automatique sur le modèle local (voyant **LOCAL** orange).
+- Modèle local : `qwen2.5:7b` par défaut ; si le PC a un GPU ≥ 20 Go de VRAM ou ≥ 32 Go de RAM, Jarvis télécharge en arrière-plan et préfère **Muse Glimmer 1.5** (`ollama run muse-glimmer-1.5`, 30B, texte + images, Apache 2.0), aussi utilisé pour la vision hors ligne. `OLLAMA_MUSE=off` pour le désactiver. Commande : « quel cerveau local ? ».
 - Voix, mains, interface, commandes PC : 100 % locaux.
 - Indisponible hors ligne : recherche web, Claude.
 - Téléphone hors ligne : il doit être sur le même Wi-Fi que le PC (Tailscale fonctionne en réseau local).
