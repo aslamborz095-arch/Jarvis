@@ -22,6 +22,8 @@ button{background:none;border:1px solid var(--c);color:var(--c);font:600 13px Or
 <div class="col u1 live" id="admin" style="display:none"><h2>COURRIER ADMINISTRATIF</h2><div id="ad"></div></div>
 <div class="col u2 live" id="emploi" style="display:none"><h2>EMPLOI</h2><div id="em"></div></div>
 <div class="col u1 live" id="logement" style="display:none"><h2>LOGEMENT</h2><div id="lg"></div></div>
+<div class="col u1 live" id="supabase" style="display:none"><h2>SUPABASE</h2><div id="sb"></div></div>
+<div class="col u3 live" id="vinted" style="display:none"><h2>VENTES VINTED</h2><div id="vn"></div></div>
 <div class="col u3 live" id="ventes" style="display:none"><h2>VENTES LEBONCOIN</h2><div id="vt"></div></div>
 <div class="col u2 live" id="placements" style="display:none"><h2>PLACEMENTS</h2><div id="pl"></div></div>
 <div class="col u3 live" id="revenus" style="display:none"><h2>REVENUS</h2><div id="rv"></div></div>
@@ -33,7 +35,7 @@ const H={"X-Jarvis-Token":tok,"Content-Type":"application/json"};
 const ICON={mail:"✉ MAIL",agenda:"◷ AGENDA",tache:"☐ TÂCHE",rappel:"⏰ RAPPEL"};
 const esc=s=>String(s||"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 async function load(){
-  arnaque();admin();logement();emploi();colis();ventes();revenus();placements();
+  arnaque();admin();logement();emploi();colis();ventes();vinted();supabase();revenus();placements();
   document.getElementById("at").textContent="Analyse en cours…";
   try{const r=await fetch("/api/tableau",{headers:H});if(r.status==401)return document.getElementById("at").textContent="Ouvrez d'abord Jarvis pour entrer le code.";
     const d=await r.json();[1,2,3].forEach(u=>document.getElementById("c"+u).innerHTML=d.items.filter(x=>(x.urgence||3)==u).map(x=>
@@ -75,6 +77,22 @@ async function ventes(){
     const L={"message":"message d'acheteur","offre":"offre reçue","vendu":"vendu","expirée":"expirée","modifiée":"modifiée","en ligne":"en ligne"};
     const f=(a,c)=>`<div class="card ${c}"${c=="urg"?' style="--b:#ff5a5a"':""}><span class="k">${esc(L[a.last]||a.last)}</span><div class="t">${esc(a.title)}</div><div class="d">${esc(a.date.replace("T"," "))}</div></div>`;
     document.getElementById("vt").innerHTML=d.urgent.map(a=>f(a,"urg")).join("")+d.actives.map(a=>f(a,"")).join("")+d.terminees.map(a=>f(a,"done")).join("");box.style.display="";
+  }catch(e){}
+}
+async function vinted(){
+  try{const r=await fetch("/api/vinted",{headers:H});if(!r.ok)return;const d=await r.json();
+    const box=document.getElementById("vinted");if(!d.active||(!d.urgent.length&&!d.actives.length&&!d.terminees.length)){box.style.display="none";return}
+    const L={"offre":"offre reçue","message":"message","vendu":"à expédier","envoyé":"colis envoyé","finalisée":"finalisée","favori":"favori","supprimée":"supprimée","en ligne":"en ligne"};
+    const f=(a,c)=>`<div class="card ${c}"${c=="urg"?' style="--b:#ff5a5a"':""}><span class="k">${esc(L[a.last]||a.last)}${a.last=="offre"&&a.price?" "+esc(a.price.replace(".",",")):""}</span><div class="t">${esc(a.title)}</div><div class="d">${esc(a.date.replace("T"," "))}</div></div>`;
+    document.getElementById("vn").innerHTML=d.urgent.map(a=>f(a,"urg")).join("")+d.actives.map(a=>f(a,"")).join("")+d.terminees.map(a=>f(a,"done")).join("");box.style.display="";
+  }catch(e){}
+}
+async function supabase(){
+  try{const r=await fetch("/api/supabase",{headers:H});if(!r.ok)return;const d=await r.json();
+    const box=document.getElementById("supabase");const bad=d.projects.filter(p=>!p.ok);
+    if(!d.alerts.length&&!bad.length){box.style.display="none";return}
+    document.getElementById("sb").innerHTML=d.alerts.map(a=>`<div class="card"><span class="k">${esc(a.date.replace("T"," "))}</span><div class="t">${esc(a.text)}</div></div>`).join("")
+      +bad.map(p=>`<div class="card"><span class="k">${esc(p.detail)}</span><div class="t">${esc(p.name||p.ref)}</div></div>`).join("");box.style.display="";
   }catch(e){}
 }
 async function revenus(){

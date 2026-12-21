@@ -374,6 +374,20 @@ def ventes(request: Request, x_jarvis_token: str = Header("")):
     return leboncoin.listing()
 
 
+@app.get("/api/vinted")
+def vinted_api(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import vinted
+    return vinted.listing()
+
+
+@app.get("/api/supabase")
+def supabase_api(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import supa
+    return supa.listing()
+
+
 @app.get("/api/phishing")
 def phishing_api(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
@@ -761,6 +775,8 @@ if __name__ == "__main__":
     __import__("routines").start()
     __import__("parcels").start()
     __import__("leboncoin").start()
+    __import__("vinted").start()
+    __import__("supa").start()
     __import__("revenus").start()
     __import__("admin_mail").start()
     __import__("phishing").start()

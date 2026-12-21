@@ -322,6 +322,8 @@ GROUPS = {
                lambda n: n in ("task_add", "task_done", "tasks_list", "remind", "reminder_remove", "reminders_list", "pause_set", "briefing")),
     "colis": (("colis", "livraison", "livre", "suivi", "transporteur", "tracking"), lambda n: n == "parcels_status"),
     "ventes": (("vente", "vends", "vendu", "annonce", "leboncoin", "le bon coin", "acheteur"), lambda n: n == "leboncoin_status"),
+    "vinted": (("vinted",), lambda n: n == "vinted_status"),
+    "supabase": (("supabase", "tablo", "base de donnees en pause", "projet en pause"), lambda n: n.startswith("supabase_")),
     "admin": (("courrier", "administratif", "administration", "impot", "urssaf", "ameli", "caf ", "france travail", "prefecture", "mails officiels"), lambda n: n in ("admin_mail_status", "admin_mail_done")),
     "logement": (("logement", "hlm", "bailleur", "cdc habitat", "appartement", "location", "attribution"), lambda n: n in ("logement_status", "logement_done")),
     "emploi": (("emploi", "offre d'emploi", "offres d'emploi", "travail", "boulot", "job", "interim", "ssiap", "agent de securite", "recrut"), lambda n: n in ("emploi_status", "emploi_done")),

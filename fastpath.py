@@ -31,14 +31,31 @@ def _etat():
     return t + "."
 
 
+
+def _ventes():
+    """Ventes leboncoin + Vinted (Vinted ajouté seulement s'il y a de l'activité)."""
+    t = __import__("leboncoin").summary()
+    try:
+        v = __import__("vinted").summary()
+        if "Aucune activité" not in v and "pas connecté" not in v:
+            t += " " + v
+    except Exception:
+        pass
+    return t
+
+
 RULES = [
     (re.compile(r"^(quelle heure (est il|il est)|il est quelle heure|l heure( s il te plait)?|tu as l heure)$"), _heure),
     (re.compile(r"^(on est|nous sommes) quel jour( aujourd hui)?$|^quel jour (on est|sommes nous|est on)( aujourd hui)?$|^(quelle est la|la) date( d aujourd hui)?$"), _date),
     (re.compile(r"^(etat|statut) du (pc|systeme|ordinateur)$|^comment va (le pc|l ordinateur|le systeme)$"), _etat),
     (re.compile(r"^(et )?(ou|o) en (sont|est) (mes|mon|le|les) colis|^(mes|les) colis( en cours)?$|^(suivi|etat) (de |des )?(mes |les )?colis$|^(j ai|ai je|est ce que j ai) des colis"),
      lambda: __import__("parcels").summary()),
+    (re.compile(r"^(et )?(ou|o) en (sont|est) (mes|mon|le|les) (ventes?|articles?|annonces?) (sur )?vinted|^(mes|les) (ventes?|articles?|annonces?|offres?) (sur )?vinted$|^vinted$|^(des |mes |les )?(nouveaux? |nouvelles? )?(offres?|messages?) (sur )?vinted|^(ai je|j ai|est ce que j ai) (des |un |une )?(nouveaux? |nouvelles? )?(messages?|offres?|ventes?) (sur )?vinted"),
+     lambda: __import__("vinted").summary()),
     (re.compile(r"^(et )?(ou|o) en (sont|est) (mes|mon|le|les) (ventes?|annonces?)|^(mes|les) (ventes?|annonces?)( leboncoin| le bon coin)?$|^(suivi|etat) (de |des )?(mes |les )?(ventes|annonces)|^(mes )?annonces (leboncoin|le bon coin)$|^(ai je|j ai|est ce que j ai) (des |un )?(nouveau )?(messages?|offres?) (leboncoin|le bon coin)"),
-     lambda: __import__("leboncoin").summary()),
+     lambda: _ventes()),
+    (re.compile(r"^(etat|statut) (de |du )?(supabase|tablo)$|^(supabase|tablo)( est)? en pause$|^(est ce que )?(supabase|tablo) (est )?(en pause|eveille|en ligne)$"),
+     lambda: __import__("supa").supabase_status(True)),
     (re.compile(r"^(combien (est ce que )?(j['’ ]?ai|j['’ ]?ai deja|on a|nous avons) (gagne|encaisse|fait)( aujourd['’ ]?hui| cette semaine| ce mois( ci)?| en tout)?|combien j['’ ]?ai gagne|(mes|les) (revenus|gains|rentrees d['’ ]?argent)( du (jour|mois)| de (la semaine|ce mois))?|(gains?|revenus?|ventes?) (du|de la|de ce|d['’ ]?aujourd['’ ]?hui)( jour| mois| semaine)?( d['’ ]?aujourd['’ ]?hui)?|(etat|suivi) (de |des )?(mes |les )?(revenus|gains)|(ou|o) en (sont|est) (mes|mon|le|les) (revenus|gains)|(mon )?chiffre d['’ ]?affaires)$"),
      lambda: __import__("revenus").summary()),
     (re.compile(r"^((et )?(ou|o) en (sont|est) (mes|mon|le|les|ma) (placements?|investissements?|crypto|cryptos|actions?|portefeuille|bitcoins?)|(mes|les) (placements?|investissements?|actions?|cryptos?)|(etat|suivi|point) (de |des |sur )?(mes |les )?(placements?|investissements?|actions?|portefeuille)|(combien (vaut|coute)|(quel est|c est quoi) le (cours|prix) (du|de|d['’ ]?))( le| l['’ ]?| la)? ?(bitcoin|btc|nvidia|totalenergies|total))( aujourd['’ ]?hui| en ce moment| maintenant)?$"),
