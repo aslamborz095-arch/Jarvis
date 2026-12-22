@@ -70,6 +70,8 @@ RULES = [
      lambda: __import__("phishing").phishing_status(False)),
     (re.compile(r"^(est ce que )?(mes comptes (sont( ils)?|est ils) (en securite|surs|proteges|pirates)|(j ai|ai je|y a t il|il y a )? ?(des |de nouvelles |une )?(nouvelles? )?fuites?( de donnees)?( me concernant)?|(mes |les )?fuites( de donnees)?|fuites (et|&) comptes)$"),
      lambda: __import__("fuites").fuites_status(False)),
+    (re.compile(r"^((quelles sont )?(mes|les) (prochaines )?echeances|(mes|les) abonnements( et echeances)?|echeances|abonnements( et echeances)?|(qu'? ?est ce qui|qu'? ?y a t il qui|qu est ce qui|quoi) (expire|va expirer)( bientot)?|(est ce que )?(j'? ?ai|ai je|y a t il|il y a) (des |une )?(echeances?|abonnements?)( qui expirent?)?( bientot)?)$"),
+     lambda: __import__("echeances").echeances_status(False)),
     (re.compile(r"^(quel|c est quoi (ton|le)) (est )?(ton |le )?cerveau (local|hors ligne)( utilises tu| tu utilises)?$|^(sur )?quel (modele|cerveau) (local )?(tu )?utilises( tu)?( en local| hors ligne)?$"),
      lambda: __import__("brain").local_brain_say()),
     (re.compile(r"^(passe|bascule|mets toi|utilise)( toi)?( sur| avec)? (le )?(muse glimmer|muse)( 1 5)?$"),
