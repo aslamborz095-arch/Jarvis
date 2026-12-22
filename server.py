@@ -381,6 +381,13 @@ def vinted_api(request: Request, x_jarvis_token: str = Header("")):
     return vinted.listing()
 
 
+@app.get("/api/fuites")
+def fuites_api(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import fuites
+    return fuites.listing()
+
+
 @app.get("/api/supabase")
 def supabase_api(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
@@ -780,6 +787,7 @@ if __name__ == "__main__":
     __import__("revenus").start()
     __import__("admin_mail").start()
     __import__("phishing").start()
+    __import__("fuites").start()
     __import__("logement").start()
     __import__("emploi").start()
     __import__("placements").start()

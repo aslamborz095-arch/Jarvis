@@ -328,6 +328,7 @@ GROUPS = {
     "logement": (("logement", "hlm", "bailleur", "cdc habitat", "appartement", "location", "attribution"), lambda n: n in ("logement_status", "logement_done")),
     "emploi": (("emploi", "offre d'emploi", "offres d'emploi", "travail", "boulot", "job", "interim", "ssiap", "agent de securite", "recrut"), lambda n: n in ("emploi_status", "emploi_done")),
     "arnaque": (("arnaque", "phishing", "hameconnage", "suspect", "frauduleu", "verifie ce mail", "verifie ce lien", "verifie ce message", "lien sur", "escroquerie", "fuite"), lambda n: n in ("phishing_status", "phishing_check", "phishing_done")),
+    "fuites": (("fuite", "violation de donnees", "comptes", "pirat", "mot de passe", "connexions google", "se connecter avec google", "applications connectees"), lambda n: n.startswith("fuites_")),
     "placements": (("placement", "bitcoin", "btc", "nvidia", "totalenergies", "total energies", "action", "actions", "investissement", "portefeuille", "alerte", "cours", "achete"),
                    lambda n: n.startswith("placements_")),
     "revenus": (("revenu", "gagne", "gains", "gain ", "encaisse", "chiffre d'affaires", "chiffre d affaires", "rentrees"), lambda n: n == "revenus_status"),
