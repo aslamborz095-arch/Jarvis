@@ -90,8 +90,25 @@ def select(messages, specs, groups, extra=(), local=False):
             keep.append(n)
         if len(keep) >= limit:
             break
+    if local:   # noyau toujours en tête et dans le même ordre : Ollama réutilise ce qu'il a déjà lu (28 s → 5 s sur le PC), outils ajoutés à la fin
+        rang = {n: i for i, n in enumerate(sorted(LOCAL_CORE) + [n for n in keep if n not in extra] + list(extra))}
+        core = {n: i for i, n in enumerate(sorted(LOCAL_CORE))}
+        return sorted((s for s in specs if s[0] in keep), key=lambda s: core.get(s[0], rang[s[0]]))
     keep = set(keep)
     return [s for s in specs if s[0] in keep]
+
+
+TALK = re.compile(r"(?:bonjour|bonsoir|salut|coucou|merci|ca va|comment (?:ca va|vas[- ]tu|tu vas)|(?:raconte|dis|fais)(?:[- ]moi)? une (?:autre )?(?:blague|histoire|devinette))\b")
+ASK = re.compile(r"(?:qu'est[- ]ce qu|c'est quoi|quel(?:le)?s? (?:est|sont|etait)|qui (?:est|etait|a)\b|pourquoi|explique|definis|combien (?:font|y a|de)|comment (?:dit|ecrit|fonctionne|marche))")
+SELF = re.compile(r"\b(?:mon|ma|mes|mien|moi|je|j'\w+|notre|nos|tu|ton|tes|aujourd'hui|demain|hier|heure|maintenant|pc|ordinateur|telephone|ecran|fichier|meteo|temps qu\w+|prix|cours d\w+|actu\w*|dernier\w*|en ce moment)\b")
+
+
+def no_tools(text, groups, offline):
+    """Petit modèle local : bavardage (toujours) ou question de culture générale (hors ligne) → aucun outil à lire, une seule passe."""
+    t = plain(_clean(text)).strip()
+    if any(_hit(kw, t) for g, (kw, _) in groups.items() if g not in ("recherche", "emploi")):   # ces deux-là exigent internet
+        return False
+    return bool(TALK.match(t)) and len(t.split()) <= 8 or bool(offline and ASK.match(t) and not SELF.search(t.replace("explique-moi", "").replace("explique moi", "")))
 
 
 def slim(specs):

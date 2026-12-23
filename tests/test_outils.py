@@ -1,5 +1,5 @@
 """Tests de non-régression, sans IA ni internet : python tests/test_outils.py (rien n'est écrit dans data/)."""
-import datetime, json, pathlib, sys, tempfile, types
+import datetime, json, pathlib, sys, tempfile, time, types
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 sys.stdout.reconfigure(encoding="utf-8")
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-tests-"))
@@ -376,6 +376,22 @@ def test_reveil_verifie_meme_score_eleve():
         stt.online = lambda p, fail="": fail; assert wake.named(.94, "", [])[0] and not wake.named(.6, "", [])[0]
     finally:
         stt.online, wake._save_wav = garde, wav
+
+
+def test_cerveau_local_rapide():
+    import brain, toolbox
+    garde, brain._NET[:] = list(brain._NET), [time.time(), False]
+    try:
+        noms = lambda q: [t["function"]["name"] for t in brain._local_body([{"role": "user", "content": q}])["tools"]]
+        a, b = noms("Ajoute acheter du pain à ma liste de tâches"), noms("Ouvre le bloc-notes")
+        assert a[:5] == b[:5] and set(a[:4]) == toolbox.LOCAL_CORE and a[4] == "plus_d_outils" and "task_add" in a, (a, b)   # début identique = déjà lu
+        for q in ("Quelle est la capitale de la Suisse ?", "Raconte-moi une blague", "Explique-moi ce qu'est un SSIAP en une phrase", "Bonjour Jarvis", "Pourquoi le ciel est bleu ?"):
+            assert noms(q) == [], (q, noms(q))
+        for q in ("Quelles sont mes tâches ?", "Quelle heure est-il à Genève ?", "Qui est dans mes contacts ?", "Explique-moi ce que j'ai à faire demain", "Merci, et éteins le PC", "Quel est mon solde ?", "Quelle est la météo ?", "Quel est le prix du bitcoin ?"):
+            assert noms(q), q
+        brain._NET[1] = True; assert noms("Quelle est la capitale de la Suisse ?") and not noms("Raconte-moi une blague")
+    finally:
+        brain._NET[:] = garde
 
 
 def test_parametre_oublie():

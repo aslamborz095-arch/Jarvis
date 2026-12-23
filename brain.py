@@ -81,7 +81,9 @@ def online():
             break
         except OSError:
             continue
-    _NET[:] = [time.time(), ok]
+    before, _NET[:] = _NET[1] if _NET[0] else ok, [time.time(), ok]
+    if before != ok:      # connexion perdue : cerveau local chargé d'avance (20 s gagnées) ; revenue : mémoire rendue
+        warmup()
     return ok
 
 
@@ -405,7 +407,11 @@ def _plain(s):
 
 def select_tools(messages, extra=(), local=False):
     """Outils utiles à la demande (voir toolbox.py) + « plus_d_outils » en secours."""
-    return toolbox.select(messages, tools.SPECS, GROUPS, extra, local) + [MORE_TOOLS]
+    out = toolbox.select(messages, tools.SPECS, GROUPS, extra, local)
+    if local:             # à place fixe, après le noyau (texte déjà lu par Ollama)
+        n = sum(s[0] in toolbox.LOCAL_CORE for s in out)
+        return out[:n] + [MORE_TOOLS] + out[n:]
+    return out + [MORE_TOOLS]
 
 
 CALLS = {"phone_dial": "number", "phone_sms": "number", "call_phone": "target", "gmail_send": "to"}
@@ -469,7 +475,9 @@ def _local_body(messages, extra=(), stream=False):
     specs = select_tools(messages, extra, local=small)
     sys_p = local_prompt() if small else system_prompt()
     if small:
-        specs = toolbox.slim(specs)
+        users = [str(m.get("content") or "") for m in messages if m.get("role") == "user"]
+        alone = not extra and not any(m.get("role") == "tool" for m in messages[-3:])
+        specs = [] if alone and users and toolbox.no_tools(users[-1], GROUPS, not _NET[1]) else toolbox.slim(specs)
         # les derniers messages d'abord, dans la limite d'environ 2 000 jetons ; la demande en cours est toujours gardée
         last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=0)
         size, start = 0, len(messages)
@@ -477,7 +485,7 @@ def _local_body(messages, extra=(), stream=False):
             start -= 1
             size += len(str(messages[start].get("content") or ""))
         messages = [{**m, "content": str(m.get("content") or "")[:2500]} for m in messages[start:]]
-    return {"model": local_model(), "stream": stream, **OLLAMA_OPTS,
+    return {"model": local_model(), "stream": stream, **OLLAMA_OPTS, **({} if _NET[1] else {"keep_alive": "60m"}),   # hors ligne : gardé chargé
             "tools": [{"type": "function", "function": {"name": n, "description": d, "parameters": p}} for n, d, p in specs],
             "messages": [{"role": "system", "content": sys_p}] + messages}
 
