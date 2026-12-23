@@ -293,6 +293,8 @@ def system_prompt():
 
 
 GROUPS = {
+    "achats": (("prix", "acheter", "achat", "moins cher", "aliexpress", "amazon", "temu", "cdiscount", "promo", "compar", "combien coute",
+                "combien coûte", "pas cher"), lambda n: n in ("price_compare", "web_search", "fetch_url")),
     "pdf": (("pdf", "fusionne", "scan", "qr", "qr code", "qrcode"), lambda n: n in ("pdf_tool", "qr_code")),
     "video": (("video", "vidéo", "tiktok", "reel", "short", "clip", "montage", "youtube", "youtu.be", "podcast", "audio", "enregistrement",
                "memo vocal", "mémo vocal", "transcri", "reunion", "réunion"),
