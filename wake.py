@@ -499,6 +499,7 @@ def _run():
                 model.reset(); burst, quiet = [], 0
                 continue
             if time.time() < STATE.get("quiet_until", 0):
+                STATE["muted"] = STATE.get("muted", 0) + (r * gain > max(300.0, noise * gain * 2.2))   # son reçu pendant la protection anti-écho
                 burst, quiet = [], 0
                 continue
             if time.time() < hold:
@@ -531,6 +532,7 @@ def _run():
                         last_check = time.time()
                         text = stt.quick(np.concatenate(seg))
                         last_dur = time.time() - last_check
+                        STATE["last_quick"] = text                # dernier essai du 2e détecteur (mémoire vive seulement)
                         cost += last_dur                          # Whisper compte dans le coût mesuré
                         STATE["stt_checks"] = STATE.get("stt_checks", 0) + 1
                         m = HINT.search(text or "") if not HALLU.search(text or "") else None

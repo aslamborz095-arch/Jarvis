@@ -176,13 +176,14 @@ def ecoute():
         time.sleep(0.5)
     def joue(nom, *sons_, attendre=14):
         a = np.concatenate(sons_)
+        time.sleep(max(0, wake.STATE.get("quiet_until", 0) - time.time()))     # 2 s sans écoute après une réponse (anti-écho)
         with lock:
             file[:] = [a]
-        dits.clear(); sons.clear(); recu.clear(); wake.TRACE.clear()
+        dits.clear(); sons.clear(); recu.clear(); wake.TRACE.clear(); wake.STATE.update(muted=0, last_quick="")
         time.sleep(len(a) / 16000 + attendre)
         while wake.STATE["busy"]:
             time.sleep(0.5)
-        print(f"   {nom} → reçu {recu}, carillons {len(sons)}, dit {dits}, {[(x['etape'], x['texte'], x.get('score')) for x in wake.TRACE]}", flush=True)
+        print(f"   {nom} → reçu {recu}, carillons {len(sons)}, dit {dits}, {[(x['etape'], x['texte'], x.get('score')) for x in wake.TRACE]}, 2e détecteur {wake.STATE['last_quick']!r}, ignorés {wake.STATE['muted']}", flush=True)
         return " ".join(recu).lower()
     t = time.time()
     while stt.PARA["busy"] and time.time() - t < 400:
