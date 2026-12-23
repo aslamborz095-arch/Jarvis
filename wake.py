@@ -241,7 +241,7 @@ def _handle(q, noise, seg=None, sure=False, first=""):
                 push("state", state="idle")
                 return
             rest = heard[len(seg):]           # nom mal relu dans la phrase entière : on garde seulement ce qui suit
-            text = _strip(full) if found else (_strip(first) + " " + (_hear(rest, noise) if _speech(rest) else "")).strip()
+            text = full[m.end():].strip(" ,.!?") if found else (_strip(first) + " " + (_hear(rest, noise) if _speech(rest) else "")).strip()
             if len(text) >= 3 and _noisy(heard, noise):
                 text = _hear(heard, noise) or text
             trace("réveil", text, brut=(full or first)[:120])
@@ -444,7 +444,7 @@ def _run():
         except Exception:
             pass
         noise, peaks, burst, quiet, t0, last_check = 300.0, [], [], 0, time.time(), 0.0
-        last_dur, ring = 0.0, []
+        last_dur, ring, hold = 0.0, [], 0.0
         pre, open_until, cost, cost_t0 = [], 0.0, 0.0, time.time()   # porte de silence : pas d'IA sur le silence
         while True:
             c = q.get()
@@ -485,6 +485,9 @@ def _run():
             if time.time() < STATE.get("quiet_until", 0):
                 burst, quiet = [], 0
                 continue
+            if time.time() < hold:
+                score = 0.0
+            seg, said = ring, ""
             if score >= THRESHOLD and score < 0.85 and stt.PARA["model"]:   # 1er détecteur peu sûr : le nom doit être entendu
                 more = [q.get() for _ in range(5)]            # 0,4 s de plus : le détecteur réagit avant la fin du mot
                 seg = ring + [np.clip(x.astype(np.float32) * gain, -32768, 32767).astype(np.int16) for x in more]
@@ -492,11 +495,13 @@ def _run():
                 big = "" if HINT.search(said) or score < 0.5 else stt.online(_save_wav(seg))   # doute sérieux : avis du grand modèle
                 if not HINT.search(said) and not HINT.search(big):
                     trace("1er détecteur ignoré", said, score=round(float(score), 2), grand=big)
-                    model.reset(); burst, quiet = [], 0
+                    model.reset(); hold = time.time() + 1.5
+                    burst, quiet = (burst + [c] + seg[-5:] if burst else []), 0   # le 2e détecteur garde sa chance sur la phrase entière
                     continue
+                said = said if HINT.search(said) else big
             if score >= THRESHOLD:
                 trace("1er détecteur", score=round(float(score), 2))
-                _handle(q, noise)
+                _handle(q, noise, seg, True, said)            # l'extrait est transmis : la commande peut avoir déjà commencé
                 model.reset(); burst, quiet = [], 0
                 continue
             # 2e détecteur : un bout de phrase court → Whisper local vérifie s'il contient « Jarvis »

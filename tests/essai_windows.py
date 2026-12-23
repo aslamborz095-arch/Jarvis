@@ -178,11 +178,11 @@ def ecoute():
         a = np.concatenate(sons_)
         with lock:
             file[:] = [a]
-        dits.clear(); sons.clear(); recu.clear()
+        dits.clear(); sons.clear(); recu.clear(); wake.TRACE.clear()
         time.sleep(len(a) / 16000 + attendre)
         while wake.STATE["busy"]:
             time.sleep(0.5)
-        print(f"   {nom} → reçu {recu}, carillons {len(sons)}, dit {dits}, fausses alertes {wake.STATE.get('false', 0)} {wake.STATE.get('false_text', '')!r}", flush=True)
+        print(f"   {nom} → reçu {recu}, carillons {len(sons)}, dit {dits}, {[(x['etape'], x['texte'], x.get('score')) for x in wake.TRACE]}", flush=True)
         return " ".join(recu).lower()
     t = time.time()
     while stt.PARA["busy"] and time.time() - t < 400:
@@ -196,6 +196,8 @@ def ecoute():
     verifie("heure" in joue("d'un trait", sil(1), pcm("Hey Jarvis, quelle heure est-il à Genève ?")), "d'un trait")
     verifie("volume" in joue("petite pause", sil(1), pcm("Hey Jarvis."), sil(0.5), pcm("Mets le volume à quarante.")), "petite pause")
     verifie("youtube" in joue("après le carillon", sil(1), pcm("Hey Jarvis."), sil(4), pcm("Ouvre YouTube."), attendre=16).replace(" ", ""), "après le carillon")
+    for v in ("fr-FR-DeniseNeural", "fr-FR-RemyMultilingualNeural", "fr-FR-VivienneMultilingualNeural"):   # autres voix, d'un trait
+        verifie("temps" in joue("voix " + v[6:12], sil(1), pcm("Hey Jarvis, quel temps fait-il à Tours ?", v)), v)
     x = joue("télé", sil(1), pcm("Bonsoir à tous. Voici les titres de l'actualité de ce mercredi."), sil(1), pcm("J'arrive tout de suite, tu as vu les nouvelles ?", "fr-FR-DeniseNeural"),
              sil(1), pcm("Le service de nuit commence à vingt heures."))
     verifie(not x and not sons and not dits, "télé")
@@ -204,7 +206,7 @@ def ecoute():
     lourd = lambda a: np.clip(a + r.normal(0, 500, len(a)), -32768, 32767).astype(np.int16)
     joue("pièce bruyante (pour information)", lourd(np.concatenate([sil(6), pcm("Hey Jarvis, ajoute du lait à ma liste de courses."), sil(4)])))
     assert not fautes, fautes
-    return "5 situations correctes"
+    return "8 situations correctes"
 
 
 ko = 0
