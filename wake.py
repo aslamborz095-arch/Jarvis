@@ -372,51 +372,16 @@ def pick_device():
 
 
 def fix_mic():
-    """Répare seul le micro Windows : accès des applis de bureau autorisé, micros réactivés et volume à 100 %."""
+    """Répare seul le micro Windows (micfix.py), dans un processus à part : une panne audio n'arrête pas Jarvis."""
     if os.name != "nt":
         return
-    done = []
+    import pathlib, sys
     try:
-        import winreg
-        for sub in (r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone",
-                    r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged"):
-            k = winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, sub, 0, winreg.KEY_SET_VALUE)
-            winreg.SetValueEx(k, "Value", 0, winreg.REG_SZ, "Allow"); winreg.CloseKey(k)
-        done.append("accès micro autorisé")
+        r = subprocess.run([sys.executable.replace("pythonw.exe", "python.exe"), str(pathlib.Path(__file__).with_name("micfix.py"))],
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=180, creationflags=0x08000000)
+        STATE["mic_fix"] = r.stdout.strip() or f"réparation interrompue (code {r.returncode})"
     except Exception as e:
-        done.append(f"accès: {e}"[:80])
-    try:
-        try:
-            import pycaw  # noqa
-        except ImportError:
-            import sys
-            subprocess.run([sys.executable.replace("pythonw.exe", "python.exe"), "-m", "pip", "install", "-q", "pycaw"],
-                           capture_output=True, creationflags=0x08000000)
-        import comtypes
-        from ctypes import cast, POINTER
-        from comtypes import CLSCTX_ALL
-        from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
-        comtypes.CoInitialize()
-        n = 0
-        mics = []
-        try:
-            from pycaw.constants import EDataFlow, DEVICE_STATE
-            enum = AudioUtilities.GetDeviceEnumerator()
-            col = enum.EnumAudioEndpoints(EDataFlow.eCapture.value, DEVICE_STATE.ACTIVE.value)
-            mics = [col.Item(i) for i in range(col.GetCount())]
-        except Exception:
-            m = AudioUtilities.GetMicrophone()
-            mics = [m] if m else []
-        for m in mics:
-            try:
-                v = cast(m.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None), POINTER(IAudioEndpointVolume))
-                v.SetMute(0, None); v.SetMasterVolumeLevelScalar(1.0, None); n += 1
-            except Exception:
-                pass
-        done.append(f"{n} micro(s) réactivé(s) à 100 %")
-    except Exception as e:
-        done.append(f"volume: {e}"[:80])
-    STATE["mic_fix"] = " ; ".join(done)
+        STATE["mic_fix"] = f"réparation impossible : {e}"[:120]
 
 
 SET = {"seuil": THRESHOLD, "confiance": 2.0, "moteur": "parakeet"}   # réglés par /micro (mictest.py)

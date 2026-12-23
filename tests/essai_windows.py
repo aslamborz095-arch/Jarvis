@@ -212,8 +212,15 @@ def ecoute():
     return "10 situations correctes"
 
 
+def reparation_micro():
+    import wake
+    wake.fix_mic()                       # processus à part
+    assert "accès micro autorisé" in wake.STATE["mic_fix"], wake.STATE["mic_fix"]
+    return wake.STATE["mic_fix"]
+
+
 ko = 0
-for f in (mot_eveil, commandes, python_run, documents, modele_3d, voix, video, livre_audio, ecran, mains, ecoute):
+for f in (reparation_micro, mot_eveil, commandes, python_run, documents, modele_3d, voix, video, livre_audio, ecran, mains, ecoute):
     t = time.time()
     try:
         print("✓", f.__name__, "—", str(f())[:700], f"({time.time() - t:.0f} s)", flush=True)

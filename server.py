@@ -14,6 +14,12 @@ else:                       # après un redémarrage, la sortie héritée est en
         except (AttributeError, ValueError):
             pass
 
+import faulthandler
+try:
+    faulthandler.enable(sys.stderr)   # plantage natif (audio, COM…) : la cause est écrite dans le journal
+except Exception:
+    pass
+
 import safefile
 safefile.repair()     # avant tout chargement : un fichier abîmé par une coupure est remis en état
 safefile.install()
