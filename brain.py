@@ -293,6 +293,10 @@ def system_prompt():
 
 
 GROUPS = {
+    "camera": (("webcam", "camera", "caméra", "surveille la piece", "surveille la pièce", "mouvement", "intrus", "photo de moi"),
+               lambda n: n.startswith("camera_")),
+    "habitudes": (("habitude", "serie", "série", "pomodoro", "concentration", "focus", "j'ai fait mon", "coche"),
+                  lambda n: n.startswith(("habit", "focus_"))),
     "pc": (("volume", "son ", "muet", "luminosit", "verrouille", "veille", "eteins le pc", "éteins le pc", "redemarre", "redémarre",
             "wifi", "corbeille", "presse-papier", "copie", "colle", "range", "ranger", "telechargement", "téléchargement", "zip", "sauvegarde",
             "mot de passe", "ecran", "écran"),
