@@ -293,6 +293,8 @@ def system_prompt():
 
 
 GROUPS = {
+    "appels": (("appelle", "appeler", "appel ", "téléphone à", "telephone a", "contact", "numero", "numéro", "whatsapp"),
+               lambda n: n in ("call_phone", "contact_save", "contacts_list")),
     "achats": (("prix", "acheter", "achat", "moins cher", "aliexpress", "amazon", "temu", "cdiscount", "promo", "compar", "combien coute",
                 "combien coûte", "pas cher"), lambda n: n in ("price_compare", "web_search", "fetch_url")),
     "pdf": (("pdf", "fusionne", "scan", "qr", "qr code", "qrcode"), lambda n: n in ("pdf_tool", "qr_code")),
