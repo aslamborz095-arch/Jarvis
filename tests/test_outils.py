@@ -70,6 +70,7 @@ def test_habitudes_dates():
     habits.FILE.write_text('{"sport": ["hier"]}', encoding="utf-8")      # ancien fichier abîmé
     assert "Série : 2" in habits.habit_check("sport", "hier") + habits.habit_check("sport")
     assert "non comprise" in habits.habit_check("sport", "bientôt") and "sport" in habits.habits_report()
+    today = datetime.date.today()        # relu ici : l'essai peut passer minuit
     money.expense_add(12, "essence", date="hier")
     assert json.loads(money.FILE.read_text(encoding="utf-8"))["items"][0]["date"] == (today - datetime.timedelta(days=1)).isoformat()
 

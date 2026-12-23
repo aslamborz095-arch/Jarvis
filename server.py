@@ -732,6 +732,25 @@ def providers_add(b: Brain, request: Request, x_jarvis_token: str = Header("")):
     return {"ok": True, "active": providers.state()}
 
 
+@app.post("/api/providers/{pid}/essai")
+def providers_try(pid: str, request: Request, x_jarvis_token: str = Header("")):
+    """Vraie demande à une IA précise, avec un outil factice : répond-elle, et sait-elle appeler un outil ?"""
+    auth(x_jarvis_token, request)
+    import providers, time
+    p = next((x for x in providers.load() if x["id"] == pid), None)
+    if not p:
+        return {"ok": False, "error": "Fournisseur inconnu"}
+    tool = [{"type": "function", "function": {"name": "allumer_lampe", "description": "Allume une lampe",
+             "parameters": {"type": "object", "properties": {"piece": {"type": "string"}}, "required": ["piece"]}}}]
+    t = time.time()
+    try:
+        m = providers.call(p, [{"role": "user", "content": "Allume la lampe du salon."}], tool, max_tokens=600)
+    except providers.ProviderError as e:
+        return {"ok": False, "error": str(e)[:300], "s": round(time.time() - t, 1)}
+    return {"ok": True, "modele": providers.ACTIVE.get(pid), "s": round(time.time() - t, 1), "texte": (m.get("content") or "")[:200],
+            "appels": [c["function"] for c in m.get("tool_calls") or []]}
+
+
 @app.delete("/api/providers/{pid}")
 def providers_del(pid: str, request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
