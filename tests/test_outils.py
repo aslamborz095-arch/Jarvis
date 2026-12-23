@@ -456,6 +456,23 @@ def test_modele_retire():
         P._post, P.discover, P.DEAD, mc, P.ALTS = g; P.MODEL_COOL.clear(); P.MODEL_COOL.update(mc); P.ACTIVE.clear()
 
 
+def test_missions_en_file():
+    import missions as M
+    g = (M.FILE, M._plan, M._delegate, M._push)
+    M.FILE, M._push = TMP / "mi.json", lambda **k: None
+    try:
+        M._write([{"id": f"a{i}", "goal": "attend", "status": "planning", "steps": []} for i in range(3)] + [{"id": f"f{i}", "goal": "x", "status": "done", "steps": []} for i in range(50)])
+        assert len(M._read()) == 33 and M._read()[0]["id"] == "a0"            # en attente : jamais oubliées
+        def plan(goal):
+            if M._read()[0]["status"] == "planning": raise RuntimeError("panne")
+            return [{"do": "x", "level": "simple", "check": "", "done": False, "result": ""}]
+        M._plan, M._delegate = plan, lambda *a, **k: "Résultat."
+        M._worker(); st = {m["id"]: m["status"] for m in M._read()}
+        assert (st["a0"], st["a1"], st["a2"]) == ("failed", "done", "done"), st
+    finally:
+        M.FILE, M._plan, M._delegate, M._push = g
+
+
 def test_parametre_oublie():
     import tools, repair, projects
     vus, vrai = [], repair.capture

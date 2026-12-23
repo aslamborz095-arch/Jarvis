@@ -43,7 +43,9 @@ def _read():
 
 def _write(ms):
     FILE.parent.mkdir(exist_ok=True)
-    FILE.write_text(json.dumps(ms[-30:], ensure_ascii=False, indent=1), encoding="utf-8")
+    fin = [m["id"] for m in sorted(ms, key=lambda m: m.get("fini") or m.get("start") or "") if m["status"] not in ("planning", "running")]
+    ms = [m for m in ms if m["id"] not in set(fin[:-30])]      # seules les missions finies sont oubliées (avant : aussi celles en attente)
+    FILE.write_text(json.dumps(ms, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _update(mid, **kw):
@@ -52,6 +54,8 @@ def _update(mid, **kw):
         for m in ms:
             if m["id"] == mid:
                 m.update(kw)
+                if kw.get("status") in ("done", "failed", "stopped"):
+                    m["fini"] = datetime.datetime.now().isoformat(timespec="seconds")
                 if "step_result" in kw:
                     i, res = kw.pop("step_result")
                     m.pop("step_result", None)
@@ -100,6 +104,19 @@ def _delegate(mid, task, level, **kw):
 
 
 def _worker():
+    """Une mission qui plante est marquée en échec ; les suivantes continuent."""
+    for _ in range(200):
+        try:
+            return _work()
+        except Exception as e:
+            print(f"[missions] {type(e).__name__} : {e}", flush=True)
+            m = next((m for m in _read() if m["status"] in ("planning", "running")), None)
+            if m:
+                _update(m["id"], status="failed", end=f"erreur interne : {type(e).__name__}")
+                _push(id=m["id"], text=f"Mission « {m['goal'][:60]} » interrompue par une erreur.")
+
+
+def _work():
     import metrics
     while True:
         todo = next((m for m in _read() if m["status"] in ("planning", "running")), None)
@@ -113,6 +130,8 @@ def _worker():
                 _push(id=mid, text=f"Mission « {todo['goal'][:60]} » : planification impossible.")
                 continue
             todo = _update(mid, status="running", steps=steps)
+            if not todo:       # supprimée entre-temps
+                continue
             _push(id=mid, text=f"Mission lancée en {len(steps)} étapes : {todo['goal'][:80]}")
         for i, s in enumerate(todo["steps"]):
             if s["done"]:
