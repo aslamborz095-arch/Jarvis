@@ -9,11 +9,45 @@ PRE = r"(?:(?:hey |eh |ok )?jarvis[ ,]*)?(?:s'il te plait |stp |tu peux |peux-tu
 POST = r"(?: s'il te plait| stp| jarvis| merci)?"
 
 
+UN = {w: i for i, w in enumerate("zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize".split())}
+DIZ = {"vingt": 20, "vingts": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60, "cent": 100, "cents": 100, "mille": 1000}
+_NB = "(?:" + "|".join(sorted([*UN, *DIZ, "une"], key=len, reverse=True)) + ")"
+_SEQ = re.compile(rf"(?<=\b)(?P<av>a|de|dans|font|fait|calcule|fois|plus|moins|par|sur|valent|convertis) (?P<nb>{_NB}(?:(?:[ -]| et ){_NB})*)"
+                  r"(?= ?(?:$|%|h\b|heures?|min|fois|plus|moins|divise|multiplie|euros?|francs?|chf|dollars?|livres?|s'il|stp|merci|et\b))")
+
+
+def _value(words):
+    tot = cur = 0
+    for w in re.split(r"[ -]+", words):
+        if w == "et":
+            continue
+        v = 1 if w == "une" else UN.get(w, DIZ.get(w))
+        if v == 1000:
+            tot, cur = tot + max(cur, 1) * 1000, 0
+        elif v == 100:
+            cur = max(cur, 1) * 100
+        elif v == 20 and cur % 100 == 4:          # quatre-vingt
+            cur += 76
+        else:
+            cur += v
+    return tot + cur
+
+
+def digits(s):
+    """« mets le son à quarante » → 40 ; seulement là où un nombre est attendu (« un casque neuf » ne change pas)."""
+    for _ in range(4):
+        t = _SEQ.sub(lambda m: f"{m.group('av')} {_value(m.group('nb'))}", s)
+        if t == s:
+            break
+        s = t
+    return s
+
+
 def _norm(s):
     s = re.sub(r"^\s*\[[^\]]*\]\s*", "", s)
     s = toolbox.plain(s).replace(" pour cent", "%")
     s = re.sub(r"[,!?;]+(?=\s|$)|\.+$", " ", s)
-    return re.sub(r"\s+", " ", s).strip()
+    return digits(re.sub(r"\s+", " ", s).strip())
 
 
 def _pc(action, value=""):

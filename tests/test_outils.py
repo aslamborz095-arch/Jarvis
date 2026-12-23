@@ -186,6 +186,19 @@ def test_instantane():
         pctools.pc_settings, media.media_control, phone.status = garde
 
 
+def test_nombres_en_lettres():
+    import instant
+    for a, b in {"mets le son a quarante": "mets le son a 40", "combien font quatre-vingt-dix-sept fois trois": "combien font 97 fois 3",
+                 "combien font cent francs suisses en euros": "combien font 100 francs suisses en euros", "rappelle-moi dans vingt-cinq minutes de sortir": "rappelle-moi dans 25 minutes de sortir",
+                 "rappelle-moi demain a neuf heures d'acheter un casque neuf": "rappelle-moi demain a 9 heures d'acheter un casque neuf", "convertis deux mille trois cent cinquante euros en chf": "convertis 2350 euros en chf",
+                 "rappelle-moi dans une heure de manger": "rappelle-moi dans 1 heure de manger", "combien font soixante et onze plus quatre-vingts": "combien font 71 plus 80",
+                 "retiens que j'ai deux chats": "retiens que j'ai deux chats"}.items():
+        assert instant.digits(a) == b, (a, instant.digits(a))
+    assert "291" in instant.answer("Combien font quatre-vingt-dix-sept fois trois ?")
+    from stt import latin
+    assert latin("Ouvre Ютуб") == "Ouvre YouTube" and latin("été") == "été"
+
+
 def test_numero_invente():
     import brain, calls, tools
     calls._load = lambda: {"maman": "+33711223344"}

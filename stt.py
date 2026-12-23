@@ -159,6 +159,17 @@ def prepare():
         print(f"[stt] parakeet : {PARA['state']}", flush=True)
 
 
+CYR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюя", "a b v g d e io j z i i k l m n o p r s t ou f kh ts tch ch chtch _ y _ e iou ia".replace("_", "").split(" ")))
+
+
+def latin(t):
+    """Parakeet écrit parfois un nom étranger en cyrillique (« Ouvre Ютуб ») → lettres latines."""
+    if not re.search(r"[а-яёА-ЯЁ]", t):
+        return t
+    t = "".join(CYR.get(c.lower(), c) for c in t)
+    return re.sub(r"\bioutoub\b", "YouTube", re.sub(r"\bspotifa?i\b", "Spotify", re.sub(r"\bvatsap+\b", "WhatsApp", t)))
+
+
 def _para(audio):
     """Texte par Parakeet, None s'il n'est pas prêt ou si l'extrait est trop long."""
     import numpy as np
@@ -170,7 +181,7 @@ def _para(audio):
     try:
         with _lock:
             t = PARA["model"].recognize((audio * min(0.7 / pk, 40.0)).astype(np.float32), sample_rate=16000)
-        return (t or "").strip()
+        return latin((t or "").strip())
     except Exception as e:
         print(f"[stt] parakeet {type(e).__name__} {str(e)[:120]}", flush=True)
         return None
