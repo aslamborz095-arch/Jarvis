@@ -414,6 +414,15 @@ CALLS = {"phone_dial": "number", "phone_sms": "number", "call_phone": "target", 
 def invented(st, c):
     """Numéro ou adresse mail que personne n'a donné (ni l'utilisateur, ni un contact, ni un résultat d'outil) → message de refus.
     Vu au banc d'essai : « appelle maman » → le modèle local composait 06 12 34 56 78."""
+    if c["name"] == "routine_add":       # heure jamais donnée : l'IA recopiait l'exemple de l'outil (« lundi,jeudi 18h30 »)
+        import instant, routines
+        p = routines.parse(str((c.get("args") or {}).get("when") or ""))
+        said = instant.digits(toolbox.plain(" ".join(str(m.get("content") or "") for m in st["messages"] if m.get("role") == "user")))
+        said = re.sub(r"\[[^\]]*\]", " ", said)      # date et heure ajoutées par Jarvis
+        h = int(p[1][:2]) if p else None
+        if p and not re.search(rf"(?<!\d)0?(?:{h}|{h % 12 or 12})(?!\d)", said) and not (h == 12 and "midi" in said):
+            return "Refusé : l'utilisateur n'a pas donné cette heure. Demande-lui les jours et l'heure."
+        return ""
     key = CALLS.get(c["name"])
     v = str((c.get("args") or {}).get(key) or "") if key else ""
     if not v:

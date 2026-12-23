@@ -59,7 +59,41 @@ def parse(when):
     return (days, f"{hh:02d}:{mm:02d}") if days else None
 
 
+def bad_goal(goal):
+    """But vide, phrase inventée ou simple horaire → raison, sinon « »."""
+    import stt
+    g = (goal or "").strip()
+    if len(re.findall(r"[a-zà-ÿ]{2,}", g.lower())) < 2 or not stt.clean(g + "."):
+        return "but absent ou incompréhensible"
+    if re.fullmatch(r"(?:(?:" + "|".join(DAYS) + r"|tous les jours|et|a)[\s,;]*)+(?:\d{1,2}\s*(?:h|:)\s*\d{0,2})?", _plain(g)):
+        return "le but est un horaire"
+    return ""
+
+
+def clean_once():
+    """Nettoyage unique (23/12) : routines nées de phrases inventées ou de l'exemple « lundi,jeudi 18h30 » recopié par l'IA. Copie gardée."""
+    flag = FILE.parent / "routines_v1.json"
+    if flag.exists():
+        return 0
+    with _lock:
+        r = _read()
+        out = [x for x in r if bad_goal(x["goal"]) or (x["days"] == [0, 3] and x["time"] == "18:30") or re.search(r"\d{1,2}/\d{1,2}/\d{4}", x.get("when", ""))]
+        keep = [x for x in r if x not in out]
+        twins = {(x["time"], tuple(x["days"])) for x in out if re.search(r"\d{1,2}/\d{1,2}/\d{4}", x.get("when", ""))}   # copies d'un rendez-vous unique déjà passé
+        out += [x for x in keep if (x["time"], tuple(x["days"])) in twins]
+        keep = [x for x in keep if x not in out]
+        flag.write_text(json.dumps({"ecartees": out}, ensure_ascii=False, indent=1), encoding="utf-8")
+        if out:
+            _write(keep)
+    return len(out)
+
+
 def routine_add(goal: str, when: str):
+    why = bad_goal(goal)
+    if why:
+        return f"Erreur : {why}. Demande à l'utilisateur ce qu'il faut faire."
+    if re.search(r"\d{1,2}/\d{1,2}(?:/\d{2,4})?|\bdemain\b", when):
+        return "Erreur : date unique, pas une routine. Utilise remind."
     p = parse(when)
     if not p:
         return "Horaire non compris. Exemples : « tous les jours 8h », « lundi,jeudi 18h30 », « en semaine 07:45 »."
@@ -162,9 +196,9 @@ def tick():
 def start():
     def loop():
         time.sleep(60)
-        n = dedupe()
+        n = clean_once() + dedupe()
         if n:
-            print(f"[routines] {n} doublon(s) retiré(s)", flush=True)
+            print(f"[routines] {n} routine(s) inutile(s) retirée(s)", flush=True)
         while True:
             try:
                 tick()
@@ -176,7 +210,8 @@ def start():
 
 S = {"type": "string"}
 SPECS = [
-    ("routine_add", "Programme une mission récurrente. when = jours + heure, ex : « tous les jours 8h », « lundi,jeudi 18h30 », « en semaine 07:45 », « week-end 10h ».",
+    ("routine_add", "Programme une action récurrente, seulement si l'utilisateur l'a demandée. goal = ce qu'il faut faire. when = jours + heure EXACTS donnés par lui "
+     "(« tous les jours HHhMM », « en semaine HHhMM », jours séparés par des virgules + heure) ; s'il n'a pas donné l'heure, demande-la.",
      {"type": "object", "properties": {"goal": S, "when": S}, "required": ["goal", "when"]}),
     ("routine_list", "Liste les routines programmées.", {"type": "object", "properties": {}, "required": []}),
     ("routine_remove", "Supprime une routine (id).", {"type": "object", "properties": {"id": S}, "required": ["id"]}),

@@ -322,6 +322,22 @@ def test_routines_directes():
         tools.execute = vrai
 
 
+def test_routines_inventees():
+    import routines, brain
+    routines.FILE = TMP / "r4" / "routines.json"
+    b = {"last": "", "on": True}
+    # relevé sur le PC le 23/12
+    routines._write([{**b, "id": i, "goal": g, "days": d, "time": t, "when": w} for i, g, d, t, w in (
+        ("1", "Ouvrir Notepad", [3], "15:32", "15:32 jeudi 10/12/2026"), ("2", "", [0, 3], "18:30", "lundi,jeudi 18h30"), ("3", "Rédaction d'un rapport hebdomadaire", [0, 3], "18:30", "lundi 18:30; jeudi 18:30"),
+        ("4", "lundi,jeudi 18:30", [0, 3], "18:30", "lundi,jeudi 18:30"), ("5", "Ouvrir le Bloc-notes (notepad)", [3], "15:32", "jeudi 15:32"),
+        ("6", "ouvre, lance, envoie, cherche, rappelle-moi", [6], "22:37", "dimanche 13/12/2026 22:37"), ("7", "", [6], "22:37", "dimanche 22:37"), ("8", "fais-moi le briefing", [0, 1, 2, 3, 4, 5, 6], "07:00", "tous les matins à 7h"))])
+    assert routines.clean_once() == 7 and [x["id"] for x in routines._read()] == ["8"] and routines.clean_once() == 0
+    assert "Erreur" in routines.routine_add("", "lundi 9h") and "Erreur" in routines.routine_add("Ouvrir Notepad", "jeudi 10/12/2026 15h32") and "créée" in routines.routine_add("Ouvre Notepad", "jeudi 15h32")
+    ko = lambda dit, when: bool(brain.invented({"messages": [{"role": "user", "content": "[mercredi 23/12/2026 18:30] " + dit}]}, {"name": "routine_add", "args": {"goal": "x y", "when": when}}))
+    assert ko("fais-moi un rapport chaque semaine", "lundi,jeudi 18h30") and not ko("tous les soirs à huit heures donne la météo", "tous les jours 20h") and not ko("le lundi à 9h30 fais le point", "lundi 09:30") \
+        and not ko("chaque jour à midi", "tous les jours 12h")
+
+
 def test_parametre_oublie():
     import tools, repair, projects
     vus, vrai = [], repair.capture
