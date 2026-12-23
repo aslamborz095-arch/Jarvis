@@ -47,7 +47,9 @@ def _norm(s):
     s = re.sub(r"^\s*\[[^\]]*\]\s*", "", s)
     s = toolbox.plain(s).replace(" pour cent", "%")
     s = re.sub(r"[,!?;]+(?=\s|$)|\.+$", " ", s)
-    return digits(re.sub(r"\s+", " ", s).strip())
+    s = re.sub(r"\s+", " ", s).strip()
+    s = re.sub(r"\b(?:mes?|mais|met) lecons?(?= (?:a|sur) )", "mets le son", s)   # même prononciation, relevé sur le PC
+    return digits(s)
 
 
 def _pc(action, value=""):

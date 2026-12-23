@@ -158,6 +158,8 @@ def test_instantane():
     try:
         assert instant.answer("Baisse la luminosité à 30 et verrouille le PC") and faits == [("luminosite", "30"), ("verrouiller", "")]
         faits.clear()
+        assert instant.answer("Mes leçons à quarante.") and faits == [("volume", "40")]
+        faits.clear()
         assert instant.answer("Verrouille le PC et envoie un mail à Paul") is None and not faits      # rien à moitié
         assert instant.answer("Mets la musique suivante sur mon téléphone") and faits == [("suivant", "telephone")]
         assert "Rappel" in instant.answer("Rappelle-moi lundi à 9h de payer le loyer")
