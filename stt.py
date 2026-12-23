@@ -28,15 +28,25 @@ def _groq(path):
     return None
 
 
+def load_audio(path):
+    """Audio → float32 mono 16 kHz par FFmpeg (le lecteur de faster-whisper casse avec les versions récentes de PyAV)."""
+    import subprocess
+    import numpy as np, videomaker
+    r = subprocess.run([videomaker._ffmpeg(), "-nostdin", "-loglevel", "error", "-i", str(path), "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
+                       capture_output=True, timeout=600, creationflags=videomaker.NOWIN)
+    if r.returncode:
+        raise RuntimeError("audio illisible : " + r.stderr.decode("utf-8", "replace")[-200:])
+    return np.frombuffer(r.stdout, np.int16).astype(np.float32) / 32768.0
+
+
 def _local(path):
     global _model
     with _lock:
         if _model is None:
             from faster_whisper import WhisperModel
             _model = WhisperModel(os.getenv("WHISPER_MODEL", "small"), device="auto", compute_type="int8")
-        from faster_whisper import decode_audio
         import numpy as np
-        audio = decode_audio(path, sampling_rate=16000)
+        audio = load_audio(path)
         peak = float(np.abs(audio).max()) if audio.size else 0
         if peak > 1e-4:
             audio = audio * min(0.9 / peak, 30.0)      # micro faible : on remonte le volume
