@@ -613,6 +613,32 @@ $("br-add").onclick = async () => {
   $("cfg-out").textContent = r.ok ? "✔ " + PRESETS[id].name + " ajoutée à la cascade." : "✖ " + r.error;
   if (r.ok) { $("br-key").value = ""; loadBrains(); poll(); }
 };
+async function loadMcp() {
+  try {
+    const r = await api("/api/mcp"); $("mcps").innerHTML = "";
+    r.connecteurs.forEach((c) => {
+      const d = document.createElement("div"); d.className = "brain";
+      const n = document.createElement("b"); n.textContent = c.name;
+      const m = document.createElement("small"); m.textContent = c.ok ? `${c.tools} outils` : c.error || "connexion en cours";
+      const st = document.createElement("span"); st.className = "st " + (c.ok ? "ok" : "wait"); st.textContent = c.ok ? "BRANCHÉ" : "HORS SERVICE";
+      const del = document.createElement("button"); del.textContent = "✕"; del.title = "Retirer";
+      del.onclick = async () => { await api("/api/mcp/" + encodeURIComponent(c.name), { method: "DELETE" }); loadMcp(); };
+      d.append(n, m, st, del); $("mcps").appendChild(d);
+    });
+  } catch {}
+}
+$("btn-cfg").addEventListener("click", loadMcp);
+$("mcp-add").onclick = async () => {
+  const b = { name: $("mcp-name").value.trim(), target: $("mcp-target").value.trim(), token: $("mcp-token").value.trim(), read_free: $("mcp-free").checked };
+  if (!b.name || !b.target) { $("mcp-out").textContent = "Nom et adresse obligatoires."; return; }
+  $("mcp-out").textContent = "Connexion… (jusqu'à 90 s la première fois)"; $("mcp-add").disabled = true;
+  try {
+    const r = await api("/api/mcp", { method: "POST", body: JSON.stringify(b) });
+    $("mcp-out").textContent = r.reply || "Erreur.";
+    if (r.ok) { $("mcp-name").value = $("mcp-target").value = $("mcp-token").value = ""; loadMcp(); }
+  } catch { $("mcp-out").textContent = "Jarvis ne répond pas."; }
+  $("mcp-add").disabled = false;
+};
 $("g-save").onclick = async () => {
   const r = await api("/api/google", { method: "POST", body: JSON.stringify({ json: $("g-json").value.trim() }) });
   $("g-status").textContent = r.ok ? "✔ Fichier enregistré. Cliquez CONNECTER GOOGLE." : "✖ " + r.error;

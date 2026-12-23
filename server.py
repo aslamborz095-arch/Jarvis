@@ -33,11 +33,26 @@ async def _oops(request, exc):
     return JSONResponse({"reply": f"Erreur interne : {str(exc)[:200]}", "log": []}, status_code=200)
 
 
+def _same_site(req):
+    """Vraie demande locale ? Un site web ouvert dans le navigateur du PC peut aussi appeler 127.0.0.1 : il n'a pas droit au passe-droit."""
+    from urllib.parse import urlsplit
+    ok = ("127.0.0.1", "localhost", "::1")
+    if urlsplit("//" + req.headers.get("host", "")).hostname not in ok:
+        return False
+    origin = req.headers.get("origin")
+    if origin and urlsplit(origin).hostname not in ok:
+        return False
+    return req.headers.get("sec-fetch-site") != "cross-site" or req.url.path == "/api/google/callback"
+
+
 def auth(t, req: Request = None):
     """Code exigé sauf sur le PC lui-même (accès direct, pas via Tailscale)."""
     if req is not None and req.client and req.client.host in ("127.0.0.1", "::1") \
             and "x-forwarded-for" not in req.headers and "tailscale-user-login" not in req.headers:
-        return
+        if _same_site(req):
+            return
+        if not TOKEN:
+            raise HTTPException(403, "Demande venue d'un autre site : refusée")
     if TOKEN and t != TOKEN:
         raise HTTPException(401, "Code d'accès invalide")
 
@@ -630,6 +645,34 @@ def providers_del(pid: str, request: Request, x_jarvis_token: str = Header("")):
     import providers
     providers.remove(pid)
     return {"ok": True, "active": providers.state()}
+
+
+class McpIn(BaseModel):
+    name: str
+    target: str
+    token: str = ""
+    read_free: bool = False
+
+
+@app.get("/api/mcp")
+def mcp_state(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    return {"connecteurs": __import__("mcp_client").state()}
+
+
+@app.post("/api/mcp")
+def mcp_new(b: McpIn, request: Request, x_jarvis_token: str = Header("")):
+    """Ajout depuis les réglages : le jeton ne passe par aucune IA."""
+    auth(x_jarvis_token, request)
+    import mcp_client
+    out = mcp_client.mcp_add(b.name, b.target, b.token.strip(), "lecture" if b.read_free else "")
+    return {"ok": out.startswith("Connecteur"), "reply": out}
+
+
+@app.delete("/api/mcp/{name}")
+def mcp_del(name: str, request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    return {"reply": __import__("mcp_client").mcp_remove(name)}
 
 
 class SyncIn(BaseModel):

@@ -275,6 +275,12 @@ def mcp_list():
     return "\n".join(f"{n} : " + (f"{len(CONNS[n].tools)} outils" if n in CONNS else "hors service (" + ERR.get(n, "connexion en cours") + ")") for n in d)
 
 
+def state():
+    """État pour les réglages (jamais les jetons)."""
+    return [{"name": n, "target": c.get("url") or c.get("command"), "tools": len(CONNS[n].tools) if n in CONNS else 0,
+             "ok": n in CONNS, "error": ERR.get(n, ""), "read_free": c.get("trust") == "lecture"} for n, c in _load().items()]
+
+
 def start():
     def run():
         time.sleep(20)   # après le démarrage du serveur
@@ -289,8 +295,8 @@ def start():
 S = {"type": "string"}
 SPECS = [
     ("mcp_add", "Branche un connecteur MCP (Notion, GitHub, Home Assistant, n8n, autre IA…) : target = adresse https du serveur MCP ou commande "
-     "locale (npx …). token = jeton d'accès facultatif. trust=lecture : outils en lecture seule sans validation. Demande validation.",
-     {"type": "object", "properties": {"name": S, "target": S, "token": S, "trust": S}, "required": ["name", "target"]}),
+     "locale (npx …). Si un jeton est nécessaire, ne le demande pas : dis d'ouvrir Réglages ⚙ > Connecteurs. trust=lecture : outils en lecture seule sans validation. Demande validation.",
+     {"type": "object", "properties": {"name": S, "target": S, "trust": S}, "required": ["name", "target"]}),
     ("mcp_remove", "Retire un connecteur MCP.", {"type": "object", "properties": {"name": S}, "required": ["name"]}),
     ("mcp_list", "Liste les connecteurs MCP branchés et leur état.", {"type": "object", "properties": {}}),
 ]

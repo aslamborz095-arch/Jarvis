@@ -31,8 +31,9 @@ def _save(d):
 def _cat(label, cat):
     if cat:
         return cat.lower()
-    l = label.lower()
-    return next((c for c, kw in CATS.items() if any(k in l for k in kw.split())), "divers")
+    # mots entiers (pluriel accepté) : « eau » ne doit pas se déclencher sur « cadeau »
+    words = {w for x in re.findall(r"\w+", label.lower()) for w in (x, x.rstrip("s"))}
+    return next((c for c, kw in CATS.items() if words & {w for k in kw.split() for w in (k, k.rstrip("s"))}), "divers")
 
 
 def expense_add(amount: float, label: str = "", category: str = "", date: str = "", kind: str = "depense"):

@@ -23,8 +23,11 @@ def _volume(level=None, mute=None):
         from ctypes import cast, POINTER
         from comtypes import CLSCTX_ALL
         from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+        import comtypes
+        comtypes.CoInitialize()   # obligatoire dans chaque fil du serveur
         dev = AudioUtilities.GetSpeakers()
-        vol = cast(dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None), POINTER(IAudioEndpointVolume))
+        vol = getattr(dev, "EndpointVolume", None) or cast(   # pycaw récent, sinon ancienne méthode
+            dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None), POINTER(IAudioEndpointVolume))
         if mute is not None:
             vol.SetMute(1 if mute else 0, None)
         if level is not None:

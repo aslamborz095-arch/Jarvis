@@ -1,11 +1,16 @@
 """Jarvis proactif : briefing du jour et rappels à heure fixe."""
-import json, time, threading, pathlib, datetime
+import json, os, time, threading, pathlib, datetime
 
 import httpx
 
 BASE = pathlib.Path(__file__).parent
 REM = BASE / "data" / "reminders.json"
-LAT, LON, CITY = 48.8566, 2.3522, "Paris"
+LAT, LON, CITY = 47.3941, 0.6848, "Tours"
+try:   # autre ville : JARVIS_VILLE=47.39,0.68,Tours dans .env
+    _v = os.getenv("JARVIS_VILLE", "").split(",")
+    LAT, LON, CITY = float(_v[0]), float(_v[1]), _v[2].strip()
+except (ValueError, IndexError):
+    pass
 WMO = {0: "ciel dégagé", 1: "plutôt dégagé", 2: "partiellement nuageux", 3: "couvert", 45: "brouillard", 48: "brouillard givrant",
        51: "bruine", 53: "bruine", 55: "forte bruine", 61: "pluie faible", 63: "pluie", 65: "forte pluie", 71: "neige faible",
        73: "neige", 75: "forte neige", 80: "averses", 81: "averses", 82: "fortes averses", 95: "orage", 96: "orage avec grêle"}

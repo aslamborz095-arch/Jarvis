@@ -35,6 +35,8 @@ def _page(url):
 
 
 def _num(s):
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+", s):   # « 1.299 » = mille deux cent quatre-vingt-dix-neuf
+        return float(s.replace(".", ""))
     return float(s.replace("\u202f", "").replace(" ", "").replace(".", "").replace(",", ".")) if "," in s else float(s.replace(" ", "").replace("\u202f", ""))
 
 

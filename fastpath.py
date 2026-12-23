@@ -84,6 +84,13 @@ RULES = [
 
 
 def answer(message):
+    try:
+        import instant
+        r = instant.answer(message)   # son, écran, rappels, calcul, météo : sans IA, même hors ligne
+        if r:
+            return r
+    except Exception as e:
+        print(f"[instant] {type(e).__name__} : {e}", flush=True)   # l'IA prend le relais
     m = _p(message)
     if not m or len(m.split()) > 8:
         return None

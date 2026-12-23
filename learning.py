@@ -203,9 +203,13 @@ def create_skill(name: str, description: str, parameters: str, code: str):
         return f"Erreur de syntaxe : {e}"
     SKILLS.mkdir(parents=True, exist_ok=True)
     (SKILLS / f"{nm}.py").write_text(SKILL_TEMPLATE.format(description=description.replace('"""', "'"),
-                                     spec=json.dumps({"name": nm, "description": description, "parameters": params}, ensure_ascii=False),
+                                     spec=repr({"name": nm, "description": description, "parameters": params}),
                                      code=code), encoding="utf-8")
     load_skills()
+    import tools
+    if nm not in tools.FUNCS:
+        (SKILLS / f"{nm}.py").rename(SKILLS / f"{nm}.py.erreur")   # gardée pour examen, jamais chargée
+        return f"Erreur : la compétence ne se charge pas ({LOAD_ERR.get(nm, 'raison inconnue')}). Corrige le code et recommence."
     return f"Compétence « {nm} » créée et active. Je peux l'utiliser dès maintenant."
 
 
@@ -227,6 +231,9 @@ def delete_skill(name: str):
     return "Compétence introuvable."
 
 
+LOAD_ERR = {}
+
+
 def load_skills():
     """Charge les compétences dans la liste des outils de Jarvis."""
     import tools, importlib.util
@@ -238,12 +245,16 @@ def load_skills():
     for f in sorted(SKILLS.glob("skill_*.py")):
         try:
             spec = importlib.util.spec_from_file_location(f.stem, f)
-            mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+            mod = importlib.util.module_from_spec(spec)
+            mod.true, mod.false, mod.null = True, False, None   # anciennes compétences : SPEC écrit en JSON
+            spec.loader.exec_module(mod)
             s = mod.SPEC
             tools.SPECS.append((s["name"], "[compétence apprise] " + s["description"], s["parameters"]))
             tools.FUNCS[s["name"]] = mod.run
-        except Exception:
-            continue
+            LOAD_ERR.pop(f.stem, None)
+        except Exception as e:
+            LOAD_ERR[f.stem] = f"{type(e).__name__} : {str(e)[:160]}"
+            print(f"[skills] {f.stem} non chargée : {LOAD_ERR[f.stem]}", flush=True)
 
 
 S = {"type": "string"}
