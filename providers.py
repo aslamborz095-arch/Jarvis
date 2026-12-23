@@ -103,7 +103,7 @@ def state():
     out = []
     for p in load():
         until, why = COOL.get(p["id"], (0, ""))
-        out.append({"id": p["id"], "name": p["name"], "model": p["model"],
+        out.append({"id": p["id"], "name": p["name"], "model": ACTIVE.get(p["id"], p["model"]),
                     "status": "ok" if until < now else f"en pause ({why}, {int((until - now) / 60) + 1} min)"})
     return out
 
@@ -119,6 +119,29 @@ DISCOVERED = {}   # fournisseur -> (date, [modèles actifs trouvés via /models]
 SKIP_MODEL = ("whisper", "tts", "embed", "guard", "vision", "image", "audio", "orpheus", "playai", "compound", "moderation")
 
 
+ACTIVE = {}       # fournisseur -> dernier modèle qui a vraiment répondu
+DEAD = BASE / "data" / "modeles_retires.json"   # modèles disparus, retenus 7 jours : plus réessayés à chaque démarrage
+
+
+def dead(pid, model=None):
+    """Sans modèle : ceux du fournisseur connus comme retirés. Avec : en ajoute un."""
+    try:
+        d = {k: t for k, t in json.loads(DEAD.read_text(encoding="utf-8")).items() if t > time.time()}
+    except (OSError, ValueError, AttributeError):
+        d = {}
+    if model:
+        d[f"{pid}|{model}"] = time.time() + 7 * 86400
+        DEAD.parent.mkdir(exist_ok=True)
+        DEAD.write_text(json.dumps(d), encoding="utf-8")
+    return {k.split("|", 1)[1] for k in d if k.startswith(pid + "|")}
+
+
+def _power(m):
+    """Taille annoncée dans le nom (« 120b ») ; inconnue = moyenne."""
+    n = [float(x) for x in re.findall(r"(?<![\d.])(\d+(?:\.\d+)?)b\b", m.lower())]
+    return max(n) if n else 60
+
+
 def discover(p):
     """Modèles texte actifs du fournisseur (GET /models), 1 fois par 24 h : remplace seul les modèles retirés."""
     now = time.time()
@@ -129,10 +152,13 @@ def discover(p):
     try:
         import httpx
         r = httpx.get(p["base"].rstrip("/") + "/models", timeout=15, headers={"Authorization": f"Bearer {p['key']}"})
-        ids = [m.get("id", "") for m in r.json().get("data", [])] if r.status_code == 200 else []
+        data = r.json().get("data", []) if r.status_code == 200 else []
+        ids = [m.get("id", "") for m in data if "tools" in (m.get("supported_parameters") or ["tools"])     # sans outils, Jarvis ne peut rien faire
+               and (m.get("context_length") or 99999) >= 16000]
         ms = [i for i in ids if i and not any(k in i.lower() for k in SKIP_MODEL)
               and (p["id"] != "openrouter" or i.endswith(":free"))
-              and not SMALL.search(i)][:6]
+              and not SMALL.search(i)]
+        ms = sorted(ms, key=_power, reverse=True)[:6]
         print(f"[providers] {p['id']} modèles découverts : {', '.join(ms) or 'aucun'}", flush=True)
     except Exception as e:
         print(f"[providers] {p['id']} découverte impossible : {e}", flush=True)
@@ -259,19 +285,23 @@ def call(p, messages, tools_spec, max_tokens=1200, on_delta=None):
     """Appelle le modèle principal ; s'il a atteint son quota (429), essaie les modèles de secours du même fournisseur."""
     now = time.time()
     models = [p["model"]] + [m for m in ALTS.get(p["id"], []) if m != p["model"]]
-    last, seen404, found, i = None, False, False, 0
+    gone = dead(p["id"])
+    models, seen404 = [m for m in models if m not in gone], any(m in gone for m in models)
+    last, found, i = None, False, 0
     while True:
         if i >= len(models):
             if seen404 and not found:   # un modèle retiré : on lit la liste réelle des modèles actifs
                 found = True
-                models += [x for x in discover(p) if x not in models]
+                models += [x for x in discover(p) if x not in models and x not in gone]
             if i >= len(models):
                 break
         m = models[i]; i += 1
         if MODEL_COOL.get((p["id"], m), 0) > now:
             continue
         try:
-            return _post(p, m, messages, tools_spec, max_tokens, on_delta=on_delta)
+            msg = _post(p, m, messages, tools_spec, max_tokens, on_delta=on_delta)
+            ACTIVE[p["id"]] = m
+            return msg
         except ProviderError as e:
             last = e
             if e.status == 429:
@@ -281,7 +311,9 @@ def call(p, messages, tools_spec, max_tokens=1200, on_delta=None):
             elif e.status == 413:
                 MODEL_COOL[(p["id"], m)] = now + 600   # trop gros pour ce modèle : le suivant
             elif e.status == 404 or (e.status in (400, 422) and m != p["model"]):
-                seen404 = seen404 or e.status == 404
+                if e.status == 404:
+                    seen404 = True
+                    dead(p["id"], m)
                 MODEL_COOL[(p["id"], m)] = now + 24 * 3600   # modèle inexistant/retiré ou incompatible → suivant
                 print(f"[providers] {p['id']} modèle {m} écarté 24 h ({e.status}) : {str(e)[:200]}", flush=True)
             else:

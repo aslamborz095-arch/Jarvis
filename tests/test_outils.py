@@ -434,6 +434,27 @@ def test_google_expire():
         g.TOKEN, g.CLIENT, g.httpx.post = garde; g.ETAT.update(ok=None, why="", t=0.0)
 
 
+def test_modele_retire():
+    import providers as P
+    g = (P._post, P.discover, P.DEAD, dict(P.MODEL_COOL), P.ALTS)
+    p, essais = {"id": "openrouter", "model": "vieux", "name": "O"}, []
+    P.DEAD, P.ALTS, P.discover = TMP / "morts.json", {}, lambda p_: ["neuf"]
+    def post(p_, m, *a, **k):
+        essais.append(m)
+        if m == "vieux": raise P.ProviderError("openrouter", 404, "retiré")
+        return {"content": m}
+    P._post = post
+    try:
+        P.MODEL_COOL.clear()
+        for _ in range(3):
+            assert P.call(p, [], None)["content"] == "neuf"      # avant : seulement la première fois
+        assert essais == ["vieux", "neuf", "neuf", "neuf"] and P.ACTIVE["openrouter"] == "neuf"
+        P.MODEL_COOL.clear(); P.call(p, [], None); assert essais[-2:] == ["neuf", "neuf"]     # après un redémarrage : retenu
+        assert sorted(["a-27b", "b-120b", "c-9b"], key=P._power, reverse=True) == ["b-120b", "a-27b", "c-9b"]
+    finally:
+        P._post, P.discover, P.DEAD, mc, P.ALTS = g; P.MODEL_COOL.clear(); P.MODEL_COOL.update(mc); P.ACTIVE.clear()
+
+
 def test_parametre_oublie():
     import tools, repair, projects
     vus, vrai = [], repair.capture
