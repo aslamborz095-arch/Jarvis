@@ -63,7 +63,7 @@ def bad_goal(goal):
     """But vide, phrase inventée ou simple horaire → raison, sinon « »."""
     import stt
     g = (goal or "").strip()
-    if len(re.findall(r"[a-zà-ÿ]{2,}", g.lower())) < 2 or not stt.clean(g + "."):
+    if not re.search(r"[a-zà-ÿ]{4,}", g.lower()) or not stt.clean(g + "."):
         return "but absent ou incompréhensible"
     if re.fullmatch(r"(?:(?:" + "|".join(DAYS) + r"|tous les jours|et|a)[\s,;]*)+(?:\d{1,2}\s*(?:h|:)\s*\d{0,2})?", _plain(g)):
         return "le but est un horaire"
