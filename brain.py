@@ -293,6 +293,8 @@ def system_prompt():
 
 
 GROUPS = {
+    "audio": (("livre audio", "audiobook", "lis-moi", "lis moi", "lecture a voix haute", "lecture à voix haute", "mp3 de mon"),
+              lambda n: n.startswith("audiobook")),
     "camera": (("webcam", "camera", "caméra", "surveille la piece", "surveille la pièce", "mouvement", "intrus", "photo de moi"),
                lambda n: n.startswith("camera_")),
     "habitudes": (("habitude", "serie", "série", "pomodoro", "concentration", "focus", "j'ai fait mon", "coche"),
