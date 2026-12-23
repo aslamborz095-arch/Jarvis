@@ -36,6 +36,13 @@ async def _oops(request, exc):
     return JSONResponse({"reply": f"Erreur interne : {str(exc)[:200]}", "log": []}, status_code=200)
 
 
+@app.on_event("startup")
+async def _quiet_resets():
+    """Windows : un navigateur qui coupe une connexion remplissait le journal de traces sans intérêt."""
+    loop = asyncio.get_running_loop()
+    loop.set_exception_handler(lambda lp, c: None if isinstance(c.get("exception"), ConnectionResetError) else lp.default_exception_handler(c))
+
+
 def _same_site(req):
     """Vraie demande locale ? Un site web ouvert dans le navigateur du PC peut aussi appeler 127.0.0.1 : il n'a pas droit au passe-droit."""
     from urllib.parse import urlsplit

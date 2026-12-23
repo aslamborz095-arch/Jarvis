@@ -376,6 +376,7 @@ def _run():
         except Exception:
             pass
         noise, peaks, burst, quiet, t0, last_check = 300.0, [], [], 0, time.time(), 0.0
+        last_dur = 0.0
         pre, open_until, cost, cost_t0 = [], 0.0, 0.0, time.time()   # porte de silence : pas d'IA sur le silence
         while True:
             c = q.get()
@@ -426,10 +427,11 @@ def _run():
                 burst.append(c); quiet += 1
                 if quiet >= 5:                                # 0,4 s de silence = fin de phrase
                     seg, burst, quiet = burst, [], 0
-                    if 5 <= len(seg) <= 75 and time.time() - last_check > 2.5:
+                    if 5 <= len(seg) <= 75 and time.time() - last_check > max(2.5, 3 * last_dur):   # au plus ~1/4 du temps
                         last_check = time.time()
                         text = stt.quick(np.concatenate(seg))
-                        cost += time.time() - last_check          # Whisper compte dans le coût mesuré
+                        last_dur = time.time() - last_check
+                        cost += last_dur                          # Whisper compte dans le coût mesuré
                         STATE["stt_checks"] = STATE.get("stt_checks", 0) + 1
                         m = NAME.search(text or "") if not HALLU.search(text or "") else None
                         if m:

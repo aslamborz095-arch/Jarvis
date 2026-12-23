@@ -69,6 +69,15 @@ def quick(pcm16):
         a = pcm16.astype(np.float32) / 32768.0
         pk = float(np.abs(a).max()) or 1.0
         a = a * min(0.9 / pk, 40.0)
-        segs, _ = _tiny.transcribe(a, language="fr", beam_size=1, initial_prompt="Jarvis, Hey Jarvis.",
+        try:   # pas de voix dans l'extrait (bruit, clavier, moteur) : pas de Whisper
+            from faster_whisper.vad import get_speech_timestamps, VadOptions
+            if a.size >= 4000 and not get_speech_timestamps(np.pad(a, 4000), VadOptions(threshold=0.35, min_speech_duration_ms=120)):
+                return ""
+        except Exception:
+            pass
+        # une seule passe : sans temperature=0, Whisper recommençait jusqu'à 6 fois sur un son flou (2 cœurs occupés en continu)
+        segs, _ = _tiny.transcribe(a, language="fr", beam_size=1, initial_prompt="Jarvis, Hey Jarvis.", temperature=0.0, max_new_tokens=24,
                                    condition_on_previous_text=False, without_timestamps=True)
-        return " ".join(s.text for s in segs).strip()
+        segs = [s for s in segs if s.avg_logprob > -1.2 and s.no_speech_prob < 0.8]
+        t = " ".join(s.text for s in segs).strip()
+        return "" if t.lower().count("jarvis") >= 3 else t   # « Hey Jarvis, Hey Jarvis, Hey Jarvis » = phrase d'amorce répétée, inventée

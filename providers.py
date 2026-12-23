@@ -90,6 +90,8 @@ ALTS = {"groq": ["openai/gpt-oss-20b", "qwen/qwen3.6-27b", "qwen/qwen3-32b"],
         "gemini": ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"],
         "openrouter": ["meta-llama/llama-3.3-70b-instruct:free", "deepseek/deepseek-chat-v3.1:free"]}
 MODEL_COOL = {}   # (fournisseur, modèle) -> jusqu'à quand
+import re
+SMALL = re.compile(r"toolcall|(?<![\d.])(?:[0-7](?:\.\d+)?)b\b", re.I)   # modèles de moins de 8 milliards : réponses confuses
 DISCOVERED = {}   # fournisseur -> (date, [modèles actifs trouvés via /models])
 SKIP_MODEL = ("whisper", "tts", "embed", "guard", "vision", "image", "audio", "orpheus", "playai", "compound", "moderation")
 
@@ -106,7 +108,8 @@ def discover(p):
         r = httpx.get(p["base"].rstrip("/") + "/models", timeout=15, headers={"Authorization": f"Bearer {p['key']}"})
         ids = [m.get("id", "") for m in r.json().get("data", [])] if r.status_code == 200 else []
         ms = [i for i in ids if i and not any(k in i.lower() for k in SKIP_MODEL)
-              and (p["id"] != "openrouter" or i.endswith(":free"))][:6]
+              and (p["id"] != "openrouter" or i.endswith(":free"))
+              and not SMALL.search(i)][:6]
         print(f"[providers] {p['id']} modèles découverts : {', '.join(ms) or 'aucun'}", flush=True)
     except Exception as e:
         print(f"[providers] {p['id']} découverte impossible : {e}", flush=True)

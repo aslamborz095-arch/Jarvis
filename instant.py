@@ -140,6 +140,25 @@ def _remember(m):
     return "C'est retenu, monsieur."
 
 
+def _money(m):
+    import money
+    code = lambda s: "CHF" if "suisse" in s or "chf" in s else {"euro": "EUR", "doll": "USD", "livr": "GBP"}[s[:4]]
+    a, b = code(m.group("d1")), code(m.group("d2"))
+    if a == b:
+        return None
+    r = money.currency_convert(float(m.group("s").replace(" ", "").replace(",", ".")), a, b)
+    x = re.match(r"[\d.]+ \w+ = ([\d.]+)", r)
+    nom = {"EUR": "euros", "CHF": "francs suisses", "USD": "dollars", "GBP": "livres"}
+    return f"{m.group('s')} {nom[a]} font {_num(float(x.group(1)))} {nom[b]}, monsieur." if x else r
+
+
+def _call(m):
+    """Contact inconnu : réponse immédiate. Contact connu : l'IA lance l'appel, avec validation à l'écran."""
+    import calls
+    num, who = calls._resolve(m.group("qui"))
+    return None if num else f"Je n'ai pas le numéro de {who[:1].upper() + who[1:]}, monsieur. Donnez-le-moi et je l'enregistre."
+
+
 def _phone(action, say):
     def go(m):
         import phone, media
@@ -163,6 +182,7 @@ def _reminders(m):
 DAYS = "(?:" + "|".join(JOURS) + ")"
 HEURE = r"a (?:\d{1,2} ?(?:h|:) ?(?:\d{2})?|midi)"
 EACH = (rf"(?:(?:tous les (?:jours|matins|midis|soirs|{DAYS}s?(?: et {DAYS}s?)?)|chaque (?:jour|matin|midi|soir|{DAYS})|en semaine|du {DAYS} au {DAYS}|le week-end) {HEURE})")
+DEV = r"(?:euros?|francs? suisses?|chf|dollars?|livres?)"
 SON = r"(?:le |du )?(?:son|volume)"
 RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f in [
     (rf"(?:(?:mets|met|regle|baisse|monte|passe) )?{SON}(?: du pc)? (?:a |sur )?(?P<n>\d{{1,3}}) ?%?", _pc("volume", "n")),
@@ -179,6 +199,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:mets |passe (?:a )?)?(?:la )?(?:musique|chanson) suivante sur (?:mon|le) telephone", _phone("suivant", "Morceau suivant sur le téléphone.")),
     (r"mets (?:la )?musique (?:du|de mon|sur mon|sur le) telephone (?:en|sur) pause|mets (?:la )?musique en pause sur (?:mon|le) telephone", _phone("pause", "C'est fait, monsieur.")),
     (rf"(?P<w1>{EACH}) (?P<g1>.{{4,200}}?)|(?P<g2>.{{4,200}}?) (?P<w2>{EACH})", _routine),
+    (rf"(?:combien (?:font|fait|valent|vaut) |convertis )(?P<s>\d[\d ]*(?:[.,]\d+)?) ?(?P<d1>{DEV}) en (?P<d2>{DEV})", _money),
+    (r"(?:appelle|telephone a) (?P<qui>(?!moi\b|le |la |les |un |une |l'|ce |cette )[a-z][a-z' -]{1,30})", _call),
     (r"(?:retiens|memorise|souviens-toi|souviens toi) (?:bien )?que (?P<note>.{5,200}?)", _remember),
     (r"coche (?:ma |mon |mes |la |le |l'habitude )(?:seance de |habitude )?(?P<h>[a-z' -]{3,30})", _habit),
     (r"mets (?:la )?(?:musique|spotify) (?:en|sur) pause|(?:remets|relance) la musique", _media("pause", "C'est fait, monsieur.")),

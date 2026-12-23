@@ -270,6 +270,7 @@ def system_prompt():
         "Tu contrôles son PC (outils sans préfixe) et son téléphone Android Redmi (outils phone_*). "
         "Pour agir dans une appli du téléphone : phone_open, puis phone_screen pour voir l'écran, puis phone_tap / phone_type. "
         "Tu gères aussi Gmail (gmail_*), Google Agenda (calendar_*) et la musique (media_control, music_search) sur le PC ou le téléphone. "
+        "Tu peux téléphoner : call_phone avec le nom ou le numéro (numéro inconnu : demande-le). "
         "Pour une tâche à faire, utilise task_add / task_done ; la page des urgences est /tableau. "
         "Pour « rappelle-moi » ponctuel, utilise remind ; pour une pause écran selon le temps passé devant le PC, pause_set ; pour « fais le point / briefing », utilise briefing. "
         "Tu apprends en continu : recall pour chercher dans ta mémoire longue ; si une tâche revient souvent ou qu'il te manque un outil, "
@@ -671,8 +672,8 @@ def ask(message):
         msgs = [dict(m) for m in HISTORY[-keep:]]
         done = [l for l in log if "→" in l and "IA suivante" not in l]
         if done:   # une IA précédente a déjà agi avant de tomber en panne : ne pas refaire ses actions
-            msgs[-1]["content"] = ("[Déjà fait par une autre IA, NE PAS refaire : " + " | ".join(d[:160] for d in done[-8:])
-                                   + "]\n" + msgs[-1]["content"])
+            msgs[-1]["content"] = ("[Déjà fait pour cette demande ; ces résultats sont exacts, réponds avec, sans refaire ni recalculer : "
+                                   + " | ".join(d[:160] for d in done[-8:]) + "]\n" + msgs[-1]["content"])
         if lessons:
             msgs[-1]["content"] = "[Leçons apprises lors de tâches similaires : " + " | ".join(lessons) + "]\n" + msgs[-1]["content"]
         st = {"backend": backend, "messages": msgs, "queue": [], "results": [], "steps": 0, "log": log}

@@ -124,8 +124,26 @@ def mains():
     return "2 mains suivies en direct"
 
 
+def mot_eveil():
+    """Vrai Whisper tiny : « Jarvis » reconnu dans une voix, rien d'inventé sur du bruit ou une autre phrase."""
+    import numpy as np, stt, voice, wake
+    from faster_whisper import decode_audio
+    pcm = lambda t, v=None: (decode_audio(str(voice.tts(t, v)), sampling_rate=16000) * 20000).astype(np.int16)
+    out, r = [], np.random.default_rng(1)
+    stt.quick(np.zeros(16000, np.int16))
+    for v in ("fr-FR-HenriNeural", "fr-FR-DeniseNeural", "en-GB-OllieMultilingualNeural"):
+        a = pcm("Hey Jarvis", v)
+        t = time.time(); x = stt.quick(np.clip(a + r.normal(0, 150, len(a)), -32768, 32767).astype(np.int16)); out.append(f"{x!r} {time.time() - t:.2f}s")
+        assert wake.NAME.search(x), out
+    for nom, a in (("bruit", r.normal(0, 1500, 32000)), ("ronflement", 4000 * np.sin(np.arange(32000) * 2 * np.pi * 110 / 16000)),
+                   ("télé", pcm("Bonsoir à tous, voici les titres de l'actualité.")), ("discussion", pcm("Tu as pensé à prendre du pain ce matin ?"))):
+        t = time.time(); x = stt.quick(np.asarray(a).astype(np.int16)); out.append(f"{nom}: {x!r} {time.time() - t:.2f}s")
+        assert not wake.NAME.search(x), out
+    return " | ".join(out)
+
+
 ko = 0
-for f in (commandes, python_run, documents, modele_3d, voix, video, livre_audio, ecran, mains):
+for f in (mot_eveil, commandes, python_run, documents, modele_3d, voix, video, livre_audio, ecran, mains):
     t = time.time()
     try:
         print("✓", f.__name__, "—", str(f())[:300], f"({time.time() - t:.0f} s)", flush=True)

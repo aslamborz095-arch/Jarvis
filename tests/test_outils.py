@@ -158,6 +158,11 @@ def test_instantane():
             assert instant.answer(q) is None, q
         assert len(routines._read()) == n
         assert "sport" in instant.answer("Coche ma séance de sport")
+        import money, calls
+        money.currency_convert = lambda a, f, t: f"{a:.2f} {f} = {a * 1.0814:.2f} {t} (taux)"
+        calls._load = lambda: {"maman": "+33711223344"}
+        assert instant.answer("Combien font 1 000 francs suisses en euros ?") == "1 000 francs suisses font 1 081,40 euros, monsieur."
+        assert "numéro de Karim" in instant.answer("Appelle Karim") and instant.answer("Appelle maman") is None and instant.answer("Appelle-moi Tony") is None
         import tools
         vrai, notes = tools.remember, []
         tools.remember = notes.append
