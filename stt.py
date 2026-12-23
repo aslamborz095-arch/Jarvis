@@ -187,6 +187,14 @@ def _para(audio):
         return None
 
 
+def online(path):
+    """Avis du grand modèle en ligne, sans amorce ; « » s'il est indisponible."""
+    try:
+        return clean(_groq(path, False))
+    except Exception:
+        return ""
+
+
 def transcribe(path, prompt=True, noisy=False, vad=True):
     """Texte dit dans le fichier ; « » si personne ne parle ou si c'est incompréhensible (jamais de phrase inventée).
     noisy : pièce bruyante, le grand modèle en ligne passe d'abord."""

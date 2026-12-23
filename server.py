@@ -353,7 +353,14 @@ def missions_stop(m: MissionIn, request: Request, x_jarvis_token: str = Header("
 @app.get("/api/missions")
 def missions_view(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
-    return {"missions": __import__("missions")._read()[-10:], "projects": __import__("projects")._read()}
+    return {"missions": __import__("missions")._read()[-10:], "projects": __import__("projects")._read(),
+            "routines": __import__("routines")._read()}
+
+
+@app.delete("/api/routines/{rid}")
+def routine_del(rid: str, request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    return {"reply": __import__("routines").routine_remove(rid)}
 
 
 @app.get("/api/health")

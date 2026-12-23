@@ -300,6 +300,9 @@ def _execute(name, args):
         if not getattr(f, "any_args", False):   # connecteurs MCP : arguments définis par le serveur distant
             args = {k: v for k, v in (args or {}).items() if k in ok}   # ignore les arguments inventés
         args = args or {}
+        miss = [k for k, p in ok.items() if p.default is p.empty and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY) and args.get(k) is None]
+        if miss and not getattr(f, "any_args", False):   # l'IA a oublié un paramètre : elle peut se corriger, ce n'est pas une panne
+            return f"Erreur : il manque {', '.join(miss)}. Rappelle {name} avec, ou demande-le à l'utilisateur."
         out = str(f(**args))
         if name.startswith("skill_") and out.lower().startswith("erreur"):
             evolve.record_error(name, out)

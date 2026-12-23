@@ -133,7 +133,10 @@ def calendar_list(days: int = 7):
 
 def calendar_add(title: str, start: str, end: str = "", description: str = "", location: str = ""):
     """start/end au format AAAA-MM-JJTHH:MM (heure de Paris). Fin par défaut : +1 h."""
-    s = datetime.datetime.fromisoformat(start)
+    try:
+        s = datetime.datetime.fromisoformat(start)
+    except (TypeError, ValueError):
+        return "Erreur : start doit être au format AAAA-MM-JJTHH:MM. Demande la date et l'heure à l'utilisateur si elles manquent."
     e = datetime.datetime.fromisoformat(end) if end else s + datetime.timedelta(hours=1)
     ev = _api("POST", C, json={"summary": title, "description": description, "location": location,
                                "start": {"dateTime": s.isoformat(timespec="minutes") + ":00", "timeZone": TZ},

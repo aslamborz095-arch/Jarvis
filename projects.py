@@ -47,7 +47,7 @@ def project_note(project: str, note: str, aliases: str = ""):
         p = _read()
         k = _find(p, project) or _slug(project)
         x = p.setdefault(k, {"name": project.strip(), "aliases": [], "notes": []})
-        for a in [a.strip() for a in aliases.split(",") if a.strip()]:
+        for a in [a.strip() for a in (aliases if isinstance(aliases, list) else str(aliases or "").split(",")) if a.strip()]:
             if a not in x["aliases"]:
                 x["aliases"].append(a)
         if any(n["note"] == note.strip()[:600] for n in x["notes"][-10:]):

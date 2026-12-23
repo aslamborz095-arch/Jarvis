@@ -66,6 +66,9 @@ def routine_add(goal: str, when: str):
     rid = uuid.uuid4().hex[:5]
     with _lock:
         r = _read()
+        twin = next((x for x in r if x["time"] == p[1] and x["days"] == p[0] and _plain(x["goal"]).strip(" .") == _plain(goal).strip(" .")), None)
+        if twin:
+            return f"Cette routine existe déjà ({twin['id']})."
         x = {"id": rid, "goal": goal.strip()[:400], "days": p[0], "time": p[1], "when": when, "last": "", "on": True}
         d = _due(x, datetime.datetime.now())   # pas de déclenchement immédiat pour une heure déjà passée aujourd'hui
         x["last"] = d.isoformat(timespec="minutes") if d else ""
@@ -101,6 +104,34 @@ def _due(x, now):
     return None
 
 
+def dedupe():
+    """Routines strictement identiques (même but, mêmes jours, même heure) : une seule gardée."""
+    with _lock:
+        r, seen, out = _read(), set(), []
+        for x in r:
+            k = (_plain(x["goal"]).strip(" ."), tuple(x["days"]), x["time"])
+            if k not in seen:
+                seen.add(k); out.append(x)
+        if len(out) < len(r):
+            _write(out)
+        return len(r) - len(out)
+
+
+def direct(goal):
+    """But simple (« ouvre le bloc-notes », « fais le briefing », un réglage) → fait tout de suite, sans IA ni mission. None sinon."""
+    import instant
+    g = instant._norm(goal)
+    if re.fullmatch(r"(?:(?:fais|donne|lance|dis|lis)(?:-moi| moi)? )?(?:le |mon )?briefing(?: du (?:matin|jour))?", g):
+        import proactive
+        return proactive.spoken_briefing()
+    m = re.fullmatch(r"(?:ouvre|ouvrir|lance|lancer) (?:l'application |le |la |l')?(bloc-notes|calculatrice|spotify|youtube|gmail)(?: \(\w+\))?", g)
+    if m:
+        import tools
+        return tools.execute("open_target", {"target": {"bloc-notes": "notepad", "calculatrice": "calc", "spotify": "spotify:", "youtube": "https://www.youtube.com",
+                                                        "gmail": "https://mail.google.com"}[m.group(1)]})
+    return instant.answer(goal)
+
+
 def tick():
     now = datetime.datetime.now()
     with _lock:
@@ -116,6 +147,12 @@ def tick():
     for x in fire:
         try:
             import missions, wake
+            done = direct(x["goal"])
+            if done:
+                wake.push("reply", res={"reply": done, "log": [f"routine {x['id']}"], "backend": "routine"})
+                import voice
+                voice.speak_local(done)
+                continue
             missions.mission_start(f"[Routine {x['id']}] {x['goal']}")
             wake.push("mission", id=x["id"], text=f"Routine lancée : {x['goal'][:80]}")
         except Exception:
@@ -125,6 +162,9 @@ def tick():
 def start():
     def loop():
         time.sleep(60)
+        n = dedupe()
+        if n:
+            print(f"[routines] {n} doublon(s) retiré(s)", flush=True)
         while True:
             try:
                 tick()

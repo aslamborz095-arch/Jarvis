@@ -72,6 +72,8 @@ def _push(**data):
 def _plan(goal):
     import evolve
     out = evolve._llm(PLAN.format(goal=goal, n=MAX_STEPS), 1000, fast=True)
+    if not (out or "").strip():   # aucune IA pour planifier : une seule étape, qui attendra le retour des quotas (_delegate)
+        return [{"do": goal, "level": "simple", "check": "", "done": False, "result": ""}]
     m = re.search(r"\{.*\}", out or "", re.S)
     try:
         steps = json.loads(m.group(0))["steps"][:MAX_STEPS]

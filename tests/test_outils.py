@@ -306,6 +306,33 @@ def test_competences_utiles():
     assert "non autorisé" in learning._outil("run_command", command="x") and "non autorisé" in learning._outil("gmail_send") and "non autorisé" not in learning._outil("reminders_list")
 
 
+def test_routines_directes():
+    import routines, tools, instant
+    routines.FILE = TMP / "rout3.json"
+    x = {"goal": "Rapport", "days": [3], "time": "15:32", "when": "", "last": "", "on": True}
+    routines._write([{**x, "id": "a"}, {**x, "id": "b", "goal": "rapport."}, {**x, "id": "c", "time": "16:00"}])
+    assert routines.dedupe() == 1 and [r["id"] for r in routines._read()] == ["a", "c"] and routines.dedupe() == 0
+    assert "existe déjà" in routines.routine_add("Rapport", "jeudi 15h32") and len(routines._read()) == 2
+    vus, vrai = [], tools.execute
+    tools.execute = lambda n, a: vus.append((n, a)) or "Ouvert."
+    try:
+        assert routines.direct("Ouvrir le Bloc-notes (notepad)") == "Ouvert." and vus == [("open_target", {"target": "notepad"})]
+        assert routines.direct("Analyser les données et fournir un rapport") is None
+    finally:
+        tools.execute = vrai
+
+
+def test_parametre_oublie():
+    import tools, repair, projects
+    vus, vrai = [], repair.capture
+    repair.capture = lambda *a: vus.append(a)
+    try:
+        assert "il manque text, when" in tools.execute("remind", {}) and "il manque target" in tools.execute("device_connect", {"name": "tv", "target": None}) and not vus
+        assert "AAAA-MM-JJ" in tools.execute("calendar_add", {"title": "x", "start": ""})
+    finally:
+        repair.capture = vrai
+
+
 def test_mise_a_jour():
     """Installe seulement une version essayée ; jamais pendant un travail en cours."""
     import io, os, updater, zipfile, habits

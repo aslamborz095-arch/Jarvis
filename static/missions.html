@@ -23,7 +23,7 @@ button.stop{border-color:#ff5a5a;color:#ff5a5a;float:right;margin-left:8px}
 <h1>MISSIONS & PROJETS</h1><div id="at">Chargement…</div>
 <form id="new"><input id="goal" placeholder="Nouvelle mission (objectif en une phrase)…"><button>LANCER</button><button type="button" onclick="load()">↻</button></form>
 <div class="stats" id="stats"></div>
-<div id="cols"><div><h2>MISSIONS</h2><div id="ms"></div></div><div><h2>PROJETS</h2><div id="ps"></div></div></div>
+<div id="cols"><div><h2>MISSIONS</h2><div id="ms"></div></div><div><h2>ROUTINES</h2><div id="rs"></div><h2 style="margin-top:22px">PROJETS</h2><div id="ps"></div></div></div>
 <script>
 const tok=(()=>{try{return (window.JarvisAndroid?.kvGet?.("jarvis_token"))||localStorage.getItem("jarvis_token")||""}catch{return ""}})();
 const H={"X-Jarvis-Token":tok,"Content-Type":"application/json"};
@@ -39,6 +39,8 @@ async function load(){
       <div class="t">${esc(x.goal)}</div><div class="d">${esc(x.start)} — ${k}/${n} étapes</div><div class="bar"><i style="width:${p}%"></i></div>
       ${x.summary?`<div>${esc(x.summary)}</div>`:""}
       ${n?`<details><summary>Étapes</summary><ol>${x.steps.map(s=>`<li class="${s.done?"ok":""}">${esc(s.do)}${s.result?`<div class="d">${esc(s.result.replace(/^\[sous-agent [^\]]*\]\s*/,"").slice(0,300))}</div>`:""}</li>`).join("")}</ol></details>`:""}</div>`}).join("")||'<div class="d">Aucune mission. Donnez un objectif ci-dessus.</div>';
+    document.getElementById("rs").innerHTML=(d.routines||[]).map(r=>`<div class="card"><button class="stop" onclick="delR('${esc(r.id)}')">SUPPRIMER</button><div class="t">${esc(r.goal)}</div>
+      <div class="d">${r.days.length==7?"Tous les jours":r.days.map(i=>["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"][i]).join(", ")} à ${esc(r.time)}</div></div>`).join("")||'<div class="d">Aucune routine. Dites : « Tous les matins à 7h, fais-moi le briefing ».</div>';
     const ps=Object.values(d.projects||{});
     document.getElementById("ps").innerHTML=ps.map(p=>`<div class="card"><span class="k">${p.notes.length} notes</span><div class="t">${esc(p.name)}</div>
       ${p.notes.slice(-3).reverse().map(n=>`<div class="d">${esc(n.t)} — ${esc(n.note)}</div>`).join("")}
@@ -52,6 +54,7 @@ async function load(){
     document.getElementById("at").textContent="Mis à jour à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
   }catch(e){document.getElementById("at").textContent=e=="auth"?"Ouvrez d'abord Jarvis pour entrer le code.":"PC injoignable."}
 }
+async function delR(id){if(confirm("Supprimer cette routine ?")){await j("/api/routines/"+id,{method:"DELETE"});load()}}
 async function stop(id){await j("/api/missions/stop",{method:"POST",body:JSON.stringify({id})});load()}
 document.getElementById("new").onsubmit=async e=>{e.preventDefault();const g=document.getElementById("goal").value.trim();if(!g)return;
   document.getElementById("at").textContent="Lancement…";await j("/api/missions",{method:"POST",body:JSON.stringify({goal:g})});document.getElementById("goal").value="";load()};

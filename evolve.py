@@ -87,8 +87,14 @@ def judge(why, code, res, native):
 
 
 def prune():
-    """Écarte les propositions en attente qui ne passent plus le contrôle (textes fixes, essais ratés, code interdit)."""
+    """Écarte les propositions en attente qui ne passent plus le contrôle (textes fixes, essais ratés, code interdit, code déjà corrigé)."""
     out = []
+    import repair
+    for d in repair.pending():
+        why = repair._check(d.get("edits") or [])[1]
+        if why:
+            repair.reject(d["name"]); out.append(d["name"])
+            _log({"kind": "rejected", "name": d["name"], "why": "code déjà corrigé ou changé"})
     for f in EVO.glob("skill_*.json") if EVO.exists() else []:
         d = _read(f, {})
         why = audit(d.get("code", "")) or useful(d.get("code", "")) or ("essai raté" if BAD_TEST.search(d.get("test", "")) else "")

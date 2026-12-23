@@ -486,9 +486,12 @@ def _run():
                 burst, quiet = [], 0
                 continue
             if score >= THRESHOLD and score < 0.85 and stt.PARA["model"]:   # 1er détecteur peu sûr : le nom doit être entendu
-                said = stt.quick(np.concatenate(ring))
-                if not HINT.search(said):
-                    trace("1er détecteur ignoré", said, score=round(float(score), 2))
+                more = [q.get() for _ in range(5)]            # 0,4 s de plus : le détecteur réagit avant la fin du mot
+                seg = ring + [np.clip(x.astype(np.float32) * gain, -32768, 32767).astype(np.int16) for x in more]
+                said = stt.quick(np.concatenate(seg))
+                big = "" if HINT.search(said) or score < 0.5 else stt.online(_save_wav(seg))   # doute sérieux : avis du grand modèle
+                if not HINT.search(said) and not HINT.search(big):
+                    trace("1er détecteur ignoré", said, score=round(float(score), 2), grand=big)
                     model.reset(); burst, quiet = [], 0
                     continue
             if score >= THRESHOLD:
