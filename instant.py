@@ -149,7 +149,7 @@ def _money(m):
     r = money.currency_convert(float(m.group("s").replace(" ", "").replace(",", ".")), a, b)
     x = re.match(r"[\d.]+ \w+ = ([\d.]+)", r)
     nom = {"EUR": "euros", "CHF": "francs suisses", "USD": "dollars", "GBP": "livres"}
-    return f"{m.group('s')} {nom[a]} font {_num(float(x.group(1)))} {nom[b]}, monsieur." if x else r
+    return f"{m.group('s').strip()} {nom[a]} font {_num(float(x.group(1)))} {nom[b]}, monsieur." if x else r
 
 
 def _call(m):
