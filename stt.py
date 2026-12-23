@@ -1,5 +1,7 @@
-"""Reconnaissance vocale : Whisper large-v3-turbo en ligne (Groq, gratuit, qualité de référence),
-secours local faster-whisper (hors ligne)."""
+"""Reconnaissance vocale.
+1. Parakeet v3 (NVIDIA, sur le PC, hors ligne, sans limite) : au banc d'essai (tests/banc_voix.py) 6 % d'erreurs contre 12 % pour Whisper small, 15 fois plus vite.
+2. Whisper large en ligne (Groq, 100 demandes par jour et par modèle) : pièce bruyante, autres langues, longs fichiers.
+3. Whisper sur le PC tant que Parakeet n'est pas installé."""
 import os, re, threading
 
 _model = None
@@ -9,7 +11,7 @@ PROMPT = "Jarvis, Spotify, YouTube, WhatsApp, Bambu Lab, SSIAP."
 JUNK = re.compile(r"sous-?titr|radio-canada|amara\.org|merci d.avoir regard|abonnez|♪|ouvre, lance|lance, (?:mets, )?envoie, cherche", re.I)
 
 
-LAST = {"models": ["whisper-large-v3-turbo", "whisper-large-v3"], "engine": "", "error": "", "pause": 0}   # état, visible dans /api/status
+LAST = {"models": ["whisper-large-v3-turbo", "whisper-large-v3"], "engine": "", "error": "", "pause": 0, "off": {}}   # état, visible dans /api/status
 
 
 def _words(t):
@@ -62,7 +64,7 @@ def _groq(path, prompt=True):
     import time
     if time.time() < LAST["pause"]:
         return None
-    for model in list(LAST["models"]):
+    for model in [m for m in LAST["models"] if time.time() > LAST["off"].get(m, 0)]:
         with open(path, "rb") as f:
             r = httpx.post("https://api.groq.com/openai/v1/audio/transcriptions", timeout=60,
                            headers={"Authorization": f"Bearer {key}"},
@@ -77,9 +79,9 @@ def _groq(path, prompt=True):
             return " ".join(s.get("text", "").strip() for s in segs).strip() if j.get("segments") else j.get("text", "").strip()
         LAST["error"] = f"{model} {r.status_code} : {r.text[:200]}"
         print(f"[stt] groq {LAST['error']}", flush=True)
-        if r.status_code == 429:      # quota : on passe en local sans réessayer à chaque phrase
-            LAST["pause"] = time.time() + 60
-            return None
+        if r.status_code == 429:      # quota propre à chaque modèle : on essaie l'autre
+            LAST["off"][model] = time.time() + (3600 if "per day" in r.text else 60)
+            continue
         if r.status_code in (404, 400) and "model" in r.text.lower():
             LAST["models"] = [m for m in LAST["models"] if m != model]
         elif r.status_code != 400:
@@ -124,11 +126,69 @@ def _local(path):
         return " ".join(s.text for s in segs if s.avg_logprob > -1.3).strip()
 
 
-def transcribe(path, prompt=True):
-    """Texte dit dans le fichier ; « » si personne ne parle ou si c'est incompréhensible (jamais de phrase inventée)."""
+PARA = {"model": None, "state": "absent", "busy": False}
+PARA_MAX = 40 * 16000      # au-delà (longs fichiers), Whisper
+
+
+def prepare():
+    """Charge Parakeet en arrière-plan (1re fois : téléchargement d'environ 650 Mo), puis libère les anciens modèles."""
+    global _tiny, _model
+    if PARA["model"] or PARA["busy"] or os.getenv("JARVIS_PARAKEET", "1") == "0":
+        return
+    PARA["busy"] = True
     try:
-        if not has_speech(load_audio(path)):
+        import psutil
+        if psutil.virtual_memory().available < 900 * 2**20:
+            PARA["state"] = "mémoire insuffisante"
+            return
+        import devices
+        PARA["state"] = "installation"
+        onnx_asr = devices._need("onnx_asr", "onnx-asr[hub]")
+        import numpy as np, onnxruntime as ort
+        o = ort.SessionOptions()
+        o.intra_op_num_threads, o.inter_op_num_threads = 2, 1
+        m = onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v3", quantization="int8", sess_options=o, providers=["CPUExecutionProvider"])
+        m.recognize(np.zeros(16000, np.float32), sample_rate=16000)
+        with _lock:
+            PARA["model"], PARA["state"] = m, "prêt"
+            _tiny = _model = None
+    except Exception as e:
+        PARA["state"] = f"échec : {type(e).__name__} {str(e)[:120]}"
+    finally:
+        PARA["busy"] = False
+        print(f"[stt] parakeet : {PARA['state']}", flush=True)
+
+
+def _para(audio):
+    """Texte par Parakeet, None s'il n'est pas prêt ou si l'extrait est trop long."""
+    import numpy as np
+    if not PARA["model"] or audio.size > PARA_MAX:
+        return None
+    pk = float(np.abs(audio).max()) if audio.size else 0
+    if pk < 1e-4:
+        return ""
+    try:
+        with _lock:
+            t = PARA["model"].recognize((audio * min(0.7 / pk, 40.0)).astype(np.float32), sample_rate=16000)
+        return (t or "").strip()
+    except Exception as e:
+        print(f"[stt] parakeet {type(e).__name__} {str(e)[:120]}", flush=True)
+        return None
+
+
+def transcribe(path, prompt=True, noisy=False):
+    """Texte dit dans le fichier ; « » si personne ne parle ou si c'est incompréhensible (jamais de phrase inventée).
+    noisy : pièce bruyante, le grand modèle en ligne passe d'abord."""
+    para = None
+    try:
+        audio = load_audio(path)
+        if not has_speech(audio):
             return ""
+        if LANG:                      # interprète et vidéos (toutes langues) : Whisper
+            para = clean(_para(audio))
+            if para and not noisy:
+                LAST["engine"] = "parakeet"
+                return para
     except Exception as e:
         print(f"[stt] {str(e)[:160]}", flush=True)
         return ""              # fichier vide ou illisible
@@ -139,7 +199,10 @@ def transcribe(path, prompt=True):
             LAST["error"] = f"{type(e).__name__} {str(e)[:120]}"
             print(f"[stt] {LAST['error']}", flush=True)
             t = None
-        if t is None:          # hors ligne ou quota : cerveau local
+        if t is None:          # hors ligne ou quota : sur le PC
+            if para or (PARA["model"] and LANG and audio.size <= PARA_MAX):
+                LAST["engine"] = "parakeet"
+                return para or ""
             LAST["engine"] = "local"
             return clean(_local(path))
         if clean(t):
@@ -154,6 +217,9 @@ def quick(pcm16):
     """Transcription éclair (modèle tiny, local) d'un court extrait int16 16 kHz — pour repérer « Jarvis »."""
     global _tiny
     import numpy as np
+    if PARA["model"]:
+        a = pcm16.astype(np.float32) / 32768.0
+        return clean(_para(a)) if a.size >= 4000 and has_speech(a, 0.35, 120) else ""
     with _lock:
         if _tiny is None:
             from faster_whisper import WhisperModel

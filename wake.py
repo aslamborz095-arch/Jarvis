@@ -195,10 +195,20 @@ def _speech(frames):
 
 def _strip(text):
     """Enlève « Hey Jarvis » (et ce qui précède) en tête de la commande."""
-    m = NAME.search(text or "")
-    if m and m.start() < 25:
+    m = HINT.search(text or "")
+    if m and m.start() < 12:
         text = text[m.end():]
     return NAME.sub("", text or "").strip(" ,.!?")
+
+
+def _noisy(frames, noise):
+    """Voix à peine au-dessus du bruit de la pièce (moins de 3 fois) ?"""
+    lv = sorted(_rms(f) for f in frames)
+    return bool(lv) and lv[int(len(lv) * 0.85)] < 3 * noise
+
+
+def _hear(frames, noise):
+    return _strip(stt.transcribe(_save_wav(frames), noisy=_noisy(frames, noise)))
 
 
 def _handle(q, noise, seg=None):
@@ -214,13 +224,16 @@ def _handle(q, noise, seg=None):
             heard += late
         if seg:
             full = stt.transcribe(_save_wav(heard), prompt=False)
-            if not NAME.search(full):         # fausse alerte (télé, discussion) : silence complet
+            m = HINT.search(full)
+            if not m or (not NAME.search(full) and m.start() > 6):         # fausse alerte (télé, discussion) : silence complet
                 STATE["false"] = STATE.get("false", 0) + 1
                 push("state", state="idle")
                 return
             text = _strip(full)
+            if len(text) >= 3 and _noisy(heard, noise):
+                text = _hear(heard, noise) or text
         elif len(heard) > 6 and _speech(heard):
-            text = _strip(stt.transcribe(_save_wav(heard)))
+            text = _hear(heard, noise)
         if len(text) >= 3:
             ack()
             push("state", state="thinking")
@@ -233,7 +246,7 @@ def _handle(q, noise, seg=None):
                 push("state", state="idle")
                 return
             push("state", state="thinking")
-            text = _strip(stt.transcribe(_save_wav(frames)))
+            text = _hear(frames, noise)
             if len(text) < 3:
                 push("state", state="idle")
                 if _speech(frames):
@@ -285,7 +298,7 @@ def _handle(q, noise, seg=None):
             if not frames:
                 break
             push("state", state="thinking")
-            text = _strip(stt.transcribe(_save_wav(frames)))
+            text = _hear(frames, noise)
             if not text or HALLU.search(text) or len(text) < 3 or STOP.search(text):
                 break
         push("state", state="idle")
@@ -299,7 +312,7 @@ def _handle(q, noise, seg=None):
 
 SKIP = re.compile(r"mapper|mixage|stereo|stéréo|ligne|line|pilote de capture|primary", re.I)
 NAME = re.compile(r"\b(hey |h[eé] |eh )?(dj?|ch|g|j)ar ?vi[sc]e?\b|jarvis", re.I)
-HINT = re.compile(NAME.pattern + r"|(?:dj|ch|g|j)ar ?(?:v[iey]|di(?!n))", re.I)   # large pour le petit Whisper (« Bejardis ») : vérifié ensuite par le grand
+HINT = re.compile(NAME.pattern + r"|(?:dj|ch|g|j)ar ?(?:v[iey]|di(?!n))\w*", re.I)   # large pour le petit Whisper (« Bejardis ») : vérifié ensuite par le grand
 
 
 def _candidates(sd):
@@ -404,7 +417,11 @@ def _run():
     if not STATE.get("mic_fix"):
         fix_mic()
     dev = pick_device()
-    threading.Thread(target=lambda: stt.quick(np.zeros(1600, dtype=np.int16)), daemon=True).start()   # précharge Whisper
+    def warm():
+        stt.prepare()                                        # Parakeet, sinon petit Whisper
+        if not stt.PARA["model"]:
+            stt.quick(np.zeros(1600, dtype=np.int16))
+    threading.Thread(target=warm, daemon=True).start()
     with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK, callback=cb, device=dev):
         STATE["enabled"], STATE["error"] = True, None
         try:

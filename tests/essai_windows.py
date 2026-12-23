@@ -184,6 +184,11 @@ def ecoute():
             time.sleep(0.5)
         print(f"   {nom} → reçu {recu}, carillons {len(sons)}, dit {dits}, fausses alertes {wake.STATE.get('false', 0)}", flush=True)
         return " ".join(recu).lower()
+    t = time.time()
+    while stt.PARA["busy"] and time.time() - t < 400:
+        time.sleep(1)
+    assert stt.PARA["model"], stt.PARA
+    print(f"   parakeet prêt en {time.time() - t:.0f} s de plus", flush=True)
     fautes = []
     def verifie(ok, nom):
         ok or fautes.append(nom)
@@ -196,8 +201,10 @@ def ecoute():
     verifie(not x and not sons and not dits, "télé")
     x = joue("Hey Jarvis puis bruit", sil(1), pcm("Hey Jarvis."), sil(3), r.normal(0, 2500, 16000 * 3).astype(np.int16), attendre=18)
     verifie(not x, "bruit")
+    lourd = lambda a: np.clip(a + r.normal(0, 500, len(a)), -32768, 32767).astype(np.int16)
+    verifie("lait" in joue("pièce bruyante", lourd(np.concatenate([sil(6), pcm("Hey Jarvis, ajoute du lait à ma liste de courses."), sil(4)]))), "bruyante")
     assert not fautes, fautes
-    return "5 situations correctes"
+    return "6 situations correctes"
 
 
 ko = 0
