@@ -2,7 +2,7 @@
 name: Essai Windows
 on:
   push:
-    paths: ["**.py", "requirements.txt", "tests/**", ".github/workflows/windows.yml"]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
   essai:
     runs-on: windows-latest
     timeout-minutes: 40
-    env: { PYTHONUTF8: "0", ANCIENNE: a4672df }
+    env: { PYTHONUTF8: "0", ANCIENNE: a4672df, JARVIS_SANS_ESSAI: "1" }
     defaults: { run: { shell: pwsh } }
     steps:
       - uses: actions/checkout@v4

@@ -134,6 +134,49 @@ def test_mission_sans_quota():
         brain.delegate, _, missions._plan, missions._push, metrics.record_role = garde
 
 
+def test_mise_a_jour():
+    """Installe seulement une version essayée ; jamais pendant un travail en cours."""
+    import io, os, updater, zipfile, habits
+    os.environ.pop("JARVIS_SANS_ESSAI", None)
+    base = TMP / "maj"; (base / "data").mkdir(parents=True); (base / "a.py").write_text("ancien")
+    updater.BASE, updater.VERSION_FILE = base, base / "data" / "version.txt"
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cas = {"runs": [], "h": 0}
+    class R:
+        status_code, headers = 200, {}
+        def __init__(s, j=None, c=b""): s.j, s.content = j, c
+        def json(s): return s.j
+        def raise_for_status(s): pass
+    def get(url, **k):
+        if "/commits/" in url:
+            return R({"sha": "b" * 40, "commit": {"committer": {"date": (now - datetime.timedelta(hours=cas["h"])).strftime("%Y-%m-%dT%H:%M:%SZ")}}})
+        if "/actions/" in url:
+            assert k["params"]["head_sha"] == "b" * 40
+            return R({"workflow_runs": cas["runs"]})
+        assert url.endswith("/zip/" + "b" * 40)
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr("jarvis-b/a.py", "nouveau")
+        return R(c=b.getvalue())
+    vrai, updater.httpx = updater.httpx, types.SimpleNamespace(get=get)
+    try:
+        run = lambda s, c=None: {"status": s, "conclusion": c}
+        for runs, h, attendu in (([], 0, "en cours"), ([run("in_progress")], 1, "en cours"), ([run("completed", "failure")], 48, "échoué"), ([run("completed", "cancelled")], 1, "en cours")):
+            cas.update(runs=runs, h=h)
+            assert not updater.check_and_apply(False) and attendu in updater.STATE["status"], (runs, updater.STATE)
+            assert (base / "a.py").read_text() == "ancien"
+        cas.update(runs=[run("completed", "success")], h=1)
+        habits.FOCUS["on"] = True
+        assert not updater.check_and_apply(False, auto=True) and "attend la fin" in updater.STATE["status"]
+        habits.FOCUS["on"] = False
+        assert updater.check_and_apply(False, auto=True) and (base / "a.py").read_text() == "nouveau" and updater.current() == "b" * 40
+        assert (base / "data" / "update_backup" / ("b" * 40) / "a.py").read_text() == "ancien"
+        assert updater.tested("b" * 40, 0)[0]
+        cas.update(runs=[]); assert updater.tested("b" * 40, 30)[0]
+    finally:
+        updater.httpx, habits.FOCUS["on"] = vrai, False
+
+
 if __name__ == "__main__":
     import shutil, traceback
     ko = 0
