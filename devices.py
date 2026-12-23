@@ -67,7 +67,7 @@ def _ping(ip):
 def _arp():
     out = {}
     try:
-        txt = subprocess.run(["arp", "-a"], capture_output=True, text=True, timeout=10, creationflags=NOWIN).stdout
+        txt = subprocess.run(["arp", "-a"], capture_output=True, text=True, errors="replace", timeout=10, creationflags=NOWIN).stdout
         for ip, mac in re.findall(r"(\d+\.\d+\.\d+\.\d+)\s+([0-9a-fA-F]{2}(?:[-:][0-9a-fA-F]{2}){5})", txt):
             if not ip.endswith(".255") and not ip.startswith(("224.", "239.", "255.")):
                 out[ip] = mac.replace("-", ":").lower()
@@ -229,7 +229,8 @@ def scan_bluetooth(seconds=6):
         try:
             ps = ("Get-PnpDevice -Class Bluetooth | Where-Object {$_.FriendlyName -notmatch 'Enumerator|Adapter|Radio|Microsoft|Intel|Realtek|Service'} "
                   "| Select-Object FriendlyName,Status | ConvertTo-Json -Compress")
-            r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=20, creationflags=NOWIN)
+            r = subprocess.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + ps], capture_output=True,
+                               encoding="utf-8", errors="replace", timeout=20, creationflags=NOWIN)
             items = json.loads(r.stdout or "[]")
             for x in items if isinstance(items, list) else [items]:
                 out.append({"name": x.get("FriendlyName"), "type": "bluetooth-appairé", "connecté": x.get("Status") == "OK"})

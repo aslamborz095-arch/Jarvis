@@ -27,7 +27,7 @@ def _pip_install():
     # pythonw.exe n'a pas de console : pip doit passer par python.exe
     exe = sys.executable.replace("pythonw.exe", "python.exe")
     r = subprocess.run([exe, "-m", "pip", "install", "-q", "-r", str(BASE / "requirements.txt")],
-                       capture_output=True, text=True, creationflags=0x08000000 if os.name == "nt" else 0)
+                       capture_output=True, encoding="utf-8", errors="replace", creationflags=0x08000000 if os.name == "nt" else 0)
     (BASE / "data").mkdir(exist_ok=True)
     (BASE / "data" / "pip.log").write_text((r.stdout or "") + (r.stderr or ""), encoding="utf-8")
 

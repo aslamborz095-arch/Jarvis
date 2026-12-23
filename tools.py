@@ -198,7 +198,11 @@ def keyboard(text: str = "", hotkey: str = ""):
     if hotkey:
         pyautogui.hotkey(*[k.strip() for k in hotkey.split("+")])
     if text:
-        pyautogui.write(text, interval=0.01)
+        if IS_WIN and not text.isascii():   # la frappe simulée saute les accents : on colle
+            import autopilot
+            autopilot._paste(text)
+        else:
+            pyautogui.write(text, interval=0.01)
     return "Clavier : OK"
 
 

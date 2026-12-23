@@ -14,7 +14,8 @@ HOME = pathlib.Path.home()
 
 
 def _ps(cmd, timeout=30):
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True, timeout=timeout, creationflags=NOWIN)
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + cmd], capture_output=True,
+                       encoding="utf-8", errors="replace", timeout=timeout, creationflags=NOWIN)
     return (r.stdout or r.stderr or "").strip()
 
 

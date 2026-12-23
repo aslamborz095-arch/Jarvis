@@ -82,7 +82,7 @@ def python_run(code: str, inputs: str = ""):
     env["MPLBACKEND"] = "Agg"
     env["PYTHONIOENCODING"] = "utf-8"
     try:
-        r = subprocess.run([sys.executable, "-I", "main.py"], cwd=str(job), capture_output=True, timeout=60, env=env,
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", "main.py"], cwd=str(job), capture_output=True, timeout=60, env=env,
                            creationflags=0x08000000 if os.name == "nt" else 0)
         out = (r.stdout.decode("utf-8", "replace") + ("\n" + r.stderr.decode("utf-8", "replace")[-1500:] if r.returncode else "")).strip()
     except subprocess.TimeoutExpired:

@@ -26,14 +26,14 @@ def _ffmpeg():
 
 
 def _run(args, cwd):
-    r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=600, creationflags=NOWIN)
+    r = subprocess.run(args, cwd=cwd, capture_output=True, encoding="utf-8", errors="replace", timeout=600, creationflags=NOWIN)
     if r.returncode:
         raise RuntimeError(r.stderr[-400:])
     return r.stderr
 
 
 def _duration(ff, f):
-    m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", subprocess.run([ff, "-i", str(f)], capture_output=True, text=True,
+    m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", subprocess.run([ff, "-i", str(f)], capture_output=True, encoding="utf-8", errors="replace",
                                                                      creationflags=NOWIN).stderr)
     return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 4.0
 

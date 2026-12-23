@@ -98,7 +98,7 @@ def create_3d_model(description: str, name: str = ""):
             continue
         (work / "modele.py").write_text(code, encoding="utf-8")
         exe = sys.executable.replace("pythonw.exe", "python.exe")
-        r = subprocess.run([exe, "-I", str(runner), str(work / "modele.py"), str(out), str(png)], capture_output=True, text=True,
+        r = subprocess.run([exe, "-I", "-X", "utf8", str(runner), str(work / "modele.py"), str(out), str(png)], capture_output=True, encoding="utf-8", errors="replace",
                            timeout=120, cwd=work, creationflags=NOWIN)
         if r.returncode == 0 and out.exists():
             (ROOT / f"{out.stem}.py").write_text(f"# {description}\n" + code, encoding="utf-8")   # source modifiable

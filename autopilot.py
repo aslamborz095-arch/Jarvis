@@ -133,9 +133,8 @@ def _act(a, k):
 
 
 def _paste(txt):
-    import subprocess, pyautogui
-    subprocess.run(["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value $input"], input=txt, text=True,
-                   creationflags=0x08000000 if os.name == "nt" else 0, timeout=10)
+    import pctools, pyautogui
+    pctools.clipboard("ecrire", txt)   # l'ancienne méthode abîmait les accents
     pyautogui.hotkey("ctrl", "v")
 
 

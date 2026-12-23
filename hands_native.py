@@ -320,7 +320,7 @@ def _ensure_deps():
     import subprocess, sys
     STATE["error"] = "installation de mediapipe… (1-3 min)"
     exe = sys.executable.replace("pythonw.exe", "python.exe")
-    r = subprocess.run([exe, "-m", "pip", "install", "-q", "mediapipe", "opencv-python"], capture_output=True, text=True,
+    r = subprocess.run([exe, "-m", "pip", "install", "-q", "mediapipe", "opencv-python"], capture_output=True, encoding="utf-8", errors="replace",
                        creationflags=0x08000000 if os.name == "nt" else 0)
     if r.returncode:
         raise RuntimeError("pip : " + (r.stderr or r.stdout)[-300:])

@@ -22,6 +22,9 @@ import brain, tools, updater, stt, wake
 TOKEN = os.getenv("JARVIS_TOKEN", "")
 BASE = pathlib.Path(__file__).parent
 app = FastAPI(title="JARVIS")
+import mimetypes   # Windows ne connaît pas .mjs (et sert parfois .js en texte) : le navigateur refusait le suivi des mains
+for _e, _t in ((".mjs", "text/javascript"), (".js", "text/javascript"), (".wasm", "application/wasm"), (".css", "text/css"), (".svg", "image/svg+xml")):
+    mimetypes.add_type(_t, _e)
 
 
 from fastapi.responses import JSONResponse

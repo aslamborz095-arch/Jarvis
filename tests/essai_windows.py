@@ -66,6 +66,8 @@ def commandes():
     r = tools.execute("run_command", {"command": "Write-Output 'été à Genève'"}); assert "été à Genève" in r, r
     tools.execute("clipboard", {"action": "ecrire", "text": "clé « été »"})
     r = tools.execute("clipboard", {"action": "lire"}); assert "clé « été »" in r, r
+    tools.execute("keyboard", {"text": "déjà à l'hôpital"})
+    r = tools.execute("clipboard", {"action": "lire"}); assert "déjà à l'hôpital" in r, r
     return tools.execute("pc_settings", {"action": "volume", "value": "40"})
 
 
