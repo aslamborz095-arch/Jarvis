@@ -420,6 +420,20 @@ def test_quota_court():
         P.COOL.clear(); P.COOL.update(c); P.MODEL_COOL.clear(); P.MODEL_COOL.update(mc); brain._NET[:] = g[9]; brain.HISTORY[:] = g[10]
 
 
+def test_google_expire():
+    import google_apps as g
+    garde = (g.TOKEN, g.CLIENT, g.httpx.post)
+    g.TOKEN, g.CLIENT = TMP / "gt.json", TMP / "gc.json"
+    g.TOKEN.write_text('{"access_token":"a","refresh_token":"r","expires_at":9e12}'); g.CLIENT.write_text('{"client_id":"i","client_secret":"s"}')
+    rep = lambda code, d: lambda *a, **k: types.SimpleNamespace(status_code=code, json=lambda: d, headers={"content-type": "application/json"}, text="")
+    try:
+        g.httpx.post = rep(400, {"error": "invalid_grant"}); assert g.check() is False and "invalid_grant" in g.status()["why"]
+        g.httpx.post = rep(503, {}); assert g.check() is None                     # panne passagère : pas de fausse alerte
+        g.httpx.post = rep(200, {"access_token": "b", "expires_in": 3600}); assert g.check() is True and g._token() == "b" and g.status()["ok"]
+    finally:
+        g.TOKEN, g.CLIENT, g.httpx.post = garde; g.ETAT.update(ok=None, why="", t=0.0)
+
+
 def test_parametre_oublie():
     import tools, repair, projects
     vus, vrai = [], repair.capture

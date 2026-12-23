@@ -1,5 +1,5 @@
 """Gmail + Google Agenda (OAuth, stocké sur le PC uniquement)."""
-import os, json, time, base64, pathlib, datetime, urllib.parse
+import os, re, json, time, base64, pathlib, datetime, urllib.parse
 from email.mime.text import MIMEText
 
 import httpx
@@ -26,8 +26,46 @@ def save_client(raw):
     CLIENT.write_text(json.dumps(d))
 
 
+ETAT = {"ok": None, "why": "", "t": 0.0}   # dernier contrôle réel du jeton
+
+
+class Expired(RuntimeError):
+    """Google refuse le jeton : seul l'utilisateur peut reconnecter."""
+
+
+def check():
+    """Demande vraiment un jeton à Google : True (marche), False (à reconnecter), None (pas connecté, ou internet coupé)."""
+    if not TOKEN.exists():
+        ETAT.update(ok=None, why="", t=time.time())
+        return None
+    try:
+        _token(force=True)
+        ETAT.update(ok=True, why="", t=time.time())
+    except Expired as e:
+        ETAT.update(ok=False, why=str(e), t=time.time())
+    except Exception as e:
+        ETAT.update(ok=None, why=f"contrôle impossible : {type(e).__name__}", t=time.time())
+    return ETAT["ok"]
+
+
 def status():
-    return {"client": CLIENT.exists(), "connected": TOKEN.exists()}
+    if TOKEN.exists() and time.time() - ETAT["t"] > 600:
+        check()
+    return {"client": CLIENT.exists(), "connected": TOKEN.exists(), "ok": ETAT["ok"], "why": ETAT["why"]}
+
+
+def watch():
+    """Contrôle toutes les 6 h ; prévient une fois quand Google coupe l'accès (mails, agenda, colis, emploi… s'arrêtaient sans rien dire)."""
+    told = False
+    time.sleep(90)
+    while True:
+        r = check()
+        print(f"[google] {'connexion valide' if r else ETAT['why'] or 'non connecté'}", flush=True)
+        if r is False and not told:
+            import wake
+            wake.push("notice", text="La connexion Google a expiré : mails et agenda à l'arrêt. Sur le PC : ⚙ puis Connecter Google.")
+        told = r is False or (told and r is None)
+        time.sleep(6 * 3600 if r is not None else 1800)
 
 
 def auth_url():
@@ -46,19 +84,24 @@ def callback(code):
     t = r.json(); t["expires_at"] = time.time() + t.get("expires_in", 3600) - 60
     t["scopes"] = t.get("scope", "")
     TOKEN.write_text(json.dumps(t))
+    ETAT.update(ok=True, why="", t=time.time())
 
 
-def _token():
+def _token(force=False):
     if not TOKEN.exists():
         raise RuntimeError("Google n'est pas connecté : bouton ⚙ de Jarvis → Connecter Google.")
     t = json.loads(TOKEN.read_text())
-    if time.time() > t.get("expires_at", 0):
+    if force or time.time() > t.get("expires_at", 0):
         c = _client()
         r = httpx.post("https://oauth2.googleapis.com/token", data={
             "client_id": c["client_id"], "client_secret": c["client_secret"],
             "refresh_token": t["refresh_token"], "grant_type": "refresh_token"}, timeout=20)
-        if r.status_code != 200:
-            raise RuntimeError("Connexion Google expirée : reconnecte Google dans ⚙.")
+        if r.status_code in (400, 401):
+            code = re.sub(r"[^a-z_]", "", str((r.json() if "json" in r.headers.get("content-type", "") else {}).get("error", "")))[:40]
+            ETAT.update(ok=False, why=f"Connexion Google expirée ({code or r.status_code}) : reconnecte Google dans ⚙.", t=time.time())
+            raise Expired(ETAT["why"])
+        if r.status_code != 200:      # panne passagère chez Google : inutile de reconnecter
+            raise RuntimeError(f"Google indisponible pour le moment ({r.status_code}).")
         n = r.json(); t["access_token"] = n["access_token"]; t["expires_at"] = time.time() + n.get("expires_in", 3600) - 60
         TOKEN.write_text(json.dumps(t))
     return t["access_token"]

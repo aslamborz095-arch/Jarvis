@@ -322,7 +322,7 @@ def _handle(q, noise, seg=None, sure=False, first=""):
             q.get_nowait()
         STATE["busy"] = False
         STATE["score"] = 0.0
-        STATE["quiet_until"] = time.time() + 2.0   # pas de réveil sur l'écho de sa propre voix
+        STATE["quiet_until"] = time.time() + 0.6   # fin de l'écho ; le nom est de toute façon vérifié (2 s faisaient rater un « Hey Jarvis » enchaîné)
 
 
 SKIP = re.compile(r"mapper|mixage|stereo|stéréo|ligne|line|pilote de capture|primary", re.I)

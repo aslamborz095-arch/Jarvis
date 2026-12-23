@@ -919,6 +919,8 @@ if __name__ == "__main__":
         sys.exit(0)
     import hands_native
     threading.Thread(target=hands_native.fetch_model, daemon=True).start()
+    import google_apps
+    threading.Thread(target=google_apps.watch, daemon=True).start()
     if os.getenv("AUTO_UPDATE", "true").lower() == "true":
         updater.start_background()
     brain.warmup()

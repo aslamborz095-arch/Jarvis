@@ -553,7 +553,7 @@ $("cfg-close").onclick = () => { $("cfg").hidden = true; };
 async function gStatus() {
   try {
     const g = await api("/api/google");
-    $("g-status").textContent = g.connected ? "✔ Google connecté (Gmail + Agenda)." : g.client ? "Fichier enregistré. Cliquez CONNECTER GOOGLE (sur le PC)." : "Pas encore configuré.";
+    $("g-status").textContent = g.connected && g.ok === false ? "⚠ " + g.why : g.connected ? "✔ Google connecté (Gmail + Agenda)." : g.client ? "Fichier enregistré. Cliquez CONNECTER GOOGLE (sur le PC)." : "Pas encore configuré.";
   } catch {}
 }
 $("btn-cfg").addEventListener("click", gStatus);
