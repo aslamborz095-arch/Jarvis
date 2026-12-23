@@ -94,6 +94,14 @@ def _ndjson(work):
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+@app.get("/api/selftest")
+def selftest_api(request: Request, run: int = 0, x_jarvis_token: str = Header("")):
+    """Dernier autotest des outils ; ?run=1 le relance (≈ 10-60 s)."""
+    auth(x_jarvis_token, request)
+    import selftest
+    return selftest.run() if run else selftest.last()
+
+
 @app.post("/api/chat_stream")
 async def chat_stream(request: Request, m: Msg, x_jarvis_token: str = Header("")):
     """Comme /api/chat mais en direct : texte au fur et à mesure, outil en cours, puis {"t":"done","res"}."""
@@ -796,6 +804,7 @@ if __name__ == "__main__":
     __import__("phishing").start()
     __import__("fuites").start()
     __import__("echeances").start()
+    __import__("selftest").start()   # autotest des outils 4 min après une mise à jour
     __import__("logement").start()
     __import__("emploi").start()
     __import__("placements").start()
