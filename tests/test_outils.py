@@ -394,6 +394,32 @@ def test_cerveau_local_rapide():
         brain._NET[:] = garde
 
 
+def test_quota_court():
+    import brain, providers, metrics
+    P = providers; d = P.delay
+    assert d("4", "") == 4 and d(None, "Please try again in 7.66s. Need more") == 7.66 and d(None, "try again in 1m4.5s") == 64.5 and d(None, "try again in 840ms") == 1 and d(None, "try again in 2h3m") == 7380 and d(None, "x") is None
+    g = (P._post, P.load, dict(P.COOL), dict(P.MODEL_COOL), P.ALTS, brain.chain, brain._call_model, brain.learn, brain._measure, list(brain._NET), list(brain.HISTORY))
+    p = {"id": "groq", "model": "a", "name": "Groq"}
+    try:
+        P.COOL.clear(); P.MODEL_COOL.clear(); P.ALTS = {"groq": ["b"]}; P.load = lambda: [p]
+        def plein(p_, m, *a, **k): raise P.ProviderError("groq", 429, "try again", {"a": 3, "b": 900}[m])
+        P._post = plein
+        for _ in range(2):                                  # 2e tour : les deux modèles sont déjà en pause
+            try: P.call(p, [], None); assert False
+            except P.ProviderError as e: x = e; assert e.status == 429 and 1 <= e.retry_after <= 3, e.retry_after
+        P.cool(x); assert P.soon()[0] == "groq" and P.soon()[1] <= 3
+        P.COOL["groq"] = (time.time() + 900, "quota atteint"); assert P.soon() is None
+        P.MODEL_COOL.clear(); P._post = lambda p_, m, *a, **k: {"content": "ok"} if m == "b" else (_ for _ in ()).throw(P.ProviderError("groq", 502, "flux vide"))
+        assert P.call(p, [], None)["content"] == "ok"        # réponse vide : modèle suivant
+        vus = []; P.COOL["groq"] = (time.time() + 1, "quota atteint"); brain._NET[:] = [time.time(), True]
+        brain.chain = lambda lvl="": ["ollama"]; brain.learn = brain._measure = lambda *a, **k: None
+        brain._call_model = lambda st: vus.append(st["backend"]) or "Bien."
+        r = brain.ask("Donne-moi un conseil pour mieux dormir la journée"); assert vus == ["oa:groq"] and r["backend"] == "oa:groq", (vus, r)
+    finally:
+        P._post, P.load, c, mc, P.ALTS, brain.chain, brain._call_model, brain.learn, brain._measure = g[:9]
+        P.COOL.clear(); P.COOL.update(c); P.MODEL_COOL.clear(); P.MODEL_COOL.update(mc); brain._NET[:] = g[9]; brain.HISTORY[:] = g[10]
+
+
 def test_parametre_oublie():
     import tools, repair, projects
     vus, vrai = [], repair.capture

@@ -126,6 +126,7 @@ def _add_facts(new, said):
     tools.merge_notes([{"note": f} for f in memclean.keep_facts(new, said, [n.get("note", "") for n in tools.load_notes()])])
 
 
+PAUSE = 65
 REFLECT = """Tu analyses une interaction de l'assistant JARVIS pour qu'il s'améliore tout seul.
 Demande de l'utilisateur : {user}
 Actions effectuées : {log}
@@ -143,7 +144,8 @@ def _llm(prompt, max_tokens=500):
     import providers
     for p in providers.available():
         try:
-            m = providers.call(p, [{"role": "user", "content": prompt}], None, max_tokens=max_tokens)
+            alt = (providers.ALTS.get(p["id"]) or [p["model"]])[0]   # petit modèle, quota séparé : le principal reste pour l'utilisateur
+            m = providers.call({**p, "model": alt}, [{"role": "user", "content": prompt}], None, max_tokens=max_tokens)
             return m.get("content") or ""
         except providers.ProviderError as e:
             providers.cool(e)
@@ -159,6 +161,7 @@ def reflect_async(user, reply, log, push=None):
 
     def run():
         try:
+            time.sleep(PAUSE)      # laisse passer la minute de quota : une question de suite passe d'abord
             out = _llm(REFLECT.format(user=user[:800], log="\n".join(log)[:1500] or "(aucune)", reply=reply[:800]))
             m = re.search(r"\{.*\}", out, re.S)
             if not m:

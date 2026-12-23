@@ -380,7 +380,7 @@ function ttsBlob(text) {
   }
   return ttsCache.get(text);
 }
-const TOOL_FR = { web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
+const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
   python_run: "CALCUL", create_document: "DOCUMENT", generate_image: "IMAGE", create_webpage: "SITE", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");

@@ -681,7 +681,15 @@ def ask(message):
         lessons = awareness.context(message) + lessons   # fenêtre active si « ça / cette page / l'écran »
     except Exception:
         pass
+    waited = False
     for backend in order:
+        if backend == "ollama" and not waited and _NET[1]:
+            waited, near = True, providers.soon()
+            if near:          # quota à la minute : quelques secondes d'attente valent mieux que le cerveau local (~35 s, moins fiable)
+                emit({"t": "tool", "name": "attente_ia"})
+                __import__("time").sleep(near[1] + 0.5)
+                order += ["oa:" + near[0], "ollama"]
+                continue
         if backend == "ollama" and not (ollama_ok() or start_ollama()):
             log.append("cerveau local indisponible")
             continue

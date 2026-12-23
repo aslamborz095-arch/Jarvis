@@ -20,6 +20,29 @@ class ProviderError(Exception):
         self.pid, self.status, self.retry_after = pid, status, retry_after
 
 
+def delay(header, text):
+    """Secondes à attendre d'après l'en-tête Retry-After ou le texte (« try again in 1m4.2s ») ; None si inconnu."""
+    try:
+        return max(1.0, float(header))
+    except (TypeError, ValueError):
+        pass
+    m = re.search(r"(?:try again|retry) in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(ms|s))?", text or "", re.I)
+    if not m or not any(m.groups()[:3]):
+        return None
+    sec = float((m[3] or "0").rstrip(".") or 0) / (1000 if m[4] == "ms" else 1)
+    return max(1.0, int(m[1] or 0) * 3600 + int(m[2] or 0) * 60 + sec)
+
+
+def soon(limit=25):
+    """IA en ligne dont la pause de quota finit dans moins de `limit` s : (id, secondes) ; None sinon."""
+    now, out = time.time(), []
+    for p in load():
+        until, why = COOL.get(p["id"], (0, ""))
+        if until - now <= limit and (until <= now or why == "quota atteint"):
+            out.append((max(0.0, until - now), p["id"]))
+    return (min(out)[1], min(out)[0]) if out else None
+
+
 def load():
     try:
         items = json.loads(FILE.read_text(encoding="utf-8"))
@@ -228,7 +251,7 @@ def _post(p, model, messages, tools_spec, max_tokens, _retry=False, on_delta=Non
             rest = rest[1:]
         return _post(p, model, sys_m + rest, _slim(tools_spec), max_tokens, "slim", on_delta)
     if status != 200:
-        raise ProviderError(p["id"], status, text, headers.get("retry-after"))
+        raise ProviderError(p["id"], status, text, delay(headers.get("retry-after"), text))
     return msg
 
 
@@ -253,6 +276,8 @@ def call(p, messages, tools_spec, max_tokens=1200, on_delta=None):
             last = e
             if e.status == 429:
                 MODEL_COOL[(p["id"], m)] = now + min(float(e.retry_after or 0) or 600, 6 * 3600)
+            elif e.status == 502 and "flux vide" in str(e):
+                MODEL_COOL[(p["id"], m)] = now + 5     # réponse vide passagère : modèle suivant (avant : toute l'IA en pause 5 min)
             elif e.status == 413:
                 MODEL_COOL[(p["id"], m)] = now + 600   # trop gros pour ce modèle : le suivant
             elif e.status == 404 or (e.status in (400, 422) and m != p["model"]):
@@ -261,4 +286,8 @@ def call(p, messages, tools_spec, max_tokens=1200, on_delta=None):
                 print(f"[providers] {p['id']} modèle {m} écarté 24 h ({e.status}) : {str(e)[:200]}", flush=True)
             else:
                 raise
+    # pause = le premier modèle à redevenir libre (avant : 10 minutes, même quand Groq demandait 4 secondes)
+    waits = [MODEL_COOL[k] - time.time() for k in ((p["id"], m) for m in models) if MODEL_COOL.get(k, 0) > 0]
+    if waits and min(waits) < 6 * 3600 and (last is None or last.status in (413, 429, 502)):
+        raise ProviderError(p["id"], 429, str(last) if last else "tous les modèles de ce fournisseur sont en pause", max(1.0, min(waits)))
     raise last or ProviderError(p["id"], 429, "tous les modèles de ce fournisseur sont en pause")

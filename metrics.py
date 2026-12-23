@@ -70,7 +70,7 @@ def rate(kind, name):
 def rank_brains(order):
     """Garde l'ordre voulu mais relègue en fin (avant le local) les IA qui échouent souvent."""
     head = [b for b in order if b != "ollama"]
-    bad = [b for b in head if (rate("brains", b) or 1) < 0.6]
+    bad = [b for b in head if (1 if rate("brains", b) is None else rate("brains", b)) < 0.6]
     return [b for b in head if b not in bad] + bad + [b for b in order if b == "ollama"]
 
 
