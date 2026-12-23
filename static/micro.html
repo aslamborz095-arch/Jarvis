@@ -1,0 +1,34 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JARVIS — Réglage du micro</title><link rel="icon" href="/static/icon.svg">
+<style>
+@font-face{font-family:Orbitron;src:url(/static/fonts/orbitron-latin-700-normal.woff2)}@font-face{font-family:Rajdhani;src:url(/static/fonts/rajdhani-latin-600-normal.woff2)}
+:root{--c:#35e0ff}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#06223a,#010409 60%);color:#d8f6ff;font:600 18px Rajdhani,sans-serif;padding:20px;display:grid;align-content:start;justify-items:center;gap:16px}
+h1{font:700 18px Orbitron;letter-spacing:3px;color:var(--c);margin:0}#box{width:min(640px,100%);display:grid;gap:14px}
+#say{font-size:32px;line-height:1.2;min-height:120px;display:grid;place-items:center;text-align:center;border:1px solid rgba(53,224,255,.3);padding:18px;background:rgba(53,224,255,.05)}
+#say.go{border-color:#4dffb5;background:rgba(77,255,181,.12)}#hint{min-height:26px;text-align:center;color:#9cc9d8}
+#bar{height:6px;background:#0b2a38}#bar i{display:block;height:100%;width:0;background:#4dffb5}
+button,a.b{font:700 13px Orbitron;letter-spacing:2px;color:var(--c);background:none;border:1px solid var(--c);min-height:48px;padding:0 20px;cursor:pointer;text-decoration:none;display:grid;place-items:center}button:disabled{opacity:.4}
+ul{margin:0;padding-left:20px}table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;padding:6px;border-bottom:1px solid rgba(53,224,255,.2);overflow-wrap:anywhere}
+</style></head><body><h1>RÉGLAGE DU MICRO</h1><div id="box">
+<div id="say">Assieds-toi à ta place habituelle, devant le PC.</div><div id="bar"><i></i></div><div id="hint">1 minute. Lis à voix haute ce qui s'affiche. Aucun son n'est gardé.</div>
+<button id="go">COMMENCER</button><a class="b" href="/">RETOUR</a><ul id="avis"></ul><table id="t" hidden><tr><th>Phrase</th><th>Sur le PC</th><th>En ligne</th></tr></table></div>
+<script>
+const $=i=>document.getElementById(i),tok=(()=>{try{return localStorage.getItem("jarvis_token")||""}catch{return ""}})();
+const S=[["silence",4,"Silence…"],["r",3.5,"« Hey Jarvis »"],["r",3.5,"« Hey Jarvis »"],["r",3.5,"« Hey Jarvis »"],["p",5,"Quelle heure est-il à Genève ?"],["p",5,"Mets le son à quarante"],["p",6.5,"Rappelle-moi demain à neuf heures d'appeler le garage"]];
+const post=async(u)=>{const r=await fetch(u,{method:"POST",headers:{"X-Jarvis-Token":tok}});if(!r.ok)throw new Error("Jarvis ne répond pas ("+r.status+")");return r.json()};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+$("go").onclick=async()=>{
+  $("go").disabled=true;$("avis").innerHTML="";$("t").hidden=true;while($("t").rows.length>1)$("t").deleteRow(1);
+  try{for(let i=0;i<S.length;i++){
+    $("say").className="";$("say").textContent=S[i][2];$("hint").textContent=i?"Prépare-toi…":"Ne parle pas";await wait(i?1300:600);
+    $("say").className="go";$("hint").textContent=i?"PARLE MAINTENANT":"Mesure du bruit";
+    const b=$("bar").firstChild;b.style.transition="none";b.style.width="0";b.offsetWidth;b.style.transition=`width ${S[i][1]}s linear`;b.style.width="100%";
+    const p=post("/api/micro/"+i);await wait(S[i][1]*1000);$("say").className="";$("hint").textContent="Analyse…";
+    const r=await p;if(r.erreur)throw new Error(r.erreur);
+    if(i){const l=$("t").insertRow();[S[i][2],r.parakeet||"(rien)",r.groq==null?"indisponible":r.groq||"(rien)"].forEach(x=>l.insertCell().textContent=x)}
+  }
+  const f=await post("/api/micro/fin");$("say").textContent=f.erreur?f.erreur:f.ok?"Réglé ✓":"À refaire";$("hint").textContent="";
+  (f.avis||[]).forEach(a=>{const l=document.createElement("li");l.textContent=a;$("avis").append(l)});$("t").hidden=false;
+  }catch(e){$("say").textContent=e.message;$("hint").textContent="";}
+  $("say").className="";$("bar").firstChild.style.width="0";$("go").disabled=false;$("go").textContent="RECOMMENCER";
+};
+</script></body></html>

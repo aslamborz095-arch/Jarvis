@@ -58,7 +58,16 @@ def set_voice(v):
     VOICE_FILE.write_text(v)
 
 
+def tidy(t):
+    """Retire les caractères chinois/japonais/coréens que certaines IA gratuites glissent dans une réponse en français."""
+    import re
+    if not re.search(r"[a-zà-ÿ]{3,}", t or "", re.I):
+        return t
+    return re.sub(r"[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]+", " ", t).replace("  ", " ").strip()
+
+
 def tts(text, voice=None):
+    text = tidy(text)
     """MP3 (en cache) avec la voix choisie ; si elle échoue, voix de secours. None si hors ligne."""
     for v in dict.fromkeys([voice or current(), "en-GB-OllieMultilingualNeural", "en-US-AndrewMultilingualNeural", "fr-FR-HenriNeural"]):
         f = _eleven(text, v[3:]) if v.startswith("11:") else _tts(text, v)

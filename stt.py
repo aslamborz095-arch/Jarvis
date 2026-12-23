@@ -166,6 +166,8 @@ def latin(t):
     """Parakeet écrit parfois un nom étranger en cyrillique (« Ouvre Ютуб ») → lettres latines."""
     if not re.search(r"[а-яёА-ЯЁ]", t):
         return t
+    if not re.search(r"[a-zà-ÿ]{2,}", t, re.I):
+        return t               # phrase entière en russe : gardée telle quelle
     t = "".join(CYR.get(c.lower(), c) for c in t)
     return re.sub(r"\bioutoub\b", "YouTube", re.sub(r"\bspotifa?i\b", "Spotify", re.sub(r"\bvatsap+\b", "WhatsApp", t)))
 
@@ -187,6 +189,20 @@ def _para(audio):
         return None
 
 
+FR = set("le la les un une des du de je tu il elle on nous vous est et à a au aux que qui quoi quel quelle ce ça c'est mon ma mes ton ta tes son sur dans pour avec pas ne moi toi "
+         "mets met ouvre ferme lance rappelle appelle envoie cherche dis donne fais monte baisse coupe combien quand où comment merci oui non bonjour".split())
+EN = set("the you we are is what that this i'm it's gonna yeah and to of my your do don't not they he she was have with can i oh well something".split())
+
+
+def foreign(t):
+    """Phrase qui n'est pas en français (Parakeet choisit seul la langue et se trompe sur un son faible)."""
+    w = re.findall(r"[\wà-ÿ]+(?:'[a-z]+)?", t.lower())
+    if re.search(r"[а-яё]{2,}", t.lower()) and not re.search(r"[a-zà-ÿ]{3,}", t.lower()):
+        return True
+    e, f = sum(x in EN for x in w), sum(x in FR for x in w)
+    return e >= 2 and e > f
+
+
 def online(path):
     """Avis du grand modèle en ligne, sans amorce ; « » s'il est indisponible."""
     try:
@@ -205,7 +221,7 @@ def transcribe(path, prompt=True, noisy=False, vad=True):
             return ""
         if LANG:                      # interprète et vidéos (toutes langues) : Whisper
             para = clean(_para(audio))
-            if para and not noisy:
+            if para and not noisy and not foreign(para):
                 LAST["engine"] = "parakeet"
                 return para
     except Exception as e:

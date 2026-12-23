@@ -216,7 +216,7 @@ def _noisy(frames, noise):
 
 
 def _hear(frames, noise):
-    return _strip(stt.transcribe(_save_wav(frames), noisy=_noisy(frames, noise)))
+    return _strip(stt.transcribe(_save_wav(frames), noisy=SET["moteur"] == "groq" or _noisy(frames, noise)))
 
 
 def _handle(q, noise, seg=None, sure=False, first=""):
@@ -419,6 +419,39 @@ def fix_mic():
     STATE["mic_fix"] = " ; ".join(done)
 
 
+SET = {"seuil": THRESHOLD, "confiance": 0.85, "moteur": "parakeet"}   # réglés par /micro (mictest.py)
+_TAP = {"on": False, "chunks": [], "score": 0.0}
+
+
+def load_settings():
+    import json, pathlib
+    SET.update(seuil=THRESHOLD, confiance=0.85, moteur="parakeet")
+    try:
+        d = json.loads((pathlib.Path(__file__).parent / "data" / "voix_reglage.json").read_text(encoding="utf-8"))
+        SET.update({k: d[k] for k in SET if k in d})
+    except (OSError, ValueError):
+        pass
+
+
+def tap(seconds):
+    """Prête le micro au réglage guidé : (morceaux bruts, meilleur score du 1er détecteur). Aucune réaction pendant ce temps."""
+    _TAP.update(chunks=[], score=0.0, on=True)
+    try:
+        time.sleep(seconds)
+    finally:
+        _TAP["on"] = False
+    return list(_TAP["chunks"]), _TAP["score"]
+
+
+def limiter(c, gain, lim):
+    """Amplifie sans saturer : après un long silence le gain montait à 40 et la voix arrivait écrasée. → (son amplifié, limite suivante)"""
+    import numpy as np
+    pk = max(1.0, float(np.abs(c.astype(np.float32)).max()))
+    lim = min(26000.0 / pk, lim * 1.06)
+    g = max(min(gain, lim), 0.05)
+    return (np.clip(c.astype(np.float32) * g, -32768, 32767).astype(np.int16) if abs(g - 1) > 0.05 else c), lim
+
+
 def _run():
     import numpy as np, sounddevice as sd, openwakeword
     from openwakeword.model import Model
@@ -444,7 +477,8 @@ def _run():
         except Exception:
             pass
         noise, peaks, burst, quiet, t0, last_check = 300.0, [], [], 0, time.time(), 0.0
-        last_dur, ring, hold = 0.0, [], 0.0
+        last_dur, ring, hold, lim = 0.0, [], 0.0, 40.0
+        load_settings()
         pre, open_until, cost, cost_t0 = [], 0.0, 0.0, time.time()   # porte de silence : pas d'IA sur le silence
         while True:
             c = q.get()
@@ -459,9 +493,14 @@ def _run():
             if STATE["mic_dead"] and time.time() - t0 > 120:
                 return                                       # micro muet : on en cherche un autre
             gain = max(1.0, min(40.0, 2500.0 / max(ref, 20.0)))   # gain automatique : micro faible amplifié
-            if gain > 1.05:
-                c = np.clip(c.astype(np.float32) * gain, -32768, 32767).astype(np.int16)
-            ring = (ring + [c])[-25:]                        # 2 dernières secondes, pour vérifier le réveil
+            raw = c                                          # la reconnaissance vocale reçoit le son d'origine
+            c, lim = limiter(c, gain, lim)
+            if _TAP["on"]:                                   # réglage guidé en cours
+                _TAP["chunks"].append(raw)
+                _TAP["score"] = max(_TAP["score"], float(max(model.predict(c).values())))
+                burst, quiet, pre, ring = [], 0, [], []
+                continue
+            ring = (ring + [raw])[-25:]                        # 2 dernières secondes, pour vérifier le réveil
             noise = 0.98 * noise + 0.02 * r   # bruit ambiant moyen
             STATE["level"] = round(max(STATE["level"] * 0.9, r))
             floor = sorted(peaks)[int(len(peaks) * 0.2)] if len(peaks) > 50 else 0
@@ -488,27 +527,27 @@ def _run():
             if time.time() < hold:
                 score = 0.0
             seg, said = ring, ""
-            if score >= THRESHOLD and score < 0.85 and stt.PARA["model"]:   # 1er détecteur peu sûr : le nom doit être entendu
+            if score >= SET["seuil"] and score < SET["confiance"] and stt.PARA["model"]:   # 1er détecteur peu sûr : le nom doit être entendu
                 more = [q.get() for _ in range(5)]            # 0,4 s de plus : le détecteur réagit avant la fin du mot
-                seg = ring + [np.clip(x.astype(np.float32) * gain, -32768, 32767).astype(np.int16) for x in more]
+                seg = ring + more
                 said = stt.quick(np.concatenate(seg))
                 big = "" if HINT.search(said) or score < 0.5 else stt.online(_save_wav(seg))   # doute sérieux : avis du grand modèle
                 if not HINT.search(said) and not HINT.search(big):
                     trace("1er détecteur ignoré", said, score=round(float(score), 2), grand=big)
                     model.reset(); hold = time.time() + 1.5
-                    burst, quiet = (burst + [c] + seg[-5:] if burst else []), 0   # le 2e détecteur garde sa chance sur la phrase entière
+                    burst, quiet = (burst + [raw] + seg[-5:] if burst else []), 0   # le 2e détecteur garde sa chance sur la phrase entière
                     continue
                 said = said if HINT.search(said) else big
-            if score >= THRESHOLD:
+            if score >= SET["seuil"]:
                 trace("1er détecteur", score=round(float(score), 2))
                 _handle(q, noise, seg, True, said)            # l'extrait est transmis : la commande peut avoir déjà commencé
                 model.reset(); burst, quiet = [], 0
                 continue
             # 2e détecteur : un bout de phrase court → Whisper local vérifie s'il contient « Jarvis »
             if r * gain > max(300.0, noise * gain * 2.2):
-                burst.append(c); quiet = 0
+                burst.append(raw); quiet = 0
             elif burst:
-                burst.append(c); quiet += 1
+                burst.append(raw); quiet += 1
                 if quiet >= 5:                                # 0,4 s de silence = fin de phrase
                     seg, burst, quiet = burst, [], 0
                     if 5 <= len(seg) <= 75 and time.time() - last_check > max(2.5, 3 * last_dur):   # au plus ~1/4 du temps

@@ -695,6 +695,9 @@ def ask(message):
                 _measure(backend, False, t0, "réponse vide")
                 log.append(f"{backend.replace('oa:', '')} réponse vide → IA suivante")
                 continue
+            if res.get("reply") and not re.search(r"chinois|japonais|cor[ée]en|mandarin", message, re.I):
+                import voice
+                res["reply"] = voice.tidy(res["reply"])
             res["backend"] = backend
             _measure(backend, True, t0)
             if not res.get("confirm"):

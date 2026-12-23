@@ -409,6 +409,20 @@ def update_now(request: Request, x_jarvis_token: str = Header("")):
     return {"changed": changed, "status": updater.STATE["status"]}
 
 
+@app.get("/micro")
+def mic_page():
+    return FileResponse(BASE / "static" / "micro.html")
+
+
+@app.post("/api/micro/{n}")
+def mic_step(n: str, request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import mictest
+    if n == "fin":
+        return mictest.finish()
+    return mictest.step(int(n)) if n.isdigit() and int(n) < len(mictest.STEPS) else {"erreur": "étape inconnue"}
+
+
 @app.get("/api/voix")
 def voice_trace(request: Request, x_jarvis_token: str = Header("")):
     """30 derniers réveils : entendu, gardé ou ignoré, et pourquoi (en mémoire vive seulement)."""

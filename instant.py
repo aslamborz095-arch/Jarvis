@@ -205,6 +205,12 @@ def _phone(action, say):
     return go
 
 
+def _mic(m):
+    import os, webbrowser
+    webbrowser.open(f"http://127.0.0.1:{os.getenv('PORT', '8765')}/micro")
+    return "Réglage du micro ouvert, monsieur."
+
+
 def _weather(m):
     import proactive
     return proactive.weather() or None
@@ -237,6 +243,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (rf"(?P<w1>{EACH}) (?P<g1>.{{4,200}}?)|(?P<g2>.{{4,200}}?) (?P<w2>{EACH})", _routine),
     (rf"(?:combien (?:font|fait|valent|vaut) |convertis )(?P<s>\d[\d ]*(?:[.,]\d+)?) ?(?P<d1>{DEV}) en (?P<d2>{DEV})", _money),
     (r"(?:appelle|telephone a) (?P<qui>(?!moi\b|le |la |les |un |une |l'|ce |cette )[a-z][a-z' -]{1,30})", _call),
+    (r"(?:regle|ouvre le reglage du|teste|calibre) (?:le |mon |du )?micro", _mic),
     (r"(?:retiens|memorise|souviens-toi|souviens toi) (?:bien )?que (?P<note>.{5,200}?)", _remember),
     (r"coche (?:ma |mon |mes |la |le |l'habitude )(?:seance de |habitude )?(?P<h>[a-z' -]{3,30})", _habit),
     (r"mets (?:la )?(?:musique|spotify) (?:en|sur) pause|(?:remets|relance) la musique", _media("pause", "C'est fait, monsieur.")),

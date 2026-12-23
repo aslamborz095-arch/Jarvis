@@ -198,6 +198,9 @@ def ecoute():
     verifie("youtube" in joue("après le carillon", sil(1), pcm("Hey Jarvis."), sil(4), pcm("Ouvre YouTube."), attendre=16).replace(" ", ""), "après le carillon")
     for v in ("fr-FR-DeniseNeural", "fr-FR-RemyMultilingualNeural", "fr-FR-VivienneMultilingualNeural"):   # autres voix, d'un trait
         verifie("temps" in joue("voix " + v[6:12], sil(1), pcm("Hey Jarvis, quel temps fait-il à Tours ?", v)), v)
+    for nom, k in (("micro faible", 0.12), ("voix forte", 2.4)):   # après 70 s de silence : le gain automatique est au maximum
+        a = np.clip(pcm("Hey Jarvis, quelle heure est-il à Genève ?").astype(np.float32) * k, -32768, 32767).astype(np.int16)
+        verifie("heure" in joue(nom + ", après un long silence", sil(70), a), nom)
     x = joue("télé", sil(1), pcm("Bonsoir à tous. Voici les titres de l'actualité de ce mercredi."), sil(1), pcm("J'arrive tout de suite, tu as vu les nouvelles ?", "fr-FR-DeniseNeural"),
              sil(1), pcm("Le service de nuit commence à vingt heures."))
     verifie(not x and not sons and not dits, "télé")
@@ -206,7 +209,7 @@ def ecoute():
     lourd = lambda a: np.clip(a + r.normal(0, 500, len(a)), -32768, 32767).astype(np.int16)
     joue("pièce bruyante (pour information)", lourd(np.concatenate([sil(6), pcm("Hey Jarvis, ajoute du lait à ma liste de courses."), sil(4)])))
     assert not fautes, fautes
-    return "8 situations correctes"
+    return "10 situations correctes"
 
 
 ko = 0

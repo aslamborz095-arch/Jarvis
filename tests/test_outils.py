@@ -338,6 +338,32 @@ def test_routines_inventees():
         and not ko("chaque jour à midi", "tous les jours 12h")
 
 
+def test_micro_et_langue():
+    import numpy as np, wake, stt, voice, mictest
+    v = (np.sin(np.arange(1280) / 8) * 6000).astype(np.int16)
+    lim = 40.0
+    for _ in range(3):
+        out, lim = wake.limiter(v, 40.0, lim)
+        assert 15000 < np.abs(out.astype(int)).max() <= 26100                 # jamais écrasé, même après un long silence
+    doux, _ = wake.limiter((v / 60).astype(np.int16), 40.0, 40.0); assert np.abs(doux).max() > 3000
+    assert stt.foreign("Oh yeah, we're gonna run it") and stt.foreign("Ну, как ты") and not stt.foreign("Ouvre YouTube") and not stt.foreign("Mets the voice of my heart à fond sur mon téléphone")
+    assert stt.latin("Ну, как ты") == "Ну, как ты" and stt.latin("Ouvre Ютуб") == "Ouvre YouTube"
+    assert voice.tidy("Je suis prêt à vous assister.有什么需要帮助的，请随时告知。") == "Je suis prêt à vous assister." and voice.tidy("你好") == "你好"
+    assert mictest.errors("mets le son à 40", "Mets le son à quarante") == 0 and mictest.errors("rappelle moi demain à 9h d'appeler le garage", "Rappelle-moi demain à neuf heures d'appeler le garage") == 0
+    mictest.FILE, garde = TMP / "vr.json", wake.load_settings
+    wake.load_settings = lambda: None
+    try:
+        rev = lambda s, nom: {"type": "reveil", "niveau": 900, "crete": 9000, "score": s, "nom": nom}
+        phr = lambda p, g: {"type": "phrase", "niveau": 900, "crete": 9000, "err_parakeet": p, "err_groq": g}
+        def cas(bruit, r, p):
+            mictest.RES.clear(); mictest.RES.update(enumerate([{"type": "silence", "niveau": bruit}] + r + p)); return mictest.finish()
+        a = cas(40, [rev(.9, True), rev(.6, True), rev(.4, True)], [phr(0, 0)] * 3); assert a["ok"] and a["reglages"]["seuil"] == 0.3 and "moteur" not in a["reglages"]
+        b = cas(40, [rev(.9, False), rev(.8, False), rev(.7, True)], [phr(.6, .1)] * 3); assert b["ok"] and b["reglages"]["confiance"] == 0.63 and b["reglages"]["moteur"] == "groq"
+        c = cas(500, [rev(.9, True)] * 3, [phr(0, 0)] * 3); assert not c["ok"] and "bruit" in c["avis"][0]
+    finally:
+        wake.load_settings = garde
+
+
 def test_parametre_oublie():
     import tools, repair, projects
     vus, vrai = [], repair.capture
