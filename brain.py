@@ -293,6 +293,7 @@ def system_prompt():
 
 
 GROUPS = {
+    "video": (("video", "vidéo", "tiktok", "reel", "short", "clip", "montage"), lambda n: n in ("create_video", "generate_image")),
     "traduction": (("tradui", "traduction", "interprete", "interprète", "en anglais", "en espagnol", "en russe", "en arabe", "en allemand",
                     "en chinois", "en turc", "en italien", "dis-le en", "comment on dit"),
                    lambda n: n in ("translate_speak", "interpreter_mode")),
