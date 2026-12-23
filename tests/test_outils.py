@@ -110,7 +110,8 @@ def test_controle_du_code():
 
 
 def test_mission_sans_quota():
-    import missions, brain, metrics, wake
+    import missions, brain, metrics, phone, projects
+    phone.notify_async = projects.attach_mission = lambda *a, **k: None   # ni notification ni note de projet
     missions.FILE = TMP / "missions.json"
     n = [0]
     def deleg(task, level, **k):

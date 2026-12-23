@@ -34,6 +34,14 @@ jobs:
         run: |
           cd C:\jarvis
           python tests\test_outils.py
+      - name: Outils en vrai (vidéo, voix, 3D, documents, écran, mains)
+        run: |
+          cd C:\jarvis
+          python -m pip install -q playwright
+          python tests\essai_windows.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: essais, path: "C:/jarvis/data/essais/*", if-no-files-found: ignore }
       - name: Démarrage du serveur et autotest
         run: |
           cd C:\jarvis

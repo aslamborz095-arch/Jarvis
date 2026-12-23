@@ -124,7 +124,7 @@ function wake() { touched = performance.now(); }
 
 // ---------- Mains ----------
 const V = "/static/vendor/mediapipe", vid = $("vid"), pv = $("cam").querySelector("canvas"), pc = pv.getContext("2d"), marks = document.querySelectorAll(".pt");
-const g3 = new Gestes(); let lm = null, stream = null, lastV = -1, lastDet = 0, seen = 0;
+const g3 = new Gestes(); let lm = null, stream = null, lastV = -1, lastDet = 0, seen = 0, nHands = 0;
 const NAMES = { rotate: "Rotation", scale: "Taille et position", palm: "Main ouverte", fist: "Recentrage…", none: "Pince pour saisir" };
 async function loadModel() {
   const { HandLandmarker, FilesetResolver } = await import(`${V}/vision_bundle.mjs`);
@@ -155,7 +155,7 @@ $("mains").onclick = async () => {
   b.disabled = false;
 };
 function applyHands(hands, now) {
-  const r = g3.update(hands, now);
+  const r = g3.update(hands, now); nHands = hands.length;
   if (r.mode === "rotate" || r.mode === "scale") { turn(r.rx, r.ry, r.roll); if (r.zoom !== 1) setScale(scale * r.zoom); shift(r.mx, r.my); wake(); }
   if (r.event === "next") show(cur + 1); else if (r.event === "prev") show(cur - 1); else if (r.event === "reset") reset();
   marks.forEach((m, i) => { const p = r.pinches[i]; m.hidden = !p; if (p) m.style.transform = `translate(${p.x * innerWidth}px,${p.y * innerHeight}px)`; });
@@ -217,5 +217,5 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
-window.atelier = { applyHands, state: () => ({ cur, name: items[cur]?.name, scale, q: pivot.quaternion.toArray(), pos: pivot.position.toArray(), n: items.length }) };
+window.atelier = { applyHands, state: () => ({ cur, name: items[cur]?.name, scale, q: pivot.quaternion.toArray(), pos: pivot.position.toArray(), n: items.length, mains: nHands }) };
 refresh(new URLSearchParams(location.search).get("f"));
