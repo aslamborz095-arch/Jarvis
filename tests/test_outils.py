@@ -236,6 +236,76 @@ def test_local_honnete():
         brain.local_http, brain.ollama_ok, brain.chain, brain.learn, brain.save_history, brain._measure, tools.execute = garde
 
 
+def test_fichiers_proteges():
+    """Coupure pendant une écriture : fichier remis depuis la copie, puis depuis la sauvegarde du jour."""
+    import safefile as sf, threading
+    base = TMP / "sf"; (base / "data" / "skills").mkdir(parents=True)
+    garde = sf.BASE, sf.DATA, sf.SAVES, pathlib.Path.write_text
+    sf.BASE, sf.DATA, sf.SAVES = base, base / "data", base / "data" / "sauvegardes"
+    sf.install()
+    try:
+        f = base / "data" / "budget.json"
+        f.write_text('{"a": 1}', encoding="utf-8"); f.write_text('{"a": 2, "é": "ü"}', encoding="utf-8")
+        assert json.loads(f.read_text(encoding="utf-8"))["a"] == 2 and json.loads((base / "data" / "budget.json.bak").read_text())["a"] == 1
+        sk = base / "data" / "skills" / "skill_x.py"; sk.write_text("SPEC = 1", encoding="utf-8")
+        sf.backup(); assert sf.backup()
+        f.write_bytes(b"\0" * 300); sf.repair(); assert json.loads(f.read_text())["a"] == 1
+        (base / "data" / "budget.json.bak").unlink(); f.write_bytes(b'{"a": '); sf.repair(); assert json.loads(f.read_text(encoding="utf-8"))["a"] == 2
+        sk.write_bytes(b"\0" * 50); sf.repair(); assert sk.read_text() == "SPEC = 1"
+        g = base / "data" / "neuf.json"; g.write_bytes(b""); sf.repair(); assert not g.exists() and "neuf.json" in sf.STATE["lost"]
+        def w(n):
+            for i in range(30):
+                f.write_text(json.dumps({"n": n, "t": "x" * 5000}), encoding="utf-8"); json.loads(f.read_text(encoding="utf-8"))
+        err = []; threading.excepthook = lambda a: err.append(a.exc_value)
+        ths = [threading.Thread(target=w, args=(n,)) for n in range(4)]; [t.start() for t in ths]; [t.join() for t in ths]
+        threading.excepthook = threading.__excepthook__
+        assert not err, err
+        assert not list((base / "data").glob("*.tmp"))
+    finally:
+        sf.BASE, sf.DATA, sf.SAVES, pathlib.Path.write_text = garde
+
+
+def test_memoire_propre():
+    import memclean as mc, brain, tools
+    k = mc.keep_facts
+    assert k(["L'utilisateur a une moto CFMOTO 450SR."], "Au fait, ma moto c'est une CFMOTO 450SR", []) and k(["Sa sœur s'appelle Amina."], "ma sœur Amina arrive demain", [])
+    for f, dit in (("L'utilisateur a un proche nommé Otto Blondert.", "envoie un message pour les blessures"), ("L'utilisateur veut ouvrir le Bloc-notes à 15:32.", "ouvre le bloc-notes à 15:32"),
+                   ("L'utilisateur aime la musique relaxante.", "mets de la musique"), ("L'utilisateur possède un téléphone Android.", "ouvre whatsapp")):
+        assert not k([f], dit, []), f
+    assert not k(["Il possède une moto CFMOTO 450SR"], "ma moto CFMOTO 450SR", ["L'utilisateur a une moto CFMOTO 450SR."])
+    assert not mc.teachable("Ouvre, lance, envoie, cherche, rappelle-moi, et je ne sais pas", "Précisez…", []) and not mc.teachable("fais le truc là", "Pouvez-vous préciser ?", [])
+    assert mc.teachable("ouvre le dossier Jardin du bureau", "C'est ouvert.", ["open_target → ok"])
+    garde = mc.DATA, tools.NOTES, brain.HISTORY[:], brain.save_history
+    mc.DATA, tools.NOTES, brain.save_history = TMP / "mc", TMP / "mc" / "notes.json", lambda: None
+    mc.DATA.mkdir()
+    import memindex
+    mi = memindex.DATA, memindex.DB
+    memindex.DATA, memindex.DB = mc.DATA, mc.DATA / "memory.db"
+    try:
+        junk = "Ouvre, lance, envoie, cherche, rappelle-moi, et je ne sais pas"
+        (mc.DATA / "archive.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in ({"t": "2026-12-20", "user": "Ouvre le dossier Jardin sur le bureau", "reply": "ok"},
+            {"t": "2026-12-21", "user": junk, "reply": "envoyer à Otto Blondert ?"})), encoding="utf-8")
+        memindex.sync()
+        tools.NOTES.write_text(json.dumps([{"date": "d", "note": n} for n in ("Travaille de nuit aux urgences.", "Il possède un dossier « Jardin » sur le bureau", "L'utilisateur possède un dossier Jardin sur le bureau de son PC",
+            "L'utilisateur a un proche nommé Otto Blondert.", "L'utilisateur indique qu'il passe une bonne journée.")]), encoding="utf-8")
+        brain.HISTORY[:] = [{"role": "user", "content": "[mercredi] " + junk}, {"role": "assistant", "content": "?"}, {"role": "user", "content": "[mercredi] Merci"}, {"role": "assistant", "content": "De rien"}]
+        r = mc.run_once()
+        assert (r["echanges_ecartes"], r["echanges_gardes"], r["notes_gardees"], r["notes_ecartees"]) == (1, 1, 2, 3), r
+        assert len(brain.HISTORY) == 2 and list((mc.DATA / "sauvegardes").glob("memoire-*.json")) and mc.run_once() is None
+        assert not memindex.search("Otto Blondert", 5) and memindex.search("Jardin", 5)
+    finally:
+        mc.DATA, tools.NOTES, brain.HISTORY[:], brain.save_history = garde
+        memindex.DATA, memindex.DB = mi
+
+
+def test_competences_utiles():
+    import evolve, learning, tools
+    assert "fixe" in evolve.useful("def run(x=1):\n    return 'Vérifiez le panneau.'") and not evolve.useful("import psutil\ndef run():\n    return str(psutil.cpu_percent())")
+    assert not evolve.useful("def run():\n    return outil('phone_status')") and not evolve.useful("def run(a):\n    return a*2")
+    assert evolve.test_skill("def run():\n    return outil('phone_status')", {})[0] and not evolve.test_skill("def run():\n    return \"❌ Impossible : No module named 'x'\"", {})[0]
+    assert "non autorisé" in learning._outil("run_command", command="x") and "non autorisé" in learning._outil("gmail_send") and "non autorisé" not in learning._outil("reminders_list")
+
+
 def test_mise_a_jour():
     """Installe seulement une version essayée ; jamais pendant un travail en cours."""
     import io, os, updater, zipfile, habits

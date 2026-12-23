@@ -6,6 +6,14 @@ import os, re, time, wave, queue, tempfile, threading, subprocess, collections
 
 import brain, stt
 
+from collections import deque
+TRACE = deque(maxlen=30)   # derniers réveils (en mémoire vive), lisibles dans /api/voix
+
+
+def trace(kind, text="", **k):
+    TRACE.append({"t": time.strftime("%H:%M:%S"), "etape": kind, "texte": (text or "")[:120], "moteur": stt.LAST["engine"], **k})
+
+
 THRESHOLD = float(os.getenv("WAKE_THRESHOLD", "0.35"))
 DEVICE = os.getenv("WAKE_DEVICE") or None   # nom ou numéro du micro (sinon micro par défaut)
 STATE = {"enabled": False, "busy": False, "error": None, "level": 0.0, "score": 0.0, "device": None}
@@ -228,6 +236,7 @@ def _handle(q, noise, seg=None, sure=False, first=""):
             found = bool(m) and (bool(NAME.search(full)) or m.start() <= 6)
             if not found and not sure:        # fausse alerte (télé, discussion) : silence complet
                 STATE["false_text"] = full[:80]
+                trace("faux réveil ignoré", full)
                 STATE["false"] = STATE.get("false", 0) + 1
                 push("state", state="idle")
                 return
@@ -235,6 +244,7 @@ def _handle(q, noise, seg=None, sure=False, first=""):
             text = _strip(full) if found else (_strip(first) + " " + (_hear(rest, noise) if _speech(rest) else "")).strip()
             if len(text) >= 3 and _noisy(heard, noise):
                 text = _hear(heard, noise) or text
+            trace("réveil", text, brut=(full or first)[:120])
         elif len(heard) > 6 and _speech(heard):
             text = _hear(heard, noise)
         if len(text) >= 3:
@@ -250,6 +260,7 @@ def _handle(q, noise, seg=None, sure=False, first=""):
                 return
             push("state", state="thinking")
             text = _hear(frames, noise)
+            trace("commande", text)
             if len(text) < 3:
                 push("state", state="idle")
                 if _speech(frames):
@@ -302,6 +313,7 @@ def _handle(q, noise, seg=None, sure=False, first=""):
                 break
             push("state", state="thinking")
             text = _hear(frames, noise)
+            trace("suite", text)
             if not text or HALLU.search(text) or len(text) < 3 or STOP.search(text):
                 break
         push("state", state="idle")
@@ -432,7 +444,7 @@ def _run():
         except Exception:
             pass
         noise, peaks, burst, quiet, t0, last_check = 300.0, [], [], 0, time.time(), 0.0
-        last_dur = 0.0
+        last_dur, ring = 0.0, []
         pre, open_until, cost, cost_t0 = [], 0.0, 0.0, time.time()   # porte de silence : pas d'IA sur le silence
         while True:
             c = q.get()
@@ -449,6 +461,7 @@ def _run():
             gain = max(1.0, min(40.0, 2500.0 / max(ref, 20.0)))   # gain automatique : micro faible amplifié
             if gain > 1.05:
                 c = np.clip(c.astype(np.float32) * gain, -32768, 32767).astype(np.int16)
+            ring = (ring + [c])[-25:]                        # 2 dernières secondes, pour vérifier le réveil
             noise = 0.98 * noise + 0.02 * r   # bruit ambiant moyen
             STATE["level"] = round(max(STATE["level"] * 0.9, r))
             floor = sorted(peaks)[int(len(peaks) * 0.2)] if len(peaks) > 50 else 0
@@ -472,7 +485,14 @@ def _run():
             if time.time() < STATE.get("quiet_until", 0):
                 burst, quiet = [], 0
                 continue
+            if score >= THRESHOLD and score < 0.85 and stt.PARA["model"]:   # 1er détecteur peu sûr : le nom doit être entendu
+                said = stt.quick(np.concatenate(ring))
+                if not HINT.search(said):
+                    trace("1er détecteur ignoré", said, score=round(float(score), 2))
+                    model.reset(); burst, quiet = [], 0
+                    continue
             if score >= THRESHOLD:
+                trace("1er détecteur", score=round(float(score), 2))
                 _handle(q, noise)
                 model.reset(); burst, quiet = [], 0
                 continue

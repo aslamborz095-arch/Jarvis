@@ -46,6 +46,58 @@ def record_error(name, msg):
     _write(ERRS, e)
 
 
+# réseau, quota, appareil éteint : aucune compétence ne peut corriger ça
+ENV = re.compile(r"\b(?:429|503)\b|quota|getaddrinfo|11001|t[ée]l[ée]phone .{0,20}(?:connect|injoignable|associ)|hors ligne|IA suivante", re.I)
+BAD_TEST = re.compile(r"^\W*(?:erreur|error|impossible|[ée]chec)|is not defined|No module named|Traceback|non autoris[ée]", re.I)
+
+
+def useful(code):
+    """« » si la compétence fait vraiment quelque chose ; sinon la raison (texte fixe déguisé en outil…)."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        return f"syntaxe : {e}"
+    run = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "run"), None)
+    if run is None:
+        return "pas de fonction run"
+    mods = {(a.asname or a.name).split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names} - {"json", "re", "sys", "os", "typing"}
+    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    params = {a.arg for a in run.args.args + run.args.kwonlyargs}
+    if used & mods or "outil" in used or params & used:
+        return ""
+    return "ne fait que renvoyer un texte fixe"
+
+
+JUDGE = """Une IA propose cet outil pour l'assistant JARVIS. Problème visé : {why}
+Code :
+{code}
+Résultat de l'essai : {res}
+Outils déjà présents : {native}
+Refuse si : il affirme une action qu'il ne fait pas, il renvoie un texte inutile, il double un outil présent, ou il contourne une panne (réseau, téléphone éteint).
+Réponds UNIQUEMENT par un JSON : {{"garder": true ou false, "raison": "10 mots"}}"""
+
+
+def judge(why, code, res, native):
+    m = re.search(r"\{.*\}", _llm(JUDGE.format(why=why, code=code[:3500], res=res[:500], native=native[:3000]), 200) or "", re.S)
+    try:
+        d = json.loads(m.group(0))
+        return "" if d.get("garder") is True else "relecture : " + str(d.get("raison", "refusé"))[:100]
+    except Exception:
+        return "relecture indisponible"
+
+
+def prune():
+    """Écarte les propositions en attente qui ne passent plus le contrôle (textes fixes, essais ratés, code interdit)."""
+    out = []
+    for f in EVO.glob("skill_*.json") if EVO.exists() else []:
+        d = _read(f, {})
+        why = audit(d.get("code", "")) or useful(d.get("code", "")) or ("essai raté" if BAD_TEST.search(d.get("test", "")) else "")
+        if why:
+            f.unlink(); out.append(f.stem)
+            _log({"kind": "rejected", "name": f.stem, "why": why})
+    return out
+
+
 FAIL = re.compile(r"erreur|impossible|je ne peux pas|refus|indisponible|introuvable|échec|echec|délai dépassé", re.I)
 
 
@@ -53,13 +105,16 @@ def signals():
     out = {"echecs": [], "skills_ko": _read(ERRS, {}), "idees": _read(DATA / "skill_ideas.json", [])[-8:]}
     arch = DATA / "archive.jsonl"
     if arch.exists():
+        import stt
         for line in arch.read_text(encoding="utf-8").splitlines()[-300:]:
             try:
                 e = json.loads(line)
             except Exception:
                 continue
-            bad = [a for a in e.get("actions", []) if FAIL.search(a)]
-            if bad or FAIL.search(e.get("reply", "")[:200]):
+            if not stt.clean(e.get("user", "")):
+                continue   # phrase mal entendue : pas un échec à corriger
+            bad = [a for a in e.get("actions", []) if FAIL.search(a) and not ENV.search(a)]
+            if bad or (FAIL.search(e.get("reply", "")[:200]) and not ENV.search(" ".join(e.get("actions", [])) + e.get("reply", ""))):
                 out["echecs"].append({"demande": e["user"][:160], "actions": bad[:3], "reponse": e["reply"][:160]})
     out["echecs"] = out["echecs"][-15:]
     try:
@@ -115,6 +170,7 @@ import json, sys, inspect
 sys.stdout.reconfigure(encoding="utf-8")
 src, args = sys.argv[1], json.loads(sys.argv[2])
 ns = {"__name__": "skill_test"}
+ns["outil"] = lambda name, **a: f"(essai) résultat de {name}"
 exec(compile(open(src, encoding="utf-8").read(), src, "exec"), ns)
 ps = inspect.signature(ns["run"]).parameters
 if not any(p.kind == p.VAR_KEYWORD for p in ps.values()):
@@ -142,7 +198,7 @@ def test_skill(code, args):
         m = re.search(r"@@OK@@(.*)", r.stdout, re.S)
         if r.returncode == 0 and m:
             out = json.loads(m.group(1))
-            return (not re.match(r"\s*erreur", out, re.I)), out
+            return (not BAD_TEST.search(out)), out
         return False, (r.stderr or r.stdout)[-600:]
 
 
@@ -169,7 +225,7 @@ Compétences déjà actives : {have}
 Outils natifs existants (ne pas les refaire) : {native}
 
 Propose AU PLUS 2 améliorations utiles, sous forme de compétences Python (nouvelles, ou version réparée d'une compétence qui plante, même nom).
-Contraintes du code : bibliothèque standard + httpx, psutil, pyautogui ; une fonction def run(...) -> str ; pas de suppression de fichiers,
+Contraintes du code : bibliothèque standard + httpx, psutil, pyautogui, et outil("nom_natif", param=valeur) -> str pour appeler un outil natif ; une fonction def run(...) -> str ; pas de suppression de fichiers,
 pas de subprocess/os.system/shutil/ctypes/winreg/socket, pas d'écriture de fichier ; gérer les erreurs (try/except) et renvoyer un texte clair en français.
 test_args = arguments sûrs et sans effet de bord pour tester run().
 Réponds UNIQUEMENT par un JSON : {{"improvements": [{{"name": "...", "why": "une phrase", "description": "...",
@@ -242,9 +298,13 @@ def cycle(push=None):
         except Exception:
             props = []
         EVO.mkdir(parents=True, exist_ok=True)
+        tried = [x.get("name") for x in _read(JOURNAL, []) if x.get("kind") == "proposal"]
         for p in props:
             name = learning._safe_name(p.get("name", "x")); code = p.get("code", "")
-            why = audit(code)
+            if tried.count(name) >= 3 or len(list(EVO.glob("skill_*.json"))) >= 6:
+                report.append(f"{name} non retentée (déjà proposée ou trop d'améliorations en attente)")
+                continue
+            why = audit(code) or useful(code)
             ok, res = (False, "refusé par le contrôle : " + why) if why else test_skill(code, p.get("test_args") or {})
             if not ok and not why:   # une tentative d'auto-réparation avec l'erreur
                 fix = _llm(FIX.format(code=code, args=json.dumps(p.get("test_args") or {}), err=res[-800:]), 3000)
@@ -257,6 +317,9 @@ def cycle(push=None):
                             code = code2; p["parameters"] = f.get("parameters") or p.get("parameters")
                 except Exception:
                     pass
+            if ok:
+                no = useful(code) or judge(p.get("why", ""), code, res, ", ".join(native))
+                ok, res = (False, no) if no else (ok, res)
             entry = {"name": name, "why": p.get("why", ""), "description": p.get("description", ""), "test": res[:400], "ok": ok}
             if ok:
                 _write(EVO / f"{name}.json", {**entry, "parameters": p.get("parameters") or {}, "code": code})

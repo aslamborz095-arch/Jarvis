@@ -8,6 +8,9 @@ if sys.stdout is None or sys.stderr is None:
     _log = open(pathlib.Path(__file__).parent / "jarvis.log", "a", encoding="utf-8")
     sys.stdout = sys.stderr = _log
 
+import safefile
+safefile.repair()     # avant tout chargement : un fichier abîmé par une coupure est remis en état
+safefile.install()
 from dotenv import load_dotenv
 load_dotenv(pathlib.Path(__file__).parent / ".env")
 
@@ -397,6 +400,13 @@ def update_now(request: Request, x_jarvis_token: str = Header("")):
     if changed:
         threading.Timer(2, updater._restart).start()
     return {"changed": changed, "status": updater.STATE["status"]}
+
+
+@app.get("/api/voix")
+def voice_trace(request: Request, x_jarvis_token: str = Header("")):
+    """30 derniers réveils : entendu, gardé ou ignoré, et pourquoi (en mémoire vive seulement)."""
+    auth(x_jarvis_token, request)
+    return {"trace": list(wake.TRACE), "stt": {**stt.LAST, "off": len(stt.LAST["off"])}, "false": wake.STATE.get("false", 0)}
 
 
 @app.get("/api/mics")
@@ -900,6 +910,8 @@ if __name__ == "__main__":
     __import__("memindex").start()
     __import__("awareness").start()
     __import__("fileindex").start()
+    safefile.start()   # sauvegarde quotidienne des réglages et de la mémoire
+    threading.Timer(90, lambda: (__import__("memclean").run_once(), evolve.prune())).start()
     if os.getenv("WAKE_WORD", "true").lower() == "true":
         wake.start()
     # access_log coupé : les requêtes de suivi (toutes les secondes) noyaient le journal

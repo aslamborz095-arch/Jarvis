@@ -121,9 +121,9 @@ def _add_lessons(new):
     _write(LESSONS, ls[-300:])
 
 
-def _add_facts(new):
-    import tools
-    tools.merge_notes([{"note": f.strip()} for f in new if f and 8 < len(f.strip()) < 300])
+def _add_facts(new, said):
+    import memclean, tools
+    tools.merge_notes([{"note": f} for f in memclean.keep_facts(new, said, [n.get("note", "") for n in tools.load_notes()])])
 
 
 REFLECT = """Tu analyses une interaction de l'assistant JARVIS pour qu'il s'améliore tout seul.
@@ -133,7 +133,8 @@ Réponse finale : {reply}
 
 Réponds UNIQUEMENT par un JSON :
 {{"lessons": [0 à 2 règles courtes, concrètes et réutilisables pour mieux réussir ce genre de tâche sur ce PC Windows / ce téléphone Android (ex : commande qui marche, erreur à éviter, meilleure méthode)],
- "facts": [0 à 2 faits durables que l'utilisateur a lui-même donnés sur lui (préférences, habitudes, proches, projets)],
+ "facts": [0 à 2 faits DURABLES (vrais dans 6 mois) que l'utilisateur dit sur lui dans sa DEMANDE, avec ses mots : préférences, habitudes, proches, projets.
+           Jamais la demande elle-même (« veut ouvrir… »), jamais une humeur, jamais une information venue de la réponse],
  "skill_idea": "si cette tâche est répétitive et mériterait un outil dédié, décris l'outil en une phrase ; sinon chaîne vide"}}
 N'invente rien. Listes vides si rien d'utile."""
 
@@ -152,6 +153,9 @@ def _llm(prompt, max_tokens=500):
 def reflect_async(user, reply, log, push=None):
     if not log and len(user) < 25:
         return   # échange trivial : rien à apprendre, on économise le quota
+    import memclean
+    if not memclean.teachable(user, reply, log):
+        return   # phrase mal entendue ou demande incomprise : en tirer une leçon polluait la mémoire
 
     def run():
         try:
@@ -161,7 +165,7 @@ def reflect_async(user, reply, log, push=None):
                 return
             d = json.loads(m.group(0))
             _add_lessons(d.get("lessons") or [])
-            _add_facts(d.get("facts") or [])
+            _add_facts(d.get("facts") or [], user)
             idea = (d.get("skill_idea") or "").strip()
             if idea and len(idea) > 10:
                 ideas = _read(IDEAS, [])
@@ -231,6 +235,14 @@ def delete_skill(name: str):
     return "Compétence introuvable."
 
 
+def _outil(name, **args):
+    """Accès des compétences aux outils natifs de Jarvis : outil("phone_status"), outil("weather", city="Tours")… Jamais aux actions sensibles."""
+    import tools
+    if name in tools.DANGEROUS or name.startswith(("skill_", "create_skill", "evolution_")) or name not in tools.FUNCS:
+        return f"Erreur : outil {name} non autorisé dans une compétence."
+    return tools.execute(name, args)
+
+
 LOAD_ERR = {}
 
 
@@ -246,6 +258,7 @@ def load_skills():
         try:
             spec = importlib.util.spec_from_file_location(f.stem, f)
             mod = importlib.util.module_from_spec(spec)
+            mod.outil = _outil
             mod.true, mod.false, mod.null = True, False, None   # anciennes compétences : SPEC écrit en JSON
             spec.loader.exec_module(mod)
             s = mod.SPEC
@@ -262,7 +275,8 @@ SPECS = [
     ("recall", "Cherche dans ta mémoire longue (conversations passées, notes, leçons). À utiliser quand l'utilisateur évoque le passé.",
      {"type": "object", "properties": {"query": S}, "required": ["query"]}),
     ("create_skill", "Crée une nouvelle compétence (outil Python réutilisable) quand il te manque un outil pour une tâche répétitive. "
-     "code = Python complet définissant def run(**params) -> str (bibliothèque standard, httpx, psutil, pyautogui disponibles). "
+     "code = Python complet définissant def run(**params) -> str (bibliothèque standard, httpx, psutil, pyautogui disponibles ; "
+     "outil(\"nom\", param=…) appelle un outil natif non sensible). "
      "parameters = schéma JSON des paramètres de run.",
      {"type": "object", "properties": {"name": S, "description": S, "parameters": S, "code": S}, "required": ["name", "description", "code"]}),
     ("list_skills", "Liste les compétences apprises et les idées de compétences.", {"type": "object", "properties": {}, "required": []}),
