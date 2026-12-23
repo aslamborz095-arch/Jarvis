@@ -293,6 +293,7 @@ def system_prompt():
 
 
 GROUPS = {
+    "pdf": (("pdf", "fusionne", "scan", "qr", "qr code", "qrcode"), lambda n: n in ("pdf_tool", "qr_code")),
     "video": (("video", "vidéo", "tiktok", "reel", "short", "clip", "montage", "youtube", "youtu.be", "podcast", "audio", "enregistrement",
                "memo vocal", "mémo vocal", "transcri", "reunion", "réunion"),
               lambda n: n in ("create_video", "generate_image", "media_summarize")),
