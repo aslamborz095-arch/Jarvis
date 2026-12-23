@@ -187,13 +187,13 @@ def _para(audio):
         return None
 
 
-def transcribe(path, prompt=True, noisy=False):
+def transcribe(path, prompt=True, noisy=False, vad=True):
     """Texte dit dans le fichier ; « » si personne ne parle ou si c'est incompréhensible (jamais de phrase inventée).
     noisy : pièce bruyante, le grand modèle en ligne passe d'abord."""
     para = None
     try:
         audio = load_audio(path)
-        if not has_speech(audio):
+        if vad and not has_speech(audio):
             return ""
         if LANG:                      # interprète et vidéos (toutes langues) : Whisper
             para = clean(_para(audio))

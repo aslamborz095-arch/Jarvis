@@ -211,7 +211,7 @@ def _hear(frames, noise):
     return _strip(stt.transcribe(_save_wav(frames), noisy=_noisy(frames, noise)))
 
 
-def _handle(q, noise, seg=None, sure=False):
+def _handle(q, noise, seg=None, sure=False, first=""):
     """seg : extrait où le 2e détecteur a cru entendre « Jarvis » → vérifié avant de réagir, sauf s'il est sûr (nom entendu par Parakeet)."""
     STATE["busy"] = True
     try:
@@ -223,7 +223,7 @@ def _handle(q, noise, seg=None, sure=False):
         else:
             heard += late
         if seg:
-            full = stt.transcribe(_save_wav(heard), prompt=False)
+            full = stt.transcribe(_save_wav(heard), prompt=False, noisy=_noisy(heard, noise), vad=False)
             m = HINT.search(full)
             found = bool(m) and (bool(NAME.search(full)) or m.start() <= 6)
             if not found and not sure:        # fausse alerte (télé, discussion) : silence complet
@@ -232,7 +232,7 @@ def _handle(q, noise, seg=None, sure=False):
                 push("state", state="idle")
                 return
             rest = heard[len(seg):]           # nom mal relu dans la phrase entière : on garde seulement ce qui suit
-            text = _strip(full) if found else _hear(rest, noise) if _speech(rest) else ""
+            text = _strip(full) if found else (_strip(first) + " " + (_hear(rest, noise) if _speech(rest) else "")).strip()
             if len(text) >= 3 and _noisy(heard, noise):
                 text = _hear(heard, noise) or text
         elif len(heard) > 6 and _speech(heard):
@@ -492,7 +492,7 @@ def _run():
                         m = HINT.search(text or "") if not HALLU.search(text or "") else None
                         if m:
                             STATE["heard"] = text
-                            _handle(q, noise, seg, bool(stt.PARA["model"] and NAME.search(text)))
+                            _handle(q, noise, seg, bool(stt.PARA["model"] and NAME.search(text)), text)
                             model.reset()
             if len(burst) > 75:
                 burst, quiet = [], 0
