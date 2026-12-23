@@ -1,0 +1,53 @@
+# Vérifie chaque version sur un vrai Windows : tests, puis mise à jour depuis l'ancienne version du PC, démarrage et autotest
+name: Essai Windows
+on:
+  push:
+    paths: ["**.py", "requirements.txt", "tests/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: windows, cancel-in-progress: true }
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env: { PYTHONUTF8: "0", ANCIENNE: a4672df }
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - name: Installer l'ancienne version, comme sur le PC
+        run: |
+          git worktree add C:\jarvis $env:ANCIENNE
+          cd C:\jarvis
+          python -m pip install -q -r requirements.txt
+          New-Item -ItemType Directory -Force data | Out-Null
+          git rev-parse HEAD | Set-Content -NoNewline data\version.txt
+      - name: Mise à jour vers la dernière version
+        run: |
+          cd C:\jarvis
+          python -c "import updater; print(updater.check_and_apply(restart=False), updater.STATE)"
+          python -c "import updater, sys; v = updater.current(); print(v); sys.exit(v != '${{ github.sha }}')"
+      - name: Tests
+        run: |
+          cd C:\jarvis
+          python tests\test_outils.py
+      - name: Démarrage du serveur et autotest
+        run: |
+          cd C:\jarvis
+          $p = Start-Process python -ArgumentList "server.py" -PassThru -RedirectStandardOutput out.log -RedirectStandardError err.log
+          $ok = $false
+          foreach ($i in 1..60) { Start-Sleep 3; try { Invoke-RestMethod http://127.0.0.1:8765/api/ping -TimeoutSec 5 | Out-Null; $ok = $true; "prêt en $($i*3) s"; break } catch {} }
+          if ($ok) {
+            $r = Invoke-RestMethod "http://127.0.0.1:8765/api/selftest?run=1" -TimeoutSec 600
+            $r | ConvertTo-Json -Depth 5
+            foreach ($u in "status", "3d", "mcp", "missions") { Invoke-RestMethod "http://127.0.0.1:8765/api/$u" -TimeoutSec 60 | ConvertTo-Json -Depth 4 -Compress }
+            $m = [Text.Encoding]::UTF8.GetBytes('{"message":"Combien font 12 fois 7 ?"}')
+            Invoke-RestMethod http://127.0.0.1:8765/api/chat -Method Post -ContentType "application/json" -Body $m | ConvertTo-Json -Compress
+          }
+          Start-Sleep 5
+          "--- journal"; Get-Content out.log, err.log -Encoding utf8 -Tail 60
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok -or $r.failed.Count) { exit 1 }
