@@ -111,11 +111,44 @@ def create_3d_model(description: str, name: str = ""):
     return f"Modèle 3D impossible après 3 essais ({err}). Décris l'objet plus simplement (formes, dimensions en mm)."
 
 
+def models():
+    """Modèles STL enregistrés, du plus récent au plus ancien."""
+    try:
+        return [p.name for p in sorted(ROOT.glob("*.stl"), key=lambda p: -p.stat().st_mtime)[:60]]
+    except OSError:
+        return []
+
+
+def save_stl(name, data):
+    """Enregistre un STL binaire venu de l'atelier (taille modifiée à la main)."""
+    import struct
+    import creator
+    if len(data) < 134 or len(data) > 80 * 2**20 or 84 + 50 * struct.unpack_from("<I", data, 80)[0] != len(data):
+        return "Export refusé : fichier STL invalide ou trop gros."
+    ROOT.mkdir(parents=True, exist_ok=True)
+    out = ROOT / f"{creator._slug(name)[:50]}-{time.strftime('%H%M%S')}.stl"
+    out.write_bytes(data)
+    return f"Enregistré : Documents\\Jarvis\\3D\\{out.name}"
+
+
+def hologram_show(name: str = ""):
+    """Ouvre l'atelier holographique sur le PC, sur le modèle demandé (sinon le plus récent)."""
+    import urllib.parse, webbrowser
+    import toolbox
+    ms, words = models(), [w for w in re.findall(r"[a-z0-9]{3,}", toolbox.plain(name))]
+    best = max(ms, key=lambda m: sum(w in toolbox.plain(m) for w in words), default="") if words else (ms[0] if ms else "")
+    found = best and (not words or any(w in toolbox.plain(best) for w in words))
+    webbrowser.open(f"http://127.0.0.1:{os.getenv('PORT', '8765')}/atelier" + ("?f=" + urllib.parse.quote(best) if found else ""))
+    return f"Atelier holographique ouvert sur {best}." if found else "Atelier ouvert" + (f" ; aucun modèle « {name} » enregistré." if words else ".")
+
+
 S = {"type": "string"}
 SPECS = [
+    ("hologram_show", "Affiche un objet 3D en hologramme sur le PC, à tourner et agrandir avec les mains (atelier holographique). name = modèle voulu.",
+     {"type": "object", "properties": {"name": S}}),
     ("create_3d_model", "Crée un modèle 3D imprimable (STL + aperçu) à partir d'une description en français avec dimensions en mm : "
      "support de téléphone, boîte, crochet, pièce de rechange, porte-clés, organiseur… Pour l'imprimante 3D (Bambu Studio).",
      {"type": "object", "properties": {"description": S, "name": S}, "required": ["description"]}),
 ]
-FUNCS = {"create_3d_model": create_3d_model}
+FUNCS = {"create_3d_model": create_3d_model, "hologram_show": hologram_show}
 DANGEROUS = set()

@@ -1,0 +1,38 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JARVIS — Atelier holographique</title><link rel="icon" href="/static/icon.svg">
+<script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.js"}}</script>
+<style>
+@font-face{font-family:Orbitron;src:url(/static/fonts/orbitron-latin-700-normal.woff2)}
+@font-face{font-family:Rajdhani;src:url(/static/fonts/rajdhani-latin-600-normal.woff2)}
+:root{--c:#35e0ff;--ink:#d6f6ff;--mute:#86b3c2;--line:rgba(53,224,255,.3);--glass:rgba(3,16,25,.82)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#010409;color:var(--ink);font:600 16px Rajdhani,"Segoe UI",sans-serif}
+canvas#v{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas#v:active{cursor:grabbing}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) 14px 10px;pointer-events:none}
+header>*{pointer-events:auto}h1{font:700 15px Orbitron;letter-spacing:3px;color:var(--c);margin:0;flex:1;pointer-events:none}
+button,a.b{font:700 11px Orbitron;letter-spacing:1.5px;color:var(--c);background:var(--glass);border:1px solid var(--line);min-height:44px;padding:0 14px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+button:hover,a.b:hover{background:rgba(53,224,255,.16)}button:focus-visible,input:focus-visible,a.b:focus-visible{outline:2px solid #fff;outline-offset:1px}
+button.on{background:var(--c);color:#01131b}button:disabled{opacity:.5;cursor:wait}
+#info{position:fixed;left:14px;top:74px;pointer-events:none;text-shadow:0 0 8px #000}
+#nom{font-size:19px;max-width:60vw;overflow-wrap:anywhere}#dim{color:var(--c);font-size:17px;font-variant-numeric:tabular-nums}#sub{color:var(--mute);font-size:14px}
+#cam{position:fixed;right:14px;top:74px;width:168px;background:var(--glass);border:1px solid var(--line);font-size:14px}
+#cam canvas{display:block;width:100%}#cam p{margin:0;padding:6px 8px;min-height:32px}
+#aide{position:fixed;right:14px;bottom:150px;background:var(--glass);border:1px solid var(--line);padding:10px 12px;font-size:15px;line-height:1.55;max-width:min(300px,calc(100vw - 28px))}
+footer{position:fixed;left:0;right:0;bottom:0;padding:10px 14px max(14px,env(safe-area-inset-bottom));display:grid;gap:8px;background:linear-gradient(transparent,rgba(1,4,9,.92) 30%)}
+#liste{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding-bottom:4px}
+#liste button{flex:none;font:600 15px Rajdhani,sans-serif;letter-spacing:0;color:var(--ink)}#liste button.on{color:#01131b}
+form{display:flex;gap:8px}input{flex:1;min-width:0;min-height:44px;padding:0 12px;font:600 16px Rajdhani,sans-serif;color:var(--ink);background:var(--glass);border:1px solid var(--line)}input::placeholder{color:var(--mute)}
+#msg{min-height:20px;margin:0;color:var(--mute);font-size:15px}
+.pt{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px;border:2px solid #4dffb5;border-radius:50%;box-shadow:0 0 14px #4dffb5;pointer-events:none}
+@media(max-width:620px){form{flex-wrap:wrap}input{flex:1 0 100%}form button{flex:1}#aide{bottom:205px}h1{font-size:12px;letter-spacing:1.5px}header{gap:6px}header button,header a.b{padding:0 10px}#cam{width:118px;font-size:13px}}
+</style></head><body>
+<canvas id="v" aria-label="Objet en trois dimensions"></canvas>
+<header><h1>ATELIER</h1><button id="mains">✋ MAINS</button><button id="taille1">RECENTRER</button><a class="b" href="/">RETOUR</a></header>
+<div id="info"><div id="nom"></div><div id="dim"></div><div id="sub"></div></div>
+<div id="cam" hidden><canvas width="224" height="168"></canvas><p id="etat"></p></div>
+<div id="aide" hidden>🤏 une main : tourner<br>🤏🤏 deux mains : agrandir, déplacer<br>🖐 balayer : objet suivant<br>✊ tenir : recentrer</div>
+<div class="pt" hidden></div><div class="pt" hidden></div>
+<footer><p id="msg" role="status"></p><div id="liste"></div>
+<form id="f"><input id="desc" autocomplete="off" aria-label="Objet à créer" placeholder="Décris un objet : crochet mural 40 mm…"><button id="creer">CRÉER</button><button id="garder" type="button">EXPORTER</button></form></footer>
+<video id="vid" playsinline muted hidden></video>
+<script type="module" src="/static/atelier.js"></script></body></html>

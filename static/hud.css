@@ -168,14 +168,14 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;gap:10px;al
   .brand small{display:none}.brand b{font-size:12px;letter-spacing:.3em}
   .clock{grid-column:2;grid-row:1;text-align:right}#clock{font-size:24px}#date{font-size:9px;letter-spacing:.25em}
   .chips{grid-column:1/3;justify-content:flex-start;gap:6px}.chip{font-size:9px;padding:5px 8px 5px 19px}.chip::before{left:7px}
-  .sys{left:16px;right:16px;top:auto;bottom:calc(82px + env(safe-area-inset-bottom));transform:none;width:auto;display:grid;grid-template-columns:1fr 1fr;gap:0 14px;padding:12px 14px 4px}
+  .sys{left:16px;right:16px;top:auto;bottom:calc(136px + env(safe-area-inset-bottom));transform:none;width:auto;display:grid;grid-template-columns:1fr 1fr;gap:0 14px;padding:12px 14px 4px}
   .sys .ptitle,.spark,.pfoot{display:none}.meter{margin-bottom:9px}
   .log{left:16px;right:16px;top:auto;bottom:calc(196px + env(safe-area-inset-bottom));height:24vh;width:auto;padding:12px 14px}
   main{justify-content:flex-start;padding-top:calc(118px + env(safe-area-inset-top))}
   #reactor{width:min(64vw,32vh)}#state{font-size:12px;margin-top:8px}#hint{display:none}
   .log{display:none}
   #say{font-size:18px;max-height:30vh;overflow:hidden;margin-top:14px;padding:0 6px}
-  footer{padding:10px 16px calc(14px + env(safe-area-inset-bottom));gap:8px}
+  footer{padding:10px 16px calc(14px + env(safe-area-inset-bottom));gap:8px;flex-wrap:wrap}#form{order:-1;flex:1 0 100%}footer .tool{flex:1 1 0;min-width:0}
   #btn-hands{display:none}.tool{width:46px;height:46px}#input{height:46px;font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}

@@ -287,6 +287,38 @@ def missions_page():
     return FileResponse(BASE / "static" / "missions.html")
 
 
+@app.get("/atelier")
+def atelier_page():
+    return FileResponse(BASE / "static" / "atelier.html")
+
+
+class ModelIn(BaseModel):
+    description: str
+
+
+@app.get("/api/3d")
+def models_list(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    return {"modeles": __import__("cad3d").models()}
+
+
+@app.post("/api/3d/create")
+def model_create(b: ModelIn, request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import cad3d
+    out = cad3d.create_3d_model(b.description.strip()[:600])
+    m = re.search(r"Modèle 3D créé : (.+\.stl)", out)
+    return {"file": pathlib.Path(m.group(1)).name if m else "", "reply": out}
+
+
+@app.post("/api/3d/save")
+async def model_save(request: Request, name: str = "objet", x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    if int(request.headers.get("content-length") or 0) > 80 * 2**20:
+        raise HTTPException(413, "trop gros")
+    return {"reply": __import__("cad3d").save_stl(name, await request.body())}
+
+
 class MissionIn(BaseModel):
     goal: str = ""
     id: str = ""
