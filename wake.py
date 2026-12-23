@@ -227,8 +227,8 @@ def _handle(q, noise, seg=None):
         else:                                 # juste « Hey Jarvis » : carillon, puis on écoute
             push("state", state="listening")
             ack()
-            _drain(q)
-            frames = _record(q, noise)
+            late = _drain(q)                  # commande dite avant la fin du carillon ou de la vérification : gardée
+            frames = _record(q, noise, wait=6, frames=late if _speech(late) else None)
             if not frames:
                 push("state", state="idle")
                 return
