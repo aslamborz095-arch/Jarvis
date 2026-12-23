@@ -9,6 +9,9 @@ PROMPT = "Jarvis, Spotify, YouTube, WhatsApp, Bambu Lab, SSIAP."
 JUNK = re.compile(r"sous-?titr|radio-canada|amara\.org|merci d.avoir regard|abonnez|♪|ouvre, lance|lance, (?:mets, )?envoie, cherche", re.I)
 
 
+LAST = {"models": ["whisper-large-v3-turbo", "whisper-large-v3"], "engine": "", "error": "", "pause": 0}   # état, visible dans /api/status
+
+
 def _words(t):
     return re.findall(r"\w+", t.lower())
 
@@ -56,7 +59,10 @@ def _groq(path, prompt=True):
     key = g["key"] if g else os.getenv("GROQ_API_KEY")
     if not key:
         return None
-    for model in ("whisper-large-v3-turbo", "whisper-large-v3"):
+    import time
+    if time.time() < LAST["pause"]:
+        return None
+    for model in list(LAST["models"]):
         with open(path, "rb") as f:
             r = httpx.post("https://api.groq.com/openai/v1/audio/transcriptions", timeout=60,
                            headers={"Authorization": f"Bearer {key}"},
@@ -67,9 +73,27 @@ def _groq(path, prompt=True):
             j = r.json()
             segs = [s for s in j.get("segments") or [] if not (s.get("no_speech_prob", 0) > 0.6 and s.get("avg_logprob", 0) < -0.6)
                     and s.get("avg_logprob", 0) > -1.3 and s.get("compression_ratio", 1) < 2.6]
+            LAST.update(engine=model, error="")
             return " ".join(s.get("text", "").strip() for s in segs).strip() if j.get("segments") else j.get("text", "").strip()
-        if r.status_code not in (400, 404):
+        LAST["error"] = f"{model} {r.status_code} : {r.text[:200]}"
+        print(f"[stt] groq {LAST['error']}", flush=True)
+        if r.status_code == 429:      # quota : on passe en local sans réessayer à chaque phrase
+            LAST["pause"] = time.time() + 60
             return None
+        if r.status_code in (404, 400) and "model" in r.text.lower():
+            LAST["models"] = [m for m in LAST["models"] if m != model]
+        elif r.status_code != 400:
+            return None
+    if not LAST["models"]:            # modèles retirés par Groq : on cherche les nouveaux
+        LAST["pause"] = time.time() + 600
+        try:
+            ids = [m["id"] for m in httpx.get("https://api.groq.com/openai/v1/models", headers={"Authorization": f"Bearer {key}"}, timeout=15).json()["data"]]
+            LAST["models"] = sorted((i for i in ids if "whisper" in i), key=lambda i: "turbo" not in i)
+            print(f"[stt] modèles vocaux Groq : {LAST['models']}", flush=True)
+            if LAST["models"]:
+                LAST["pause"] = 0
+        except Exception:
+            pass
     return None
 
 
@@ -105,14 +129,18 @@ def transcribe(path, prompt=True):
     try:
         if not has_speech(load_audio(path)):
             return ""
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"[stt] {str(e)[:160]}", flush=True)
+        return ""              # fichier vide ou illisible
     for p in ((True, False) if prompt else (False,)):   # résultat inventé avec l'amorce : 2e essai sans elle
         try:
             t = _groq(path, p)
-        except Exception:
+        except Exception as e:
+            LAST["error"] = f"{type(e).__name__} {str(e)[:120]}"
+            print(f"[stt] {LAST['error']}", flush=True)
             t = None
         if t is None:          # hors ligne ou quota : cerveau local
+            LAST["engine"] = "local"
             return clean(_local(path))
         if clean(t):
             return clean(t)

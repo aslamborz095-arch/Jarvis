@@ -201,6 +201,7 @@ def status(request: Request, x_jarvis_token: str = Header("")):
         "plugged": bat.power_plugged if bat else None,
         "version": (updater.current() or "")[:7],
         "update": updater.STATE["status"],
+        "stt": {k: stt.LAST[k] for k in ("engine", "error")},
         "wake": wake.STATE["enabled"],
         "wake_mic": wake.STATE.get("device"),
         "wake_level": wake.STATE.get("level"),
