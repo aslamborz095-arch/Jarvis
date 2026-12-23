@@ -23,8 +23,12 @@ def _chapters(text):
     return out
 
 
-def _chunks(t, size=2500):
-    sents, cur, out = re.split(r"(?<=[.!?…])\s+", t), "", []
+def _chunks(t, size=1400):
+    """Morceaux ≤ 1 400 caractères : la voix en lit 1 500 au plus, le reste serait perdu (c'était le cas à 2 500)."""
+    import textwrap
+    sents, cur, out = [], "", []
+    for s in re.split(r"(?<=[.!?…])\s+", t):
+        sents += textwrap.wrap(s, size, break_long_words=True) if len(s) > size else [s]
     for s in sents:
         if len(cur) + len(s) > size and cur:
             out.append(cur); cur = ""
@@ -41,9 +45,19 @@ def _work(job, chapters, voice):
     for ci, (title, body) in enumerate(chapters):
         parts = []
         for ch in _chunks(body):
-            f = vmod.tts(ch.strip(), voice)
+            if not re.search(r"\w", ch):
+                job["done"] += 1
+                continue
+            f = None
+            for wait in (0, 5, 30, 120):   # coupure réseau : on insiste au lieu de sauter un passage
+                time.sleep(wait)
+                f = vmod.tts(ch.strip(), voice)
+                if f:
+                    break
             if f:
                 parts.append(f)
+            else:
+                job["lost"] = job.get("lost", 0) + 1
             job["done"] += 1
         if not parts:
             continue
@@ -56,7 +70,7 @@ def _work(job, chapters, voice):
         lst.unlink(missing_ok=True)
         if out.exists():
             made.append(out.name)
-            for p in parts:   # morceaux temporaires du cache vocal : on libère la place
+            for p in set(parts):   # morceaux temporaires du cache vocal : on libère la place
                 try:
                     pathlib.Path(p).unlink()
                 except Exception:
@@ -65,6 +79,8 @@ def _work(job, chapters, voice):
     try:
         import wake, phone
         msg = f"Livre audio « {job['name']} » terminé : {len(made)} fichier(s) dans {job['dir']}."
+        if job.get("lost"):
+            msg += f" Attention : {job['lost']} passage(s) manquant(s) (voix indisponible), relance la création."
         wake.push("notice", text=msg)
         phone.notify_async(msg, "Livre audio")
     except Exception:

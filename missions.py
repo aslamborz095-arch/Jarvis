@@ -81,8 +81,24 @@ def _plan(goal):
         return []
 
 
+def _delegate(mid, task, level, **kw):
+    """Sous-agent ; si toutes les IA sont à court de quota, la mission attend (15 min, 4 h au plus) au lieu d'être bâclée."""
+    import brain
+    for n in range(17):
+        res = brain.delegate(task, level, **kw)
+        if not res.startswith("Aucune IA disponible"):
+            return res
+        if n == 0:
+            _push(id=mid, text="Mission en attente : quotas des IA épuisés, je reprends dès que possible.")
+        for _ in range(90):
+            if mid in _run["stop"] or n == 16:
+                return res
+            time.sleep(10)
+    return res
+
+
 def _worker():
-    import brain, metrics
+    import metrics
     while True:
         todo = next((m for m in _read() if m["status"] in ("planning", "running")), None)
         if not todo:
@@ -109,19 +125,34 @@ def _worker():
                     f"Ton étape ({i + 1}/{len(todo['steps'])}) : {s['do']}\nCritère de réussite : {s['check']}\n"
                     "Réalise-la avec tes outils et rends un résultat court et concret.")
             t0 = time.time()
-            res = brain.delegate(task, s["level"], allowed=_allowed(), max_rounds=5)
-            if metrics.tool_failed(res.split("] ", 1)[-1]) or "Aucune IA" in res:
-                res = brain.delegate(task + "\nUne première tentative a échoué : " + res[:300] + "\nProcède autrement.", "complex", allowed=_allowed())
+            res = _delegate(mid, task, s["level"], allowed=_allowed(), max_rounds=5)
+            if mid in _run["stop"]:
+                _run["stop"].discard(mid)
+                _update(mid, status="stopped")
+                _push(id=mid, text="Mission arrêtée.")
+                break
+            if res.startswith("Aucune IA disponible"):
+                _update(mid, status="failed", end="IA indisponibles pendant 4 h")
+                _push(id=mid, text=f"Mission « {todo['goal'][:60]} » abandonnée : aucune IA disponible pendant 4 h.")
+                break
+            if metrics.tool_failed(res.split("] ", 1)[-1]):
+                res = _delegate(mid, task + "\nUne première tentative a échoué : " + res[:300] + "\nProcède autrement.", "complex", allowed=_allowed())
             ok = not metrics.tool_failed(res.split("] ", 1)[-1])
             metrics.record_role("mission_etape", ok, (time.time() - t0) * 1000)
             todo = _update(mid, step_result=(i, res[:3000]))
             _push(id=mid, text=f"Étape {i + 1}/{len(todo['steps'])} {'faite' if ok else 'difficile'} : {s['do'][:70]}")
         else:
-            final = brain.delegate("Rédige le LIVRABLE FINAL de cette mission pour l'utilisateur : le contenu concret et complet "
+            final = _delegate(mid, "Rédige le LIVRABLE FINAL de cette mission pour l'utilisateur : le contenu concret et complet "
                                    "(pas un renvoi vers un mail ou un brouillon), clair, sans remplissage, 2500 caractères max. "
                                    "N'affirme un envoi ou un fichier enregistré que si une étape l'a réellement fait (« Document créé : chemin ») et donne alors ce chemin.\nObjectif : "
                                    + todo["goal"] + "\nRésultats des étapes :\n" + "\n".join(f"- {x['do']} → {x['result'][:1200]}" for x in todo["steps"]),
                                    "complex", allowed=set())
+            if final.startswith("Aucune IA disponible"):   # étapes gardées : seule la synthèse manque
+                stopped = mid in _run["stop"]
+                _run["stop"].discard(mid)
+                _update(mid, status="stopped" if stopped else "failed", end="synthèse impossible (IA indisponibles), étapes conservées")
+                _push(id=mid, text="Mission arrêtée." if stopped else "Mission : étapes faites, mais synthèse impossible (IA indisponibles).")
+                continue
             final = final.split("] ", 1)[-1]
             _update(mid, status="done", end=datetime.datetime.now().isoformat(timespec="minutes"), summary=final[:3000])
             try:

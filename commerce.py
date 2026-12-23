@@ -24,6 +24,14 @@ def _llm(p, tokens=2000, fast=False):
     return (evolve._llm(p, tokens, fast=fast) or "").strip()
 
 
+def etsy_tags(out):
+    """Étiquettes Etsy trouvées dans l'annonce → (valides ≤ 20 caractères sans doublon, 13 au plus ; trop longues)."""
+    m = re.search(r"^\W*TAGS\W*?:\s*(.+)$", out, re.M)
+    tags = [re.sub(r"^[\s#*\-\d.]+|[\s*.]+$", "", t) for t in re.split(r"[,;|]", m.group(1))] if m else []
+    tags = list(dict.fromkeys(t for t in tags if t))
+    return [t for t in tags if len(t) <= 20][:13], [t for t in tags if len(t) > 20]
+
+
 def listing_generate(product: str, platform: str = "etsy", price_hint: str = "", photo: str = ""):
     plat = platform.lower().strip()
     rules = RULES.get(plat, RULES["shopify"])
@@ -38,13 +46,17 @@ def listing_generate(product: str, platform: str = "etsy", price_hint: str = "",
     out = _llm(f"Rédige une annonce de vente pour {plat}. Produit : {product}\n" + (f"Ce que montre la photo : {seen}\n" if seen else "") +
                (f"Indication de prix : {price_hint}\n" if price_hint else "") +
                f"Règles {plat} : {rules}.\nAjoute un prix conseillé réaliste (fourchette) et 3 conseils pour vendre plus vite. "
-               "Aucune fausse promesse, aucun faux avis, aucune marque protégée qui n'est pas le vrai produit.", 2500)
+               "Aucune fausse promesse, aucun faux avis, aucune marque protégée qui n'est pas le vrai produit." +
+               ("\nTermine par UNE ligne exactement sous cette forme : TAGS: tag1, tag2, … (16 propositions, 20 caractères maximum chacune, espaces compris)"
+                if plat == "etsy" else ""), 2500)
     if not out:
         return "Annonce impossible (IA indisponible)."
     if plat == "etsy":   # contrôle des contraintes Etsy
-        bad = [t for line in out.splitlines() if line.lower().startswith("tags") for t in line.split(":", 1)[-1].split(",") if len(t.strip()) > 20]
-        if bad:
-            out += "\n\n⚠ Tags trop longs pour Etsy (> 20 caractères) à raccourcir : " + ", ".join(b.strip() for b in bad)
+        good, bad = etsy_tags(out)
+        out = re.sub(r"^\W*TAGS\W*?:.*$", "", out, flags=re.M).rstrip()
+        out += f"\n\nTAGS vérifiés ({len(good)}/13, ≤ 20 caractères) : " + (", ".join(good) or "aucun")
+        if len(good) < 13:
+            out += f"\n⚠ Il manque {13 - len(good)} tag(s)." + (f" Trop longs, à raccourcir : {', '.join(bad)}" if bad else "")
     d = ROOT / "Annonces"
     d.mkdir(parents=True, exist_ok=True)
     import creator

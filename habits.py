@@ -14,7 +14,8 @@ FOCUS = {"on": False, "end": 0, "phase": ""}
 
 def _load():
     try:
-        return json.loads(FILE.read_text(encoding="utf-8"))
+        import re
+        return {h: [x for x in v if re.fullmatch(r"\d{4}-\d\d-\d\d", str(x))] for h, v in json.loads(FILE.read_text(encoding="utf-8")).items()}
     except Exception:
         return {}
 
@@ -34,10 +35,34 @@ def _streak(days):
     return s, best
 
 
+def parse_day(s):
+    """« hier », « avant-hier », « 21/12 », « 2026-12-21 » → AAAA-MM-JJ ; None si incompris ou futur."""
+    import re
+    t, s = datetime.date.today(), (s or "").strip().lower()
+    if s in ("", "aujourd'hui", "aujourd’hui", "today"):
+        return t.isoformat()
+    if s in ("hier", "yesterday", "avant-hier", "avant hier"):
+        return (t - datetime.timedelta(days=1 if "avant" not in s else 2)).isoformat()
+    try:
+        m = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?", s)
+        if m:
+            y = int(m.group(3) or t.year)
+            d = datetime.date(y + 2000 if y < 100 else y, int(m.group(2)), int(m.group(1)))
+            if d > t and not m.group(3):
+                d = d.replace(year=y - 1)
+        else:
+            d = datetime.date.fromisoformat(s[:10])
+    except ValueError:
+        return None
+    return d.isoformat() if d <= t else None
+
+
 def habit_check(habit: str, date: str = ""):
     h = habit.strip().lower()
     d = _load()
-    day = date or datetime.date.today().isoformat()
+    day = parse_day(date)
+    if not day:
+        return f"Date non comprise : « {date} » (exemples : hier, 21/12)."
     days = sorted(set(d.get(h, []) + [day]))
     d[h] = days
     FILE.parent.mkdir(exist_ok=True)

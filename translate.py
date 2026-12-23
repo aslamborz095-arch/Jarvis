@@ -85,7 +85,8 @@ def _stt_lang(code):
         pass
 
 
-STOP = re.compile(r"\b(stop|arr[eê]te|fin du mode|termin[eé])\b", re.I)
+STOP = re.compile(r"^\W*(?:(?:ok|merci|jarvis)\W+)*(?:stop|arr[eê]te|arr[eê]te-toi|termin[eé]|fin|(?:arr[eê]te|fin|stop|quitte)\W+(?:du |le )?mode(?: interpr[eè]te)?)"
+                  r"(?:\W+(?:jarvis|merci))*\W*$", re.I)   # phrase entière : « où est le bus stop ? » doit être traduit
 
 
 def interpret(text):
@@ -93,7 +94,7 @@ def interpret(text):
     lang = MODE["to"]
     if not lang:
         return None
-    if STOP.search(text) and len(text) < 40:
+    if STOP.search(text):
         interpreter_mode(on=False)
         _say("Mode interprète terminé.", "francais")
         return "Mode interprète terminé."
@@ -126,7 +127,7 @@ def translate_document(path: str, to: str = "anglais", format: str = "docx"):
         if len(cur) + len(para) > 3500:
             chunks.append(cur); cur = ""
         cur += para + "\n"
-    chunks.append(cur)
+    chunks = [c for c in chunks + [cur] if c.strip()]
     if len(chunks) > 40:
         return f"Document trop long ({len(text) // 1000} k caractères) : donne-moi des pages précises ou un extrait."
     out = []

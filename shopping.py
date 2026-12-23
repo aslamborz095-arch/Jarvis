@@ -21,8 +21,9 @@ def _search(q):
 
 
 def price_compare(product: str, budget: str = "", used: bool = True, sites: str = ""):
-    names = [s.strip() for s in sites.split(",") if s.strip() in SITES] if sites else \
-        [n for n in SITES if used or n not in ("leboncoin", "Vinted", "Back Market")]
+    key = lambda s: re.sub(r"[^a-z]", "", s.lower().replace(".com", "").replace(".fr", ""))
+    asked = {key(s) for s in re.split(r"[,;/]| et ", sites or "") if key(s)}
+    names = [n for n in SITES if key(n) in asked] or [n for n in SITES if used or n not in ("leboncoin", "Vinted", "Back Market")]
     queries = {n: f"{product} prix site:{SITES[n]}" for n in names}
     queries["web"] = f"{product} meilleur prix comparatif"
     with cf.ThreadPoolExecutor(8) as ex:

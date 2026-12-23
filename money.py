@@ -39,7 +39,10 @@ def _cat(label, cat):
 def expense_add(amount: float, label: str = "", category: str = "", date: str = "", kind: str = "depense"):
     amt = abs(float(str(amount).replace(",", ".")))
     d = _load()
-    day = date or datetime.date.today().isoformat()
+    import habits
+    day = habits.parse_day(date)
+    if not day:
+        return f"Date non comprise : « {date} » (exemples : hier, 21/12)."
     rentree = kind.lower().startswith(("rent", "rev", "gain", "income")) or float(str(amount).replace(",", ".")) < 0
     c = "rentrée" if rentree else _cat(label, category)
     d["items"].append({"date": day, "amount": amt if not rentree else -amt, "label": label, "cat": c})

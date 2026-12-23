@@ -31,20 +31,31 @@ def _write(r):
 def parse(when):
     """→ (jours 0-6, "HH:MM") ou None. Accepte : tous les jours / chaque jour / semaine / week-end / noms de jours + heure (8h, 08:30, 18h30)."""
     w = _plain(when)
+    if re.search(r"\bmidi\b", w) and not re.search(r"\d\s*(?:h|:)", w):
+        w += " 12h"
     m = re.search(r"(\d{1,2})\s*(?:h|:)\s*(\d{2})?", w)
     if not m:
         return None
     hh, mm = int(m.group(1)), int(m.group(2) or 0)
     if hh > 23 or mm > 59:
         return None
-    if re.search(r"tous les jours|chaque jour|quotidien|daily", w):
+    if hh < 12 and re.search(r"\bsoirs?\b|apres-midi", w):   # « tous les soirs à 8h » = 20 h
+        hh += 12
+    named = [i for i, d in enumerate(DAYS) if d in w]
+    span = re.search(r"(?:du |de )?(" + "|".join(DAYS) + r") (?:au|a) (" + "|".join(DAYS) + ")", w)
+    if span:
+        a, b = DAYS.index(span.group(1)), DAYS.index(span.group(2))
+        days = sorted((a + k) % 7 for k in range((b - a) % 7 + 1))
+    elif named:   # avant « semaine » : « une fois par semaine, le lundi » n'est pas du lundi au vendredi
+        days = named
+    elif re.search(r"tous les jours|chaque jour|quotidien|daily|(?:tous les|chaque) (?:matin|midi|soir|apres-midi)", w):
         days = list(range(7))
     elif "week-end" in w or "weekend" in w:
         days = [5, 6]
-    elif re.search(r"\bsemaine\b|jours ouvr|en semaine", w):
+    elif re.search(r"jours ouvr|en semaine", w):
         days = list(range(5))
     else:
-        days = [i for i, d in enumerate(DAYS) if _plain(d) in w]
+        days = []
     return (days, f"{hh:02d}:{mm:02d}") if days else None
 
 

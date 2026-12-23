@@ -72,8 +72,9 @@ def signals():
 
 # ---------- contrôle du code ----------
 BANNED_CALLS = {"remove", "unlink", "rmdir", "rmtree", "system", "popen", "eval", "exec", "compile", "__import__",
+                "startfile", "removedirs", "truncate", "getattr", "setattr", "delattr", "globals", "locals", "vars", "import_module",
                 "format_disk", "kill", "terminate", "shutdown", "chmod", "chown", "rename", "rmdir_all"}
-BANNED_MODS = {"ctypes", "winreg", "_winapi", "socket", "shutil", "subprocess", "multiprocessing", "pty"}
+BANNED_MODS = {"importlib", "builtins", "pickle", "marshal", "ctypes", "winreg", "_winapi", "socket", "shutil", "subprocess", "multiprocessing", "pty"}
 
 
 def audit(code):
@@ -93,9 +94,15 @@ def audit(code):
             nm = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
             if nm in BANNED_CALLS:
                 return f"appel interdit : {nm}"
-            if nm == "open" and len(n.args) > 1 and isinstance(n.args[1], ast.Constant) and \
-                    any(c in str(n.args[1].value) for c in "wax+"):
-                return "écriture de fichier interdite (utiliser l'outil write_file)"
+            if nm == "open":   # open(f, "w"), open(f, mode="w"), Path(f).open("w") ; mode calculé = refusé aussi
+                mode = n.args[1:2] if isinstance(f, ast.Name) else n.args[:1]
+                mode += [k.value for k in n.keywords if k.arg == "mode" or k.arg is None]
+                if any(not isinstance(x, ast.Constant) or any(c in str(x.value) for c in "wax+") for x in mode):
+                    return "écriture de fichier interdite (utiliser l'outil write_file)"
+            if nm.startswith(("spawn", "execv", "execl")):
+                return f"appel interdit : {nm}"
+        if isinstance(n, ast.Name) and n.id in ("__builtins__", "__import__", "eval", "exec"):
+            return f"nom interdit : {n.id}"
         if isinstance(n, ast.Attribute) and n.attr in ("write_text", "write_bytes"):
             return "écriture de fichier interdite"
     if not any(isinstance(n, ast.FunctionDef) and n.name == "run" for n in tree.body):
@@ -118,6 +125,8 @@ print("@@OK@@" + json.dumps(str(r)[:1500], ensure_ascii=False))
 
 
 def test_skill(code, args):
+    if re.search(r"\bpyautogui\b", code):   # un essai automatique cliquerait ou taperait pour de vrai sur le PC
+        return True, "non testée : pilote la souris ou le clavier, à essayer devant l'écran"
     with tempfile.TemporaryDirectory() as d:
         src = pathlib.Path(d) / "skill.py"; src.write_text(code, encoding="utf-8")
         run = pathlib.Path(d) / "runner.py"; run.write_text(RUNNER, encoding="utf-8")

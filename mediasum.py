@@ -95,10 +95,23 @@ def media_summarize(source: str, question: str = "", mode: str = "resume"):
     import evolve
     ask = (f"Réponds à cette question à partir de la transcription : {question}" if question else
            "Fais un résumé clair en français : 1 phrase d'idée générale, puis 5 à 10 points clés, puis les actions ou conseils concrets s'il y en a.")
-    chunk = text[:60000]
-    out = evolve._llm(f"{ask}\nTranscription ({label}) :\n{chunk}", 1800, fast=len(chunk) < 12000) or ""
-    more = " (transcription longue : seul le début a été résumé)" if len(text) > 60000 else ""
-    return f"{out.strip()}\n\nTranscription complète : {f}{more}"
+    miss, body = 0, text
+    if len(text) > 14000:   # trop long pour les IA gratuites en une fois : notes par partie, puis synthèse
+        step = max(12000, len(text) // 14 + 1)
+        parts, notes = [text[i:i + step] for i in range(0, len(text), step)], []
+        for i, part in enumerate(parts):
+            n = evolve._llm((f"Relève tout ce qui aide à répondre à « {question} »" if question else "Note les idées, faits, chiffres et conseils importants") +
+                            f", en français, 8 points courts au plus, sans rien inventer. Partie {i + 1}/{len(parts)} :\n{part}", 700, fast=True) or ""
+            miss += not n.strip()
+            notes.append(f"[Partie {i + 1}] {n.strip()}")
+        if miss == len(parts):
+            return f"Résumé impossible pour l'instant (IA indisponibles). Transcription complète : {f}"
+        body = "\n".join(notes)
+    out = (evolve._llm(f"{ask}\nTranscription ({label}) :\n{body}", 1800, fast=False) or "").strip()
+    if not out:
+        return f"Résumé impossible pour l'instant (IA indisponibles). Transcription complète : {f}"
+    more = f" ({miss} partie(s) non résumée(s), IA indisponible)" if miss else ""
+    return f"{out}\n\nTranscription complète : {f}{more}"
 
 
 S = {"type": "string"}

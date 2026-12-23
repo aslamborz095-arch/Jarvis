@@ -55,7 +55,8 @@ def route_plan(origin: str, destination: str, mode: str = "voiture", avoid_highw
     tm = {"driving": "driving", "cycling": "bicycling", "foot": "walking"}[prof]
     g = "https://www.google.com/maps/dir/?api=1&" + urllib.parse.urlencode({"origin": origin, "destination": destination, "travelmode": tm})
     w = f"https://waze.com/ul?ll={b[0]},{b[1]}&navigate=yes"
-    note = " (sans autoroute)" if params.get("exclude") else ""
+    note = " (sans autoroute)" if params.get("exclude") else " (ATTENTION : autoroutes possibles, le serveur ne sait pas les éviter ; active l'option dans Waze)" \
+        if avoid_highways and prof == "driving" else ""
     return (f"{a[2]} → {b[2]} en {mode}{note} : {rt['distance'] / 1000:.0f} km, environ {_dur(rt['duration'])} (hors trafic).\n"
             f"Par : {', '.join(roads[:8]) or 'routes locales'}.\nGoogle Maps : {g}\nWaze : {w}")
 

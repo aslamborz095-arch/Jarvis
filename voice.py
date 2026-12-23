@@ -139,10 +139,36 @@ $s.Speak($env:JARVIS_SAY)
 """
 
 
+import threading
+_VLOCK = threading.Lock()   # une seule voix à la fois (rappel pendant une réponse…)
+_STOPS = [0]
+
+
+def split_speech(text, size=600):
+    """Découpe aux fins de phrase : le lecteur s'arrête à 60 s, un long texte était coupé net."""
+    import re, textwrap
+    out, cur = [], ""
+    for s in re.split(r"(?<=[.!?…:;])\s+", text.strip()):
+        for x in (textwrap.wrap(s, size) if len(s) > size else [s]):
+            if cur and len(cur) + len(x) > size:
+                out.append(cur.strip()); cur = ""
+            cur += x + " "
+    return out + ([cur.strip()] if cur.strip() else [])
+
+
 def speak_local(text, voice=None):
     """Parle sur les haut-parleurs du PC (mot d'éveil). voice : voix précise (ex. en-GB-RyanNeural pour l'interprète)."""
     if not text or os.name != "nt":
         return
+    n = _STOPS[0]
+    with _VLOCK:
+        for part in split_speech(text):
+            if _STOPS[0] != n:   # geste poing : on se tait jusqu'au bout
+                return
+            _play(part, voice)
+
+
+def _play(text, voice=None):
     f = tts(text, voice)
     if f:
         env, script = {**os.environ, "JARVIS_MP3": str(f)}, PS_PLAY
@@ -161,5 +187,6 @@ _PLAY = None
 
 def stop_local():
     """Coupe la voix en cours sur le PC (geste poing)."""
+    _STOPS[0] += 1
     if _PLAY and _PLAY.poll() is None:
         _PLAY.kill()

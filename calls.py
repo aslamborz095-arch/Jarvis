@@ -46,9 +46,14 @@ def _resolve(target):
     if len(num) >= 6 and not re.search(r"[a-zA-Z]", target):
         return num, target
     c = _load()
-    t = target.strip().lower()
-    hit = c.get(t) or next((v for k, v in c.items() if t in k or k in t), None)
-    return (hit, next(k for k, v in c.items() if v == hit)) if hit else (None, target)
+    import toolbox
+    words = lambda s: set(re.findall(r"[a-z0-9]+", toolbox.plain(s))) - {"mon", "ma", "le", "la", "l", "a", "de"}
+    t = words(target)
+    exact = [k for k in c if words(k) == t]
+    near = exact or [k for k in c if t and (t <= words(k) or words(k) <= t)]   # mots entiers : « Paul » n'appelle pas « Pauline »
+    if len(near) == 1:
+        return c[near[0]], near[0]
+    return None, (f"{target} (plusieurs : {', '.join(near)})" if near else target)
 
 
 def call_phone(target: str, app: str = "telephone"):
