@@ -109,8 +109,40 @@ def interpret(text):
     return f"[{to}] {out}"
 
 
+def translate_document(path: str, to: str = "anglais", format: str = "docx"):
+    """Traduit un document entier (PDF, Word, texte, PowerPoint…) par morceaux et crée la version traduite."""
+    import docs, docmaker, evolve, os, pathlib as pl
+    lang = _lang(to)
+    if not lang:
+        return f"Langue inconnue. Disponibles : {', '.join(LANGS)}."
+    src = pl.Path(os.path.expandvars(os.path.expanduser(path.strip().strip('"'))))
+    if not src.exists():
+        return "Document introuvable (find_files pour le chercher)."
+    text = docs.text_of(src) or ""
+    if not text.strip():
+        return "Aucun texte lisible dans ce document (scan ? utilise image_look sur les pages)."
+    paras, chunks, cur = text.split("\n"), [], ""
+    for para in paras:
+        if len(cur) + len(para) > 3500:
+            chunks.append(cur); cur = ""
+        cur += para + "\n"
+    chunks.append(cur)
+    if len(chunks) > 40:
+        return f"Document trop long ({len(text) // 1000} k caractères) : donne-moi des pages précises ou un extrait."
+    out = []
+    for c in chunks:
+        t = evolve._llm(f"Traduis en {lang} ce passage de document, fidèlement, en gardant les titres, listes et paragraphes "
+                        f"(titres en Markdown #). Réponds uniquement avec la traduction.\n\n{c}", 4000, fast=True) or ""
+        if not t.strip():
+            return f"Traduction interrompue (IA indisponible) après {len(out)} morceau(x) sur {len(chunks)}."
+        out.append(t.strip())
+    return docmaker.create_document(f"{src.stem} ({lang})", "\n\n".join(out), format)
+
+
 S = {"type": "string"}
 SPECS = [
+    ("translate_document", "Traduit un document entier (PDF, Word, PowerPoint, texte) dans une langue et crée la version traduite (docx, pdf ou md).",
+     {"type": "object", "properties": {"path": S, "to": S, "format": S}, "required": ["path", "to"]}),
     ("translate_speak", "Traduit un texte dans une langue (anglais, espagnol, russe, arabe, chinois, allemand, turc…) et le dit à voix haute "
      "avec une voix native sur le PC. speak=false : texte seulement.",
      {"type": "object", "properties": {"text": S, "to": S, "speak": {"type": "boolean"}}, "required": ["text", "to"]}),
@@ -118,5 +150,5 @@ SPECS = [
      "chaque phrase entendue est traduite et dite à voix haute, pour parler avec quelqu'un d'une autre langue.",
      {"type": "object", "properties": {"language": S, "on": {"type": "boolean"}}, "required": ["language"]}),
 ]
-FUNCS = {"translate_speak": translate_speak, "interpreter_mode": interpreter_mode}
+FUNCS = {"translate_document": translate_document, "translate_speak": translate_speak, "interpreter_mode": interpreter_mode}
 DANGEROUS = set()

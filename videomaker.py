@@ -106,13 +106,38 @@ def create_video(subject: str, seconds: int = 30, format: str = "story", voice: 
             + f"\nTitre : {title}\n(lien téléphone : /api/doc/Videos/{dest.name})")
 
 
+def screen_record(seconds: int = 30, fps: int = 20):
+    """Filme l'écran du PC (tutoriel, bug à montrer, partie de jeu) en MP4, en arrière-plan."""
+    import os, threading
+    if os.name != "nt":
+        return "Disponible seulement sur le PC Windows."
+    sec = max(3, min(int(seconds or 30), 1800))
+    ff = _ffmpeg()
+    dest = ROOT / "Videos" / f"ecran-{time.strftime('%Y%m%d-%H%M%S')}.mp4"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+    def go():
+        subprocess.run([ff, "-y", "-f", "gdigrab", "-framerate", str(max(5, min(int(fps or 20), 30))), "-i", "desktop", "-t", str(sec),
+                        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+                        "-pix_fmt", "yuv420p", str(dest)], capture_output=True, timeout=sec + 120, creationflags=NOWIN)
+        try:
+            import wake
+            wake.push("notice", text=f"Enregistrement d'écran terminé : {dest.name}")
+        except Exception:
+            pass
+    threading.Thread(target=go, daemon=True).start()
+    return f"Enregistrement de l'écran lancé pour {sec} s → {dest}\n(lien téléphone : /api/doc/Videos/{dest.name})"
+
+
 S = {"type": "string"}
 SPECS = [
+    ("screen_record", "Filme l'écran du PC en vidéo MP4 pendant N secondes (tutoriel, bug, jeu) ; Documents\\Jarvis\\Videos.",
+     {"type": "object", "properties": {"seconds": {"type": "integer"}, "fps": {"type": "integer"}}}),
     ("create_video", "Crée une vidéo courte complète (TikTok, Reels, Shorts, pub, présentation) : script IA, images IA par scène, voix off, "
      "zoom animé, sous-titres incrustés. format = story (vertical 9:16) | portrait | paysage | carre ; seconds 10-90 ; "
      "voice = voix précise facultative ; music = chemin d'un MP3 facultatif. Prend 1 à 5 minutes.",
      {"type": "object", "properties": {"subject": S, "seconds": {"type": "integer"}, "format": S, "voice": S, "music": S},
       "required": ["subject"]}),
 ]
-FUNCS = {"create_video": create_video}
+FUNCS = {"create_video": create_video, "screen_record": screen_record}
 DANGEROUS = set()

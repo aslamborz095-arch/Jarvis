@@ -804,7 +804,8 @@ if __name__ == "__main__":
     __import__("phishing").start()
     __import__("fuites").start()
     __import__("echeances").start()
-    __import__("selftest").start()   # autotest des outils 4 min après une mise à jour
+    __import__("selftest").start()
+    __import__("watchers").start()   # surveillance des pages (prix, stock, changements)   # autotest des outils 4 min après une mise à jour
     __import__("logement").start()
     __import__("emploi").start()
     __import__("placements").start()

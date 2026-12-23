@@ -92,7 +92,14 @@ def _tests(tmp):
         assert shopping.PRICE.findall("1 299,00 €")
         return "prix reconnus"
 
-    return [tools_import, reminders, images, pdf_qr, ffmpeg, video_cut, translate, devices, media, shopping]
+    def daily_tools():
+        import pctools, watchers, money
+        assert len(pctools.password_generate(16).split()[0]) == 16
+        assert "Aperçu" in pctools.organize_folder(str(tmp))
+        assert watchers._num("1 299,00") == 1299.0 and money._cat("plein essence", "") == "essence"
+        return "mots de passe, rangement, budget, surveillance"
+
+    return [tools_import, reminders, images, pdf_qr, ffmpeg, video_cut, translate, devices, media, shopping, daily_tools]
 
 
 def run():
