@@ -84,7 +84,7 @@ def finish():
         cfg["moteur"] = "groq"
     best = "en ligne (Groq)" if cfg.get("moteur") else "sur le PC (Parakeet)"
     err = float(np.mean(g)) if cfg.get("moteur") else ep
-    avis.insert(0, f"Réveil reconnu {sum(x['nom'] or x['score'] >= cfg.get('confiance', 0.85) for x in rev)} fois sur 3. Moteur choisi : {best}, {round(100 * (1 - err))} % des mots justes.")
+    avis.insert(0, f"Réveil reconnu {sum(x['nom'] or x['score'] >= cfg.get('confiance', 2) for x in rev)} fois sur 3. Moteur choisi : {best}, {round(100 * (1 - err))} % des mots justes.")
     ok = err < 0.35 and (heard >= 2 or "confiance" in cfg)
     if not ok:
         avis.append("Résultat insuffisant : essaie un autre micro ou parle plus près. Réglages quand même enregistrés.")

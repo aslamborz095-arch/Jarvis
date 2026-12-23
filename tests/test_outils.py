@@ -364,6 +364,20 @@ def test_micro_et_langue():
         wake.load_settings = garde
 
 
+def test_reveil_verifie_meme_score_eleve():
+    import wake, stt
+    garde, wav = stt.online, wake._save_wav
+    wake._save_wav = lambda s: "x"
+    try:
+        stt.online = lambda p, fail="": "Okay."
+        assert wake.named(.94, "Okay.", []) == (False, "Okay.")               # cas réel du 23/12 à 16:52
+        assert wake.named(.3, "Hey Jarvis", [])[0] and not wake.named(.45, "What?", [])[0]
+        stt.online = lambda p, fail="": "Hey Jarvis."; assert wake.named(.6, "Okay.", [])[0]
+        stt.online = lambda p, fail="": fail; assert wake.named(.94, "", [])[0] and not wake.named(.6, "", [])[0]
+    finally:
+        stt.online, wake._save_wav = garde, wav
+
+
 def test_parametre_oublie():
     import tools, repair, projects
     vus, vrai = [], repair.capture
