@@ -293,6 +293,7 @@ def system_prompt():
 
 
 GROUPS = {
+    "3d": (("3d", "stl", "imprim", "bambu", "modele", "modèle", "piece", "pièce", "support"), lambda n: n == "create_3d_model"),
     "trajets": (("itineraire", "itinéraire", "trajet", "route", "combien de temps pour aller", "km", "balade", "autour de", "pres de",
                  "près de", "station", "garage", "pharmacie", "restaurant", "aller a", "aller à"), lambda n: n in ("route_plan", "place_search")),
     "appels": (("appelle", "appeler", "appel ", "téléphone à", "telephone a", "contact", "numero", "numéro", "whatsapp"),
