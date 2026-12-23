@@ -296,6 +296,8 @@ GROUPS = {
     "video": (("video", "vidéo", "tiktok", "reel", "short", "clip", "montage", "youtube", "youtu.be", "podcast", "audio", "enregistrement",
                "memo vocal", "mémo vocal", "transcri", "reunion", "réunion"),
               lambda n: n in ("create_video", "generate_image", "media_summarize")),
+    "retouche": (("image", "photo", "detour", "détour", "fond", "redimension", "recadr", "filigrane", "compress", "logo", "miniature"),
+                 lambda n: n in ("image_edit", "generate_image", "image_look")),
     "traduction": (("tradui", "traduction", "interprete", "interprète", "en anglais", "en espagnol", "en russe", "en arabe", "en allemand",
                     "en chinois", "en turc", "en italien", "dis-le en", "comment on dit"),
                    lambda n: n in ("translate_speak", "interpreter_mode")),
