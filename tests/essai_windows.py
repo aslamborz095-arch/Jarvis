@@ -182,7 +182,7 @@ def ecoute():
         time.sleep(len(a) / 16000 + attendre)
         while wake.STATE["busy"]:
             time.sleep(0.5)
-        print(f"   {nom} → reçu {recu}, carillons {len(sons)}, dit {dits}, fausses alertes {wake.STATE.get('false', 0)}", flush=True)
+        print(f"   {nom} → reçu {recu}, carillons {len(sons)}, dit {dits}, fausses alertes {wake.STATE.get('false', 0)} {wake.STATE.get('false_text', '')!r}", flush=True)
         return " ".join(recu).lower()
     t = time.time()
     while stt.PARA["busy"] and time.time() - t < 400:
