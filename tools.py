@@ -250,7 +250,7 @@ SPECS = [
     ("read_file", "Lit un fichier (texte, PDF, Word, Excel, PowerPoint) ; un dossier renvoie son contenu.", _p({"path": S})),
     ("write_file", "Crée ou remplace un fichier texte.", _p({"path": S, "content": S})),
     ("list_dir", "Liste un dossier.", _p({"path": S})),
-    ("system_status", "Heure, CPU, RAM, disque, batterie.", _p({}, [])),
+    ("system_status", "État du PC : processeur (CPU), mémoire (RAM), disque, batterie, heure.", _p({}, [])),
     ("web_search", "Recherche sur internet.", _p({"query": S})),
     ("fetch_url", "Lit le texte d'une page web.", _p({"url": S})),
     ("keyboard", "Tape du texte et/ou un raccourci clavier dans la fenêtre active.", _p({"text": S, "hotkey": S}, [])),

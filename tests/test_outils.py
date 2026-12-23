@@ -134,6 +134,69 @@ def test_mission_sans_quota():
         brain.delegate, _, missions._plan, missions._push, metrics.record_role = garde
 
 
+def test_instantane():
+    import instant, pctools, media, proactive, routines, habits, phone
+    from datetime import datetime as D
+    faits = []
+    garde = pctools.pc_settings, media.media_control, phone.status
+    pctools.pc_settings = lambda a, v="": faits.append((a, v)) or f"{a} {v}."
+    media.media_control = lambda a, d="pc": faits.append((a, d))
+    phone.status = lambda: {"connected": True}
+    proactive.REM, routines.FILE, habits.FILE = TMP / "rem.json", TMP / "rout.json", TMP / "hab2.json"
+    try:
+        assert instant.answer("Baisse la luminosité à 30 et verrouille le PC") and faits == [("luminosite", "30"), ("verrouiller", "")]
+        faits.clear()
+        assert instant.answer("Verrouille le PC et envoie un mail à Paul") is None and not faits      # rien à moitié
+        assert instant.answer("Mets la musique suivante sur mon téléphone") and faits == [("suivant", "telephone")]
+        assert "Rappel" in instant.answer("Rappelle-moi lundi à 9h de payer le loyer")
+        d = D.fromisoformat(proactive._load()[-1]["when"]); assert d.weekday() == 0 and d > D.now() and (d - D.now()).days < 7 and d.hour == 9
+        instant.answer("Rappelle-moi demain soir à 8h d'appeler Léa"); assert D.fromisoformat(proactive._load()[-1]["when"]).hour == 20
+        assert "Routine" in instant.answer("Tous les matins à 7h fais-moi le briefing") and routines._read()[-1]["time"] == "07:00"
+        assert "Routine" in instant.answer("Donne-moi la météo du lundi au vendredi à 6h30") and routines._read()[-1]["days"] == [0, 1, 2, 3, 4]
+        n = len(routines._read())
+        for q in ("Pourquoi tu te réveilles tous les jours à 9h ?", "Je travaille tous les soirs à 21h", "Tous les jours à 9h", "Rappelle-moi de boire tous les jours à 9h"):
+            assert instant.answer(q) is None, q
+        assert len(routines._read()) == n
+        assert "sport" in instant.answer("Coche ma séance de sport")
+    finally:
+        pctools.pc_settings, media.media_control, phone.status = garde
+
+
+def test_numero_invente():
+    import brain, calls, tools
+    calls._load = lambda: {"maman": "+33711223344"}
+    st = {"messages": [{"role": "user", "content": "Appelle maman, sinon le 06 98 76 54 32, ou écris à paul@ex.fr"}, {"role": "assistant", "content": "0612345678"}]}
+    ko = lambda n, **a: bool(brain.invented(st, {"name": n, "args": a}))
+    assert ko("phone_dial", number="0612345678") and ko("call_phone", target="06 12 34 56 78") and ko("gmail_send", to="maman@gmail.com")
+    assert not ko("phone_dial", number="maman") and not ko("phone_dial", number="+33698765432") and not ko("phone_sms", number="0711223344") and not ko("gmail_send", to="paul@ex.fr")
+    assert brain.CLAIM.search("Le briefing est maintenant programmé pour 7h") and brain.CLAIM.search("La musique suivante a été mise") and not brain.CLAIM.search("La capitale de la Suisse est Berne.")
+
+
+def test_local_honnete():
+    """Le petit modèle annonce une action sans outil : relancé une fois, sinon Jarvis avoue."""
+    import brain, tools
+    dit = []
+    class C:
+        def post(s, *a, json=None, **k):
+            dit.append(json); m = rep.pop(0) if rep else {"role": "assistant", "content": "C'est fait."}
+            return types.SimpleNamespace(json=lambda: {"message": m})
+    garde = brain.local_http, brain.ollama_ok, brain.chain, brain.learn, brain.save_history, brain._measure, tools.execute
+    brain.local_http, brain.ollama_ok, brain.chain = lambda: C(), lambda *a: True, lambda l="": ["ollama"]
+    brain.learn = brain.save_history = brain._measure = lambda *a, **k: None
+    tools.execute = lambda n, a: "Tâche ajoutée"
+    txt = lambda t: {"role": "assistant", "content": t}
+    outil = {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "task_add", "arguments": {"text": "pain"}}}]}
+    try:
+        rep = [txt("La tâche a été ajoutée."), txt("La tâche a bien été ajoutée.")]
+        assert "pas réussi" in brain.ask("note du pain dans mes tâches")["reply"] and len(dit) == 2
+        rep = [txt(""), outil, txt("La tâche a été ajoutée.")]
+        assert "ajoutée" in brain.ask("note du pain dans mes tâches")["reply"]
+        rep = [txt("Berne.")]; dit.clear()
+        assert brain.ask("capitale de la suisse")["reply"] == "Berne." and len(dit) == 1
+    finally:
+        brain.local_http, brain.ollama_ok, brain.chain, brain.learn, brain.save_history, brain._measure, tools.execute = garde
+
+
 def test_mise_a_jour():
     """Installe seulement une version essayée ; jamais pendant un travail en cours."""
     import io, os, updater, zipfile, habits

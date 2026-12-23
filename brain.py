@@ -340,8 +340,8 @@ GROUPS = {
                 lambda n: n.startswith("project_") or n in ("anticipate_now", "bilan_now")),
     "missions": (("mission", "routine", "chaque", "tous les", "programme", "objectif", "arriere-plan", "arriere plan", "suivre", "organise", "prepare"),
                  lambda n: n.startswith(("mission_", "routine_"))),
-    "sante": (("sante", "diagnostic", "lent", "ram", "memoire vive", "disque", "bug", "plante", "marche pas", "probleme"),
-              lambda n: n == "health_check"),
+    "sante": (("sante", "diagnostic", "processeur", "lent", "ram", "memoire vive", "disque", "bug", "plante", "marche pas", "probleme"),
+              lambda n: n in ("health_check", "system_status")),
     "evolve": (("evolu", "amelior", "ameliore", "competence", "apprend", "progress"),
                lambda n: n.startswith("evol")),
     # anciens outils « toujours envoyés » : chargés seulement quand la demande en parle
@@ -407,8 +407,40 @@ def select_tools(messages, extra=(), local=False):
     return toolbox.select(messages, tools.SPECS, GROUPS, extra, local) + [MORE_TOOLS]
 
 
+CALLS = {"phone_dial": "number", "phone_sms": "number", "call_phone": "target", "gmail_send": "to"}
+
+
+def invented(st, c):
+    """Numéro ou adresse mail que personne n'a donné (ni l'utilisateur, ni un contact, ni un résultat d'outil) → message de refus.
+    Vu au banc d'essai : « appelle maman » → le modèle local composait 06 12 34 56 78."""
+    key = CALLS.get(c["name"])
+    v = str((c.get("args") or {}).get(key) or "") if key else ""
+    if not v:
+        return ""
+    known = " ".join(str(m.get("content") or "") for m in st["messages"] if m.get("role") != "assistant") + " " + \
+        " ".join(n.get("note", "") for n in tools.load_notes())
+    try:
+        import calls
+        known += " " + " ".join(calls._load().values())
+    except Exception:
+        pass
+    if key == "to":
+        bad = [a for a in re.findall(r"[\w.+-]+@[\w.-]+", v) if a.lower() not in known.lower()]
+    else:
+        d = re.sub(r"\D", "", v)
+        bad = [v] if len(d) >= 6 and d[-9:] not in re.sub(r"[\s.\-()/]", "", known) else []
+    if not bad:
+        return ""
+    return (f"Refusé : {bad[0]} n'a été donné par personne. N'invente jamais un numéro ou une adresse : donne le nom du contact à l'outil, "
+            "ou demande le numéro à l'utilisateur.")
+
+
 def _exec(st, c):
     """Exécute un outil ; « plus_d_outils » ajoute les outils proches du besoin pour la suite de la demande."""
+    no = invented(st, c)
+    if no:
+        return no
+    st.setdefault("ran", []).append(c["name"])
     if c["name"] == "plus_d_outils":
         return toolbox.more(str((c["args"] or {}).get("besoin", "")), tools.SPECS, st)
     return tools.execute(c["name"], c["args"])
@@ -447,6 +479,11 @@ def local_prompt():
             "sans markdown : tes réponses sont lues à voix haute. Pour agir, appelle l'outil adapté ; s'il manque, appelle plus_d_outils "
             "avec le besoin. N'invente jamais un résultat : dis-le si tu ne sais pas ou si internet est nécessaire. "
             f"Ce que tu sais de lui :\n{notes}")
+
+
+CLAIM = re.compile(r"\b(?:a|ont|est|sont) (?:bien |maintenant |désormais |donc )*(?:été )?(?:\w+ment )?(?:ajouté|lancé|envoyé|enregistré|programmé|créé|mis|démarré|"
+                   r"initié|ouvert|activé|désactivé|réglé|coupé|modifié|supprimé|arrêté|stoppé|coché|noté|mémorisé)|\bc'est fait\b|"
+                   r"\bj'ai (?:bien |maintenant )*(?:ajouté|lancé|envoyé|enregistré|programmé|créé|mis|démarré|ouvert|activé|réglé|coupé|supprimé|arrêté|coché|noté)", re.I)
 
 
 def _call_model(st):
@@ -508,6 +545,19 @@ def _call_model(st):
         calls = [{"id": uuid.uuid4().hex, "name": c["function"]["name"],
                   "args": c["function"].get("arguments") or {}} for c in msg.get("tool_calls") or []]
         text = (msg.get("content") or "").strip()
+        if not calls and not st.get("nudged"):   # petit modèle : réponse vide ou action annoncée sans l'avoir faite → un 2e essai
+            did = set(st.get("ran", [])) - {"recall", "web_search", "plus_d_outils"}
+            if not text or (CLAIM.search(text) and not did and local_model() != MUSE_MODEL):
+                st["nudged"] = True
+                if st.pop("streamed", False):
+                    emit({"t": "reset"})
+                st["messages"].append({"role": "user", "content": "Tu n'as utilisé aucun outil, donc rien n'est fait. Si la demande est une action, "
+                                       "appelle maintenant l'outil adapté (ou plus_d_outils avec le besoin). Sinon, réponds simplement."})
+                return _call_model(st)
+        elif not calls and CLAIM.search(text or "") and not (set(st.get("ran", [])) - {"recall", "web_search", "plus_d_outils"}):
+            if st.pop("streamed", False):
+                emit({"t": "reset"})
+            text = "Je n'ai pas réussi à le faire avec mon cerveau local, monsieur. Reformulez, ou réessayez quand les IA en ligne seront disponibles."
     st["queue"], st["results"] = calls, []
     if calls and st.pop("streamed", False):
         emit({"t": "reset"})   # le texte affiché n'était qu'un préambule avant des outils
@@ -538,7 +588,7 @@ def _loop(st):
             st["queue"] = []
         while st["queue"]:
             c = st["queue"][0]
-            if CONFIRM and c["name"] in tools.DANGEROUS and not c.get("approved"):
+            if CONFIRM and c["name"] in tools.DANGEROUS and not c.get("approved") and not invented(st, c):
                 pid = uuid.uuid4().hex[:10]
                 PENDING[pid] = st
                 return {"confirm": {"id": pid, "tool": c["name"], "args": c["args"]},

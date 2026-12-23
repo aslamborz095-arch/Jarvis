@@ -193,7 +193,8 @@ def password_generate(length: int = 20, kind: str = "mot de passe"):
 S = {"type": "string"}
 SPECS = [
     ("pc_settings", "Réglages du PC : volume (value 0-100), muet, son, luminosite, verrouiller, ecran_off, wifi_on, wifi_off, economie, performance.",
-     {"type": "object", "properties": {"action": S, "value": S}, "required": ["action"]}),
+     {"type": "object", "properties": {"action": {"type": "string", "enum": ["volume", "muet", "son", "luminosite", "verrouiller", "ecran_off",
+      "wifi_on", "wifi_off", "economie", "performance", "annuler"]}, "value": S}, "required": ["action"]}),
     ("pc_power", "Alimentation du PC : veille, eteindre / redemarrer (value = minutes, défaut 1), annuler (un arrêt programmé), corbeille (vider).",
      {"type": "object", "properties": {"action": S, "value": S}, "required": ["action"]}),
     ("clipboard", "Lit (action=lire) ou remplit (action=ecrire, text) le presse-papiers du PC.",

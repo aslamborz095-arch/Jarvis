@@ -3,7 +3,8 @@ import os, pathlib, sys, time, json
 if not os.getenv("GITHUB_ACTIONS"):
     sys.exit("Réservé au serveur d'essai GitHub.")
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
-import brain, tools
+import brain, tools, fastpath
+fastpath.answer = lambda m: None   # on teste le modèle, pas les commandes instantanées
 brain.learn = brain._measure = lambda *a, **k: None
 brain.save_history = lambda: None
 brain.chain = lambda lvl="": ["ollama"]

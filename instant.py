@@ -66,8 +66,9 @@ def _calc(m):
         return None
 
 
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 WHEN = (r"(?:dans (?P<n>\d{1,3}) ?(?P<u>minutes?|min|mn|heures?|h)(?: ?(?P<x>\d{1,2}|et demie)(?: ?(?:minutes?|min))?)?"
-        r"|(?P<dem>demain )?a (?P<hh>\d{1,2}) ?(?:h|:|heures?) ?(?P<mm>\d{2})?(?P<dem2> demain)?)")
+        r"|(?P<dem>demain (?:matin |soir )?|ce soir |(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: matin| soir| prochain)? )?a (?P<hh>\d{1,2}) ?(?:h|:|heures?) ?(?P<mm>\d{2})?(?P<dem2> demain)?)")
 # un mot de date ou de répétition en plus : trop subtil, l'IA s'en charge
 HARD = re.compile(r"\b(chaque|tous|toutes|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaines?|mois|matin|midi|soir|nuit|jours?|apres|avant|quand|demain|telephone)\b|\d ?h\b|\d ?(min|heures?)\b")
 
@@ -92,8 +93,18 @@ def _remind(m):
         hh, mm = int(g["hh"]), int(g["mm"] or 0)
         if hh > 23 or mm > 59:
             return None
+        day = (g["dem"] or "").strip()
+        if day.endswith("soir") and hh < 12:
+            hh += 12
         dt = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
-        if g["dem"] or g["dem2"] or dt <= now:
+        if day.split(" ")[0] in JOURS:
+            dt += datetime.timedelta(days=(JOURS.index(day.split(" ")[0]) - now.weekday()) % 7)
+            if dt <= now:
+                dt += datetime.timedelta(days=7)
+        elif day == "ce soir":
+            if dt <= now:
+                return None
+        elif day or g["dem2"] or dt <= now:
             dt += datetime.timedelta(days=1)
     return proactive.remind(_orig(m, text), dt.isoformat(timespec="minutes"))
 
@@ -108,6 +119,31 @@ def _orig(m, text):
     return raw[i:i + len(text)] if i >= 0 and len(toolbox.plain(raw)) == len(raw) else text
 
 
+def _routine(m):
+    import routines
+    when, goal = (m.group("w1") or m.group("w2")), (m.group("g1") or m.group("g2"))
+    if not routines.parse(when) or re.search(r"\b(chaque|tous|toutes|sauf|jusqu)", goal) or not re.match(
+            r"(?:fais|donne|dis|envoie|lance|prepare|resume|lis|verifie|cherche|ouvre|mets|affiche|montre|regarde|raconte|analyse|surveille|cree|ecris)\b", goal):
+        return None
+    r = routines.routine_add(_orig(m, goal), when)
+    return r if r.startswith("Routine") else None
+
+
+def _habit(m):
+    import habits
+    return habits.habit_check(m.group("h"))
+
+
+def _phone(action, say):
+    def go(m):
+        import phone, media
+        if not phone.status().get("connected"):
+            return "Le téléphone n'est pas relié pour l'instant, monsieur."
+        media.media_control(action, "telephone")
+        return say
+    return go
+
+
 def _weather(m):
     import proactive
     return proactive.weather() or None
@@ -118,6 +154,9 @@ def _reminders(m):
     return proactive.reminders_list()
 
 
+DAYS = "(?:" + "|".join(JOURS) + ")"
+HEURE = r"a (?:\d{1,2} ?(?:h|:) ?(?:\d{2})?|midi)"
+EACH = (rf"(?:(?:tous les (?:jours|matins|midis|soirs|{DAYS}s?(?: et {DAYS}s?)?)|chaque (?:jour|matin|midi|soir|{DAYS})|en semaine|du {DAYS} au {DAYS}|le week-end) {HEURE})")
 SON = r"(?:le |du )?(?:son|volume)"
 RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f in [
     (rf"(?:(?:mets|met|regle|baisse|monte|passe) )?{SON}(?: du pc)? (?:a |sur )?(?P<n>\d{{1,3}}) ?%?", _pc("volume", "n")),
@@ -125,18 +164,23 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (rf"(?:baisse|diminue)(?: un peu)? {SON}(?: un peu)?|moins fort", _media("volume-", "Volume baissé.")),
     (rf"coupe {SON}|mets en muet|muet", _pc("muet")),
     (rf"(?:remets|remet|retablis|reactive) {SON}", _pc("son")),
-    (r"(?:mets |met |regle )?(?:la )?luminosite (?:a |sur )?(?P<n>\d{1,3}) ?%?", _pc("luminosite", "n")),
+    (r"(?:mets |met |regle |baisse |monte |passe )?(?:la )?luminosite (?:a |sur )?(?P<n>\d{1,3}) ?%?", _pc("luminosite", "n")),
     (r"verrouille (?:le pc|l'ordinateur|l'ordi|la session)", _pc("verrouiller")),
     (r"eteins l'ecran", _pc("ecran_off")),
     (r"annule l'(?:arret|extinction)(?: du pc)?", _pc("annuler")),
     (r"(?:musique|chanson|morceau|titre) suivante?|(?:passe|mets) (?:a )?la (?:musique|chanson) suivante", _media("suivant", "Morceau suivant.")),
     (r"(?:musique|chanson|morceau|titre) precedente?", _media("precedent", "Morceau précédent.")),
+    (r"(?:mets |passe (?:a )?)?(?:la )?(?:musique|chanson) suivante sur (?:mon|le) telephone", _phone("suivant", "Morceau suivant sur le téléphone.")),
+    (r"mets (?:la )?musique (?:du|de mon|sur mon|sur le) telephone (?:en|sur) pause|mets (?:la )?musique en pause sur (?:mon|le) telephone", _phone("pause", "C'est fait, monsieur.")),
+    (rf"(?P<w1>{EACH}) (?P<g1>.{{4,200}}?)|(?P<g2>.{{4,200}}?) (?P<w2>{EACH})", _routine),
+    (r"coche (?:ma |mon |mes |la |le |l'habitude )(?:seance de |habitude )?(?P<h>[a-z' -]{3,30})", _habit),
     (r"mets (?:la )?(?:musique|spotify) (?:en|sur) pause|(?:remets|relance) la musique", _media("pause", "C'est fait, monsieur.")),
     (rf"rappelle[- ]?moi (?:{WHEN}) (?:de |d'|que )?(?P<t1>.{{3,120}}?)", _remind),
     (r"(?:mes|les) rappels|(?:quels sont|liste) (?:mes|les) rappels", _reminders),
     (r"(?:(?:combien|ca) (?:font|fait|vaut)|calcule|c'est combien) (?P<e>[\d(][^a-wyz]*(?:(?:fois|plus|moins|multiplie par|divise par|de|sur)[^a-wyz]+)*)", _calc),
     (r"(?:quel temps (?:fait-il|fait il|il fait)|(?:quelle est )?la meteo|meteo)(?: aujourd'hui| du jour)?", _weather),
 ]]
+SIMPLE = RULES[:11]   # réglages sans ambiguïté, seuls permis dans un ordre double
 # même rappel dans l'autre ordre : « rappelle-moi d'appeler le garage demain à 9h »
 RULES.append((re.compile("^" + PRE + r"rappelle[- ]?moi (?:de |d'|que )(?P<t2>.{3,120}?) (?:" + WHEN + ")" + POST + "$"), _remind))
 
@@ -145,6 +189,11 @@ def answer(message):
     if len(message) > 220:
         return None
     m0 = _norm(message)
+    parts = re.split(r" (?:et|puis|et puis|ensuite) ", re.sub("^" + PRE, "", m0))
+    if len(parts) in (2, 3):   # « baisse la luminosité à 30 et verrouille le PC » : seulement si CHAQUE ordre est un réglage reconnu
+        todo = [next(((f, m) for rx, f in SIMPLE for m in [rx.match(p)] if m), None) for p in parts]
+        if all(todo):
+            return " ".join(str(f(m)) for f, m in todo)
     for rx, f in RULES:
         m = rx.match(m0)
         if m:

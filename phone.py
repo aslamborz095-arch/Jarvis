@@ -225,12 +225,25 @@ def phone_url(url: str):
     return f"Ouvert sur le téléphone : {url}"
 
 
+def _num(number):
+    """Numéro, ou nom d'un contact enregistré. None si inconnu."""
+    import calls
+    num, who = calls._resolve(str(number))
+    return num, who
+
+
 def phone_dial(number: str):
+    number, who = _num(number)
+    if not number:
+        return f"Numéro inconnu pour « {who} ». Demande-le à l'utilisateur (contact_save pour l'enregistrer)."
     sh(f"am start -a android.intent.action.DIAL -d tel:{re.sub(r'[^0-9+]', '', number)}")
     return "Numéro composé sur le téléphone (appuie sur Appeler)."
 
 
 def phone_sms(number: str, text: str):
+    number, who = _num(number)
+    if not number:
+        return f"Numéro inconnu pour « {who} ». Demande-le à l'utilisateur (contact_save pour l'enregistrer)."
     body = text.replace("'", "’")
     sh(f"am start -a android.intent.action.SENDTO -d sms:{re.sub(r'[^0-9+]', '', number)} --es sms_body '{body}'")
     return "SMS prêt sur le téléphone (appuie sur Envoyer)."
@@ -291,8 +304,8 @@ SPECS = [
     ("phone_key", "Touche système du téléphone : accueil, retour, recents, entree, volume+, volume-, veille, play.", _p({"key": S})),
     ("phone_swipe", "Fait glisser l'écran : haut, bas, gauche, droite.", _p({"direction": S})),
     ("phone_url", "Ouvre un lien sur le téléphone.", _p({"url": S})),
-    ("phone_dial", "Compose un numéro sur le téléphone.", _p({"number": S})),
-    ("phone_sms", "Prépare un SMS sur le téléphone.", _p({"number": S, "text": S})),
+    ("phone_dial", "Compose un numéro sur le téléphone. number = numéro donné par l'utilisateur, ou nom d'un contact enregistré.", _p({"number": S})),
+    ("phone_sms", "Prépare un SMS sur le téléphone. number = numéro donné par l'utilisateur, ou nom d'un contact enregistré.", _p({"number": S, "text": S})),
     ("phone_notifications", "Lit les notifications du téléphone.", _p({}, [])),
     ("phone_notify", "Affiche une notification sur le téléphone de l'utilisateur.", _p({"text": S, "title": S}, ["text"])),
     ("phone_shell", "Commande shell Android (adb shell).", _p({"command": S})),
