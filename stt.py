@@ -203,24 +203,26 @@ def foreign(t):
     return e >= 2 and e > f
 
 
-def online(path):
-    """Avis du grand modèle en ligne, sans amorce ; « » s'il est indisponible."""
+def online(path, fail=""):
+    """Avis du grand modèle en ligne, sans amorce ; `fail` s'il est indisponible."""
     try:
-        return clean(_groq(path, False))
+        t = _groq(path, False)
+        return fail if t is None else clean(t)
     except Exception:
-        return ""
+        return fail
 
 
 def transcribe(path, prompt=True, noisy=False, vad=True):
     """Texte dit dans le fichier ; « » si personne ne parle ou si c'est incompréhensible (jamais de phrase inventée).
     noisy : pièce bruyante, le grand modèle en ligne passe d'abord."""
-    para = None
+    para, LAST["foreign"] = None, False
     try:
         audio = load_audio(path)
         if vad and not has_speech(audio):
             return ""
         if LANG:                      # interprète et vidéos (toutes langues) : Whisper
             para = clean(_para(audio))
+            LAST["foreign"] = foreign(para or "")
             if para and not noisy and not foreign(para):
                 LAST["engine"] = "parakeet"
                 return para

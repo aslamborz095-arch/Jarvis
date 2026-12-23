@@ -314,7 +314,7 @@ def _handle(q, noise, seg=None, sure=False, first=""):
             push("state", state="thinking")
             text = _hear(frames, noise)
             trace("suite", text)
-            if not text or HALLU.search(text) or len(text) < 3 or STOP.search(text):
+            if not text or HALLU.search(text) or len(text) < 3 or STOP.search(text) or stt.LAST.get("foreign"):   # autre langue : discussion dans la pièce
                 break
         push("state", state="idle")
     finally:
@@ -419,13 +419,13 @@ def fix_mic():
     STATE["mic_fix"] = " ; ".join(done)
 
 
-SET = {"seuil": THRESHOLD, "confiance": 0.85, "moteur": "parakeet"}   # réglés par /micro (mictest.py)
+SET = {"seuil": THRESHOLD, "confiance": 2.0, "moteur": "parakeet"}   # réglés par /micro (mictest.py)
 _TAP = {"on": False, "chunks": [], "score": 0.0}
 
 
 def load_settings():
     import json, pathlib
-    SET.update(seuil=THRESHOLD, confiance=0.85, moteur="parakeet")
+    SET.update(seuil=THRESHOLD, confiance=2.0, moteur="parakeet")   # 2.0 : toujours vérifié, sauf si /micro a mesuré mieux
     try:
         d = json.loads((pathlib.Path(__file__).parent / "data" / "voix_reglage.json").read_text(encoding="utf-8"))
         SET.update({k: d[k] for k in SET if k in d})
@@ -450,6 +450,18 @@ def limiter(c, gain, lim):
     lim = min(26000.0 / pk, lim * 1.06)
     g = max(min(gain, lim), 0.05)
     return (np.clip(c.astype(np.float32) * g, -32768, 32767).astype(np.int16) if abs(g - 1) > 0.05 else c), lim
+
+
+def named(score, said, seg):
+    """Le nom a-t-il vraiment été dit ? → (oui/non, avis du grand modèle). Un score élevé ne suffit pas : 0,94 obtenu sur « Okay. »"""
+    if HINT.search(said or ""):
+        return True, ""
+    if score < 0.5:
+        return False, ""
+    big = stt.online(_save_wav(seg), None)
+    if big is None:                       # hors ligne : seul un score très élevé passe
+        return score >= 0.85, ""
+    return bool(HINT.search(big)), big
 
 
 def _run():
@@ -531,13 +543,13 @@ def _run():
                 more = [q.get() for _ in range(5)]            # 0,4 s de plus : le détecteur réagit avant la fin du mot
                 seg = ring + more
                 said = stt.quick(np.concatenate(seg))
-                big = "" if HINT.search(said) or score < 0.5 else stt.online(_save_wav(seg))   # doute sérieux : avis du grand modèle
-                if not HINT.search(said) and not HINT.search(big):
+                ok, big = named(score, said, seg)
+                if not ok:
                     trace("1er détecteur ignoré", said, score=round(float(score), 2), grand=big)
                     model.reset(); hold = time.time() + 1.5
                     burst, quiet = (burst + [raw] + seg[-5:] if burst else []), 0   # le 2e détecteur garde sa chance sur la phrase entière
                     continue
-                said = said if HINT.search(said) else big
+                said = said if HINT.search(said) else big or said
             if score >= SET["seuil"]:
                 trace("1er détecteur", score=round(float(score), 2))
                 _handle(q, noise, seg, True, said)            # l'extrait est transmis : la commande peut avoir déjà commencé

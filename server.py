@@ -7,6 +7,12 @@ import os, sys, pathlib, tempfile
 if sys.stdout is None or sys.stderr is None:
     _log = open(pathlib.Path(__file__).parent / "jarvis.log", "a", encoding="utf-8")
     sys.stdout = sys.stderr = _log
+else:                       # après un redémarrage, la sortie héritée est en cp1252 : accents illisibles dans le journal
+    for _s in (sys.stdout, sys.stderr):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
 
 import safefile
 safefile.repair()     # avant tout chargement : un fichier abîmé par une coupure est remis en état
