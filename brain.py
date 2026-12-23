@@ -2,7 +2,7 @@
 import json, os, re, socket, uuid, datetime
 
 import httpx
-import tools, providers
+import tools, providers, toolbox
 
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
@@ -299,7 +299,8 @@ GROUPS = {
               lambda n: n.startswith("audiobook")),
     "camera": (("webcam", "camera", "caméra", "surveille la piece", "surveille la pièce", "mouvement", "intrus", "photo de moi"),
                lambda n: n.startswith("camera_")),
-    "habitudes": (("habitude", "serie", "série", "pomodoro", "concentration", "focus", "j'ai fait mon", "coche"),
+    "connecteurs": (("mcp", "connecteur", "notion", "github", "n8n", "home assistant", "branche"), lambda n: n in ("mcp_add", "mcp_remove", "mcp_list")),
+    "habitudes": (("habitude", "serie", "série", "pomodoro", "concentration", "focus", "j'ai fait m", "coche"),
                   lambda n: n.startswith(("habit", "focus_"))),
     "pc": (("volume", "son ", "muet", "luminosit", "verrouille", "veille", "eteins le pc", "éteins le pc", "redemarre", "redémarre",
             "wifi", "corbeille", "presse-papier", "copie", "colle", "range", "ranger", "telechargement", "téléchargement", "zip", "sauvegarde",
@@ -332,7 +333,7 @@ GROUPS = {
               lambda n: n.startswith("phone_")),
     "google": (("mail", "courrier", "agenda", "rendez", "rdv", "calendrier", "evenement", "reunion", "brouillon"),
                lambda n: n.startswith(("gmail_", "calendar_"))),
-    "media": (("musique", "spotify", "chanson", "volume", "pause", "lecture", "suivant", "precedent", "morceau", "titre", "artiste", "playlist", "son "),
+    "media": (("musique", "mets du ", "mets de la ", "mets-moi ", "ecouter", "spotify", "chanson", "volume", "pause", "lecture", "suivant", "precedent", "morceau", "titre", "artiste", "playlist", "son "),
               lambda n: n in ("media_control", "music_search")),
     "projets": (("projet", "bilan", "journee", "avance", "reprend", "ou en est", "anticip", "prevoi", "propose"),
                 lambda n: n.startswith("project_") or n in ("anticipate_now", "bilan_now")),
@@ -390,9 +391,9 @@ GROUPS = {
                  lambda n: n == "run_command"),
 }
 
-MORE_TOOLS = ("plus_d_outils", "Si l'outil nécessaire n'est pas dans ta liste (fichiers, écran, clavier/souris, tâches, rappels, "
-              "compétences, commandes, téléphone, mails, agenda, missions…), appelle ceci : tous les outils te seront donnés.",
-              {"type": "object", "properties": {}, "required": []})
+MORE_TOOLS = ("plus_d_outils", "S'il te manque un outil, appelle ceci en décrivant le besoin en quelques mots (ex. « envoyer un mail », "
+              "« volume du PC », « tâches et rappels », « téléphone ») : les outils adaptés te seront ajoutés.",
+              {"type": "object", "properties": {"besoin": {"type": "string"}}, "required": ["besoin"]})
 
 
 def _plain(s):
@@ -400,23 +401,15 @@ def _plain(s):
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
 
 
-def select_tools(messages, all_tools=False):
-    """Envoie seulement les outils utiles : un noyau + les groupes cités dans la demande + « plus_d_outils » en secours
-    (requêtes plus légères = plus rapides, moins de quota, pas d'erreur « requête trop grosse »)."""
-    if all_tools:
-        return list(tools.SPECS)
-    recent = " ".join(_plain(m["content"]) for m in messages if m.get("role") == "user" and isinstance(m.get("content"), str))[-1500:]
-    special = [f for _, (kw, f) in GROUPS.items()]
-    wanted = [f for kw, f in GROUPS.values() if any(k in recent for k in kw)]
-    picked = [s for s in tools.SPECS if not any(f(s[0]) for f in special) or any(f(s[0]) for f in wanted)]
-    return picked + [MORE_TOOLS] if len(picked) < len(tools.SPECS) else picked
+def select_tools(messages, extra=(), local=False):
+    """Outils utiles à la demande (voir toolbox.py) + « plus_d_outils » en secours."""
+    return toolbox.select(messages, tools.SPECS, GROUPS, extra, local) + [MORE_TOOLS]
 
 
 def _exec(st, c):
-    """Exécute un outil ; « plus_d_outils » débloque toute la liste pour la suite de la demande."""
+    """Exécute un outil ; « plus_d_outils » ajoute les outils proches du besoin pour la suite de la demande."""
     if c["name"] == "plus_d_outils":
-        st["all_tools"] = True
-        return "Tous les outils sont maintenant disponibles : utilise celui qu'il faut."
+        return toolbox.more(str((c["args"] or {}).get("besoin", "")), tools.SPECS, st)
     return tools.execute(c["name"], c["args"])
 
 
@@ -426,9 +419,33 @@ def _claude_tools():
     return t
 
 
-def _ollama_tools():
-    return [{"type": "function", "function": {"name": n, "description": d, "parameters": s}}
-            for n, d, s in tools.SPECS]
+def _local_body(messages, extra=(), stream=False):
+    """Requête au cerveau local. Modèle léger = petit contexte (6 144 jetons) : consignes courtes et ~10 outils.
+    Avec les 150 outils, le contexte débordait et le modèle ne voyait plus ni les consignes ni la demande."""
+    small = local_model() != MUSE_MODEL
+    specs = select_tools(messages, extra, local=small)
+    sys_p = local_prompt() if small else system_prompt()
+    if small:
+        specs = toolbox.slim(specs)
+        # les derniers messages d'abord, dans la limite d'environ 2 000 jetons ; la demande en cours est toujours gardée
+        last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=0)
+        size, start = 0, len(messages)
+        while start > 0 and (start > last_user or size + len(str(messages[start - 1].get("content") or "")) < 6000):
+            start -= 1
+            size += len(str(messages[start].get("content") or ""))
+        messages = [{**m, "content": str(m.get("content") or "")[:2500]} for m in messages[start:]]
+    return {"model": local_model(), "stream": stream, **OLLAMA_OPTS,
+            "tools": [{"type": "function", "function": {"name": n, "description": d, "parameters": p}} for n, d, p in specs],
+            "messages": [{"role": "system", "content": sys_p}] + messages}
+
+
+def local_prompt():
+    """Consignes courtes pour le petit modèle local (hors ligne ou quotas épuisés)."""
+    notes = "\n".join(f"- {n['note'][:160]}" for n in tools.load_notes()[-12:]) or "(aucune)"
+    return ("Tu es JARVIS, le majordome numérique d'Aslambek, sur son PC Windows. Réponds uniquement en français, en une à trois phrases, "
+            "sans markdown : tes réponses sont lues à voix haute. Pour agir, appelle l'outil adapté ; s'il manque, appelle plus_d_outils "
+            "avec le besoin. N'invente jamais un résultat : dis-le si tu ne sais pas ou si internet est nécessaire. "
+            f"Ce que tu sais de lui :\n{notes}")
 
 
 def _call_model(st):
@@ -449,7 +466,7 @@ def _call_model(st):
         text = " ".join(b.text for b in r.content if b.type == "text").strip()
     elif st["backend"].startswith("oa:"):
         p = next((x for x in providers.load() if x["id"] == st["backend"][3:]), None)
-        specs = select_tools(st["messages"], st.get("all_tools"))
+        specs = select_tools(st["messages"], st.get("extra", ()))
         otools = [{"type": "function", "function": {"name": n, "description": d, "parameters": s}} for n, d, s in specs]
         msg = providers.call(p, [{"role": "system", "content": system_prompt()}] + st["messages"], otools,
                              on_delta=_delta_cb(st))
@@ -468,8 +485,7 @@ def _call_model(st):
         text = (msg.get("content") or "").strip()
     else:
         on = _delta_cb(st)
-        body = {"model": local_model(), "stream": bool(on), "tools": _ollama_tools(), **OLLAMA_OPTS,
-                "messages": [{"role": "system", "content": system_prompt()}] + st["messages"]}
+        body = _local_body(st["messages"], st.get("extra", ()), bool(on))
         if not on:
             msg = local_http().post(f"{OLLAMA_URL}/api/chat", timeout=600, json=body).json().get("message", {})
         else:   # flux NDJSON : texte affiché au fur et à mesure
@@ -732,10 +748,7 @@ def warmup():
                     local_http().post(f"{OLLAMA_URL}/api/generate", timeout=30, json={"model": local_model(), "keep_alive": 0})
                 return
             if ollama_ok() or start_ollama():
-                local_http().post(f"{OLLAMA_URL}/api/chat", timeout=900, json={
-                    "model": local_model(), "stream": False, "tools": _ollama_tools(), **OLLAMA_OPTS,
-                    "messages": [{"role": "system", "content": system_prompt()},
-                                 {"role": "user", "content": "ok"}]})
+                local_http().post(f"{OLLAMA_URL}/api/chat", timeout=900, json=_local_body([{"role": "user", "content": "ok"}]))
         except Exception:
             pass
     threading.Thread(target=run, daemon=True).start()

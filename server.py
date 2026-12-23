@@ -793,6 +793,7 @@ if __name__ == "__main__":
     import evolve
     evolve.start()
     __import__("missions").start()
+    __import__("mcp_client").start()   # connecteurs MCP, en arrière-plan
     __import__("anticipate").start()
     __import__("routines").start()
     __import__("parcels").start()

@@ -260,6 +260,10 @@ SPECS += hands_native.SPECS + phone.SPECS + vision.SPECS + autopilot.SPECS + goo
 for m in (hands_native, phone, vision, autopilot, google_apps, media, learning, proactive, evolve, metrics, team, missions, projects, anticipate, routines, health, awareness, docs, fileindex, codebox, docmaker, research, creator, memindex, devices, translate, videomaker, mediasum, imagetools, pdftools, shopping, selftest, calls, routes, cad3d, pctools, watchers, money, camwatch, habits, audiobook, commerce, parcels, leboncoin, vinted, supa, revenus, admin_mail, logement, emploi, phishing, placements, fuites, echeances):
     FUNCS.update(m.FUNCS)
 DANGEROUS |= {"phone_sms"} | calls.DANGEROUS | pctools.DANGEROUS | google_apps.DANGEROUS | learning.DANGEROUS | autopilot.DANGEROUS | evolve.DANGEROUS
+import mcp_client
+SPECS += mcp_client.SPECS
+FUNCS.update(mcp_client.FUNCS)
+DANGEROUS |= mcp_client.DANGEROUS
 learning.load_skills()   # compétences écrites par Jarvis
 
 
@@ -289,7 +293,9 @@ def _execute(name, args):
     try:
         f = FUNCS[name]
         ok = inspect.signature(f).parameters
-        args = {k: v for k, v in (args or {}).items() if k in ok}   # ignore les arguments inventés
+        if not getattr(f, "any_args", False):   # connecteurs MCP : arguments définis par le serveur distant
+            args = {k: v for k, v in (args or {}).items() if k in ok}   # ignore les arguments inventés
+        args = args or {}
         out = str(f(**args))
         if name.startswith("skill_") and out.lower().startswith("erreur"):
             evolve.record_error(name, out)

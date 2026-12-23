@@ -99,7 +99,19 @@ def _tests(tmp):
         assert watchers._num("1 299,00") == 1299.0 and money._cat("plein essence", "") == "essence"
         return "mots de passe, rangement, budget, surveillance"
 
-    return [tools_import, reminders, images, pdf_qr, ffmpeg, video_cut, translate, devices, media, shopping, daily_tools]
+    def tool_choice():
+        import brain, json
+        pick = lambda q, local=False: brain.select_tools([{"role": "user", "content": q}], (), local)
+        for q, n in (("Qui est le président de la Suisse ?", "web_search"), ("Mets le volume à 40", "pc_settings"),
+                     ("Rappelle-moi demain à 9h d'appeler le garage", "remind"), ("Envoie un mail à Paul", "gmail_send"),
+                     ("J'ai dépensé 12 € en essence", "expense_add")):
+            for local in (False, True):
+                assert n in [s[0] for s in pick(q, local)], f"{n} absent ({'local' if local else 'en ligne'}) : {q}"
+        size = len(json.dumps(brain._local_body([{"role": "user", "content": "x " * 9000}] * 9), ensure_ascii=False)) // 3
+        assert size < 5500, f"requête locale trop grosse : {size} jetons"
+        return f"bons outils, requête locale ≤ {size} jetons"
+
+    return [tool_choice, tools_import, reminders, images, pdf_qr, ffmpeg, video_cut, translate, devices, media, shopping, daily_tools]
 
 
 def run():
