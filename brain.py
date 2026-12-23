@@ -293,6 +293,8 @@ def system_prompt():
 
 
 GROUPS = {
+    "trajets": (("itineraire", "itinéraire", "trajet", "route", "combien de temps pour aller", "km", "balade", "autour de", "pres de",
+                 "près de", "station", "garage", "pharmacie", "restaurant", "aller a", "aller à"), lambda n: n in ("route_plan", "place_search")),
     "appels": (("appelle", "appeler", "appel ", "téléphone à", "telephone a", "contact", "numero", "numéro", "whatsapp"),
                lambda n: n in ("call_phone", "contact_save", "contacts_list")),
     "achats": (("prix", "acheter", "achat", "moins cher", "aliexpress", "amazon", "temu", "cdiscount", "promo", "compar", "combien coute",
