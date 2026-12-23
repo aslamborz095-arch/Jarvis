@@ -21,8 +21,23 @@ PAGE = """Tu es un excellent designer web. Écris une page web COMPLÈTE en un s
 - contenu réel et utile en français (pas de lorem ipsum), sections claires ; JavaScript intégré seulement si utile ;
 - aucune ressource externe (pas de CDN, pas de police web, pas d'image distante ; icônes en emoji ou SVG intégré) ;
 - pas de faux témoignages, faux avis, ni imitation d'une vraie marque.
+- niveau agence : section d'accroche (hero) forte avec appel à l'action, au moins 6 sections riches (bénéfices, détails, étapes,
+  tarifs ou offre si pertinent, FAQ, contact), cartes, dégradés subtils, ombres douces, animations légères au défilement
+  (IntersectionObserver), menu fixe avec ancres, pied de page complet ; textes précis et convaincants, pas de remplissage.
+Plan à suivre :
+{plan}
 Demande : {b}
 Réponds uniquement avec le code HTML."""
+
+PLAN = """Prépare le plan d'une page web « {t} ». Demande : {b}
+Donne en 15 lignes max : public visé, objectif, ton, palette (3-4 couleurs hex), polices système, liste des sections avec
+leur contenu concret (titres, arguments, chiffres réalistes non inventés si inconnus, questions FAQ). Pas de code."""
+
+ENRICH = """Voici une page HTML trop courte ou trop simple. Réécris-la en version complète et plus riche (mêmes règles :
+fichier unique, aucune ressource externe, contenu réel en français, responsive, au moins 6 sections, animations légères).
+Réponds uniquement avec le code HTML complet.
+
+{html}"""
 
 
 def _slug(s):
@@ -94,12 +109,21 @@ def generate_image(description: str, format: str = "carre"):
     return f"Génération d'image impossible pour l'instant ({last})."
 
 
+def _html(txt):
+    m = re.search(r"(?is)<!doctype html.*</html>", txt or "") or re.search(r"(?is)<html.*</html>", txt or "")
+    return m.group(0) if m else ""
+
+
 def create_webpage(title: str, brief: str):
-    html = _llm(PAGE.format(t=title, b=brief), 7000, False)
-    m = re.search(r"(?is)<!doctype html.*</html>", html) or re.search(r"(?is)<html.*</html>", html)
-    if not m:
+    """3 passes : plan (IA rapide) → page (IA puissante) → enrichissement si la page est trop maigre."""
+    plan = _llm(PLAN.format(t=title, b=brief), 900, True) or "(libre)"
+    html = _html(_llm(PAGE.format(t=title, b=brief, plan=plan[:2500]), 12000, False))
+    if not html:
         return "Page impossible : l'IA n'a pas rendu de HTML (quota ?). Réessaie dans un moment."
-    html = m.group(0)
+    if len(html) < 9000 or html.lower().count("<section") < 5:
+        better = _html(_llm(ENRICH.format(html=html[:20000]), 14000, False))
+        if len(better) > len(html):
+            html = better
     html = re.sub(r'(?is)<(script|link)[^>]+(src|href)="https?://[^"]+"[^>]*>(\s*</script>)?', "", html)   # aucune ressource externe
     d = ROOT / "Sites"
     d.mkdir(parents=True, exist_ok=True)

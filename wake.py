@@ -205,8 +205,28 @@ def _handle(q, noise, text=None):
             if text and not HALLU.search(text):
                 speak("Je n'ai pas compris, monsieur.")
             return
-        for turn in range(FOLLOWUPS + 1):
+        turn = 0
+        while True:
             push("user", text=text)
+            import translate
+            if translate.MODE["to"]:   # mode interprète : traduction à voix haute, écoute sans mot d'éveil jusqu'à « stop »
+                out = translate.interpret(text)
+                push("reply", res={"reply": out or "…", "log": [], "backend": "interprète"})
+                if not translate.MODE["to"]:
+                    break
+                time.sleep(0.35)
+                while not q.empty():
+                    q.get_nowait()
+                push("state", state="listening")
+                frames = _record(q, noise, wait=120)
+                if not frames:
+                    break
+                push("state", state="thinking")
+                text = (stt.transcribe(_save_wav(frames)) or "").strip(" ,.!?")
+                if not text or HALLU.search(text) or len(text) < 2:
+                    break
+                continue
+            turn += 1
             ls = LiveSpeaker()
             try:
                 res = brain.ask_stream(text, ls.event)
@@ -220,7 +240,7 @@ def _handle(q, noise, text=None):
             push("reply", res=res)
             push("state", state="speaking")
             ls.finish(res.get("reply", ""))
-            if turn == FOLLOWUPS or not FOLLOWUPS:
+            if turn > FOLLOWUPS or not FOLLOWUPS:
                 break
             # conversation continue : on écoute la suite quelques secondes, sans mot d'éveil
             time.sleep(0.35)

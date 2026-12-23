@@ -293,6 +293,9 @@ def system_prompt():
 
 
 GROUPS = {
+    "traduction": (("tradui", "traduction", "interprete", "interprète", "en anglais", "en espagnol", "en russe", "en arabe", "en allemand",
+                    "en chinois", "en turc", "en italien", "dis-le en", "comment on dit"),
+                   lambda n: n in ("translate_speak", "interpreter_mode")),
     "appareils": (("appareil", "bluetooth", "wifi", "wi-fi", "reseau", "tv", "tele", "chromecast", "enceinte", "montre", "bracelet",
                    "ampoule", "prise", "lampe", "imprimante", "console", "ecouteur", "casque", "connecte", "la box", "camera", "allume", "eteins"),
                   lambda n: n.startswith("device") or n in ("devices_scan", "bluetooth_settings")),

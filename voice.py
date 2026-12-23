@@ -139,11 +139,11 @@ $s.Speak($env:JARVIS_SAY)
 """
 
 
-def speak_local(text):
-    """Parle sur les haut-parleurs du PC (mot d'éveil)."""
+def speak_local(text, voice=None):
+    """Parle sur les haut-parleurs du PC (mot d'éveil). voice : voix précise (ex. en-GB-RyanNeural pour l'interprète)."""
     if not text or os.name != "nt":
         return
-    f = tts(text)
+    f = tts(text, voice)
     if f:
         env, script = {**os.environ, "JARVIS_MP3": str(f)}, PS_PLAY
     else:
