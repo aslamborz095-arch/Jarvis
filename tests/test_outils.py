@@ -36,6 +36,18 @@ def test_voix_longue():
     assert max(map(len, p)) <= 601 and "".join("".join(p).split()) == "".join(t.split()) and voice.split_speech("Oui.") == ["Oui."]
 
 
+def test_phrases_inventees():
+    """Transcriptions relevées sur le PC le 23/12 : Jarvis y répondait tout seul."""
+    from stt import clean
+    for t in ("Ouvre, lance, envoie, cherche, rappelle-moi, je ne sais pas, je ne sais pas, je ne sais pas, je ne sais pas",
+              "Ouvre, lance, envoie, cherche, rappelle-moi, et je ne suis pas en train de me faire la paroles",
+              "Je suis un peu plus de la vie. Je suis un peu plus de la vie", "Jarvis, Spotify, YouTube, WhatsApp", "Sous-titrage Radio-Canada", "...", "Merci. Merci. Merci. Merci. Merci."):
+        assert clean(t) == "", t
+    for t in ("Quelle heure est-il ?", "Ouvre YouTube et lance Spotify", "Rappelle-moi de sortir le chien et de sortir la poubelle", "Oui", "Non non, mets la musique",
+              "Cherche le prix d'une Bambu Lab A1", "Hey Jarvis, ouvre YouTube", "Rappelle-moi lundi d'appeler Paul et rappelle-moi mardi d'appeler Léa"):
+        assert clean(t) == t, t
+
+
 def test_contacts():
     import calls
     calls._load = lambda: {"pauline": "+331", "paul martin": "+332", "maman": "+333", "léa": "+334", "paul durand": "+335"}

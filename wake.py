@@ -115,10 +115,10 @@ def _rms(a):
     return float(np.sqrt(np.mean(a.astype(np.float32) ** 2)))
 
 
-def _record(q, noise, wait=4):
+def _record(q, noise, wait=4, frames=None):
     """Enregistre la commande jusqu'au silence (max 12 s ; rien dit pendant `wait` s → None)."""
     thr = max(30.0, noise * 2.2)   # micro faible : seuil bas
-    frames, started, silent = [], False, 0
+    frames, started, silent = list(frames or []), bool(frames), 0   # frames : phrase déjà commencée (dite juste après « Jarvis »)
     t0 = time.time()
     while time.time() - t0 < 12:
         c = q.get()
@@ -181,30 +181,64 @@ def _save_wav(frames):
     return path
 
 
-def _handle(q, noise, text=None):
+def _drain(q):
+    out = []
+    while not q.empty():
+        out.append(q.get_nowait())
+    return out
+
+
+def _speech(frames):
     import numpy as np
+    return bool(frames) and stt.has_speech(np.concatenate(frames).astype(np.float32) / 32768.0)
+
+
+def _strip(text):
+    """Enlève « Hey Jarvis » (et ce qui précède) en tête de la commande."""
+    m = NAME.search(text or "")
+    if m and m.start() < 25:
+        text = text[m.end():]
+    return NAME.sub("", text or "").strip(" ,.!?")
+
+
+def _handle(q, noise, seg=None):
+    """seg : extrait où le 2e détecteur (petit Whisper, peu fiable) a cru entendre « Jarvis » → vérifié avant de réagir."""
     STATE["busy"] = True
     try:
-        if text:
+        text, heard = "", list(seg or [])
+        late = _drain(q)                      # ce qui a été dit pendant l'analyse : avant, c'était jeté (début de phrase perdu)
+        if _speech(late[-25:]):               # l'utilisateur enchaîne déjà : on le laisse finir, sans carillon
+            push("state", state="listening")
+            heard = _record(q, noise, frames=heard + late)
+        else:
+            heard += late
+        if seg:
+            full = stt.transcribe(_save_wav(heard), prompt=False)
+            if not NAME.search(full):         # fausse alerte (télé, discussion) : silence complet
+                STATE["false"] = STATE.get("false", 0) + 1
+                push("state", state="idle")
+                return
+            text = _strip(full)
+        elif len(heard) > 6 and _speech(heard):
+            text = _strip(stt.transcribe(_save_wav(heard)))
+        if len(text) >= 3:
             ack()
             push("state", state="thinking")
-        else:
+        else:                                 # juste « Hey Jarvis » : carillon, puis on écoute
             push("state", state="listening")
             ack()
-            while not q.empty():
-                q.get_nowait()
+            _drain(q)
             frames = _record(q, noise)
             if not frames:
                 push("state", state="idle")
                 return
             push("state", state="thinking")
-            text = stt.transcribe(_save_wav(frames))
-        text = NAME.sub("", text or "").strip(" ,.!?")   # « Hey Jarvis » répété en tête : on l'enlève
-        if not text or HALLU.search(text) or len(text) < 3:
-            push("state", state="idle")
-            if text and not HALLU.search(text):
-                speak("Je n'ai pas compris, monsieur.")
-            return
+            text = _strip(stt.transcribe(_save_wav(frames)))
+            if len(text) < 3:
+                push("state", state="idle")
+                if _speech(frames):
+                    speak("Je n'ai pas compris, monsieur.")
+                return
         turn = 0
         while True:
             push("user", text=text)
@@ -251,7 +285,7 @@ def _handle(q, noise, text=None):
             if not frames:
                 break
             push("state", state="thinking")
-            text = NAME.sub("", stt.transcribe(_save_wav(frames)) or "").strip(" ,.!?")
+            text = _strip(stt.transcribe(_save_wav(frames)))
             if not text or HALLU.search(text) or len(text) < 3 or STOP.search(text):
                 break
         push("state", state="idle")
@@ -259,6 +293,7 @@ def _handle(q, noise, text=None):
         while not q.empty():      # oublie ce que le micro a entendu pendant la réponse
             q.get_nowait()
         STATE["busy"] = False
+        STATE["score"] = 0.0
         STATE["quiet_until"] = time.time() + 2.0   # pas de réveil sur l'écho de sa propre voix
 
 
@@ -436,8 +471,7 @@ def _run():
                         m = NAME.search(text or "") if not HALLU.search(text or "") else None
                         if m:
                             STATE["heard"] = text
-                            rest = NAME.sub("", text[m.end():]).strip(" ,.!?").strip()
-                            _handle(q, noise, rest if len(rest.split()) >= 2 else None)
+                            _handle(q, noise, seg)
                             model.reset()
             if len(burst) > 75:
                 burst, quiet = [], 0

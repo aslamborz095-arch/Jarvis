@@ -144,8 +144,64 @@ def mot_eveil():
     return " | ".join(out)
 
 
+def ecoute():
+    """Écoute complète en temps réel : faux micro, vrais détecteurs, vrai Whisper hors ligne ; l'IA est remplacée."""
+    import threading, types
+    import numpy as np, stt, voice, wake, brain
+    os.environ["WHISPER_MODEL"] = "small"
+    pcm = lambda t, v="fr-FR-HenriNeural": (stt.load_audio(voice.tts(t, v)) * 9000).astype(np.int16)
+    r, sil = np.random.default_rng(2), lambda s: np.zeros(int(16000 * s), np.int16)
+    file, lock = [], threading.Lock()
+    class Mic:
+        def __init__(s, callback=None, blocksize=1280, **k): s.cb, s.n, s.go = callback, blocksize, True
+        def __enter__(s): threading.Thread(target=s.run, daemon=True).start(); return s
+        def __exit__(s, *a): s.go = False
+        def run(s):
+            t = time.time()
+            while s.go:
+                with lock:
+                    a = np.concatenate(file) if file else sil(0); file[:] = [a[s.n:]]
+                a = np.concatenate([a[:s.n], sil(0.08)])[:s.n].astype(np.float32) + r.normal(0, 25, s.n)
+                s.cb(np.clip(a, -32768, 32767).astype(np.int16)[:, None], s.n, None, None)
+                t += s.n / 16000; time.sleep(max(0, t - time.time()))
+    sys.modules["sounddevice"] = types.SimpleNamespace(InputStream=Mic, query_devices=lambda *a: {"name": "faux micro"})
+    dits, sons, recu = [], [], []
+    wake.pick_device, wake.fix_mic = lambda: 0, lambda: None
+    wake.ack, wake.speak, wake.FOLLOW_WAIT = lambda: (sons.append(1), time.sleep(0.25)), lambda t: dits.append(t), 2
+    stt._groq = lambda *a, **k: None
+    brain.ask_stream = lambda t, cb=None: recu.append(t) or {"reply": "Bien.", "log": []}
+    stt._local(str(voice.tts("essai"))); stt.quick(np.zeros(16000, np.int16))
+    threading.Thread(target=wake._run, daemon=True).start()
+    while not wake.STATE["enabled"]:
+        time.sleep(0.5)
+    def joue(nom, *sons_, attendre=14):
+        a = np.concatenate(sons_)
+        with lock:
+            file[:] = [a]
+        dits.clear(); sons.clear(); recu.clear()
+        time.sleep(len(a) / 16000 + attendre)
+        while wake.STATE["busy"]:
+            time.sleep(0.5)
+        print(f"   {nom} → reçu {recu}, carillons {len(sons)}, dit {dits}, fausses alertes {wake.STATE.get('false', 0)}", flush=True)
+        return " ".join(recu).lower()
+    fautes = []
+    def verifie(ok, nom):
+        ok or fautes.append(nom)
+    joue("chauffe", pcm("Bonjour tout le monde, il fait beau."), attendre=5)
+    verifie("heure" in joue("d'un trait", sil(1), pcm("Hey Jarvis, quelle heure est-il à Genève ?")), "d'un trait")
+    verifie("volume" in joue("petite pause", sil(1), pcm("Hey Jarvis."), sil(0.5), pcm("Mets le volume à quarante.")), "petite pause")
+    verifie("youtube" in joue("après le carillon", sil(1), pcm("Hey Jarvis."), sil(4), pcm("Ouvre YouTube."), attendre=16).replace(" ", ""), "après le carillon")
+    x = joue("télé", sil(1), pcm("Bonsoir à tous. Voici les titres de l'actualité de ce mercredi."), sil(1), pcm("J'arrive tout de suite, tu as vu les nouvelles ?", "fr-FR-DeniseNeural"),
+             sil(1), pcm("Le service de nuit commence à vingt heures."))
+    verifie(not x and not sons and not dits, "télé")
+    x = joue("Hey Jarvis puis bruit", sil(1), pcm("Hey Jarvis."), sil(3), r.normal(0, 2500, 16000 * 3).astype(np.int16), attendre=18)
+    verifie(not x, "bruit")
+    assert not fautes, fautes
+    return "5 situations correctes"
+
+
 ko = 0
-for f in (mot_eveil, commandes, python_run, documents, modele_3d, voix, video, livre_audio, ecran, mains):
+for f in (mot_eveil, commandes, python_run, documents, modele_3d, voix, video, livre_audio, ecran, mains, ecoute):
     t = time.time()
     try:
         print("✓", f.__name__, "—", str(f())[:700], f"({time.time() - t:.0f} s)", flush=True)
