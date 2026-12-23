@@ -293,6 +293,8 @@ def system_prompt():
 
 
 GROUPS = {
+    "vente": (("annonce", "etsy", "vinted", "leboncoin", "shopify", "kdp", "ebay", "vendre", "publication", "post ", "posts", "instagram",
+               "tiktok", "hashtag", "réseaux", "reseaux", "linkedin"), lambda n: n in ("listing_generate", "social_pack", "generate_image")),
     "audio": (("livre audio", "audiobook", "lis-moi", "lis moi", "lecture a voix haute", "lecture à voix haute", "mp3 de mon"),
               lambda n: n.startswith("audiobook")),
     "camera": (("webcam", "camera", "caméra", "surveille la piece", "surveille la pièce", "mouvement", "intrus", "photo de moi"),
