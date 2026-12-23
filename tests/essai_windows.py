@@ -138,7 +138,7 @@ def mot_eveil():
                    ("télé", pcm("Bonsoir à tous, voici les titres de l'actualité.")), ("discussion", pcm("Tu as pensé à prendre du pain ce matin ?"))):
         t = time.time(); x = stt.quick(np.asarray(a).astype(np.int16)); out.append(f"{nom}: {x!r} {time.time() - t:.2f}s")
         assert not wake.HINT.search(x), out
-    os.environ["WHISPER_MODEL"] = "tiny"
+    os.environ["WHISPER_MODEL"] = "small"   # celui du PC ; le modèle reste chargé pour ecoute()
     x = stt._local(str(voice.tts("Quelle heure est-il à Genève ?"))); out.append(f"hors ligne: {x!r}")
     assert "heure" in x.lower(), out
     return " | ".join(out)
