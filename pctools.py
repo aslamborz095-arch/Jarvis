@@ -19,13 +19,24 @@ def _ps(cmd, timeout=30):
     return (r.stdout or r.stderr or "").strip()
 
 
+_AUDIO = [None]
+
+
 def _volume(level=None, mute=None):
+    """Toujours dans le même fil : un objet audio Windows libéré depuis un autre fil peut faire tomber Jarvis."""
+    if _AUDIO[0] is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _AUDIO[0] = ThreadPoolExecutor(1, "audio")
+    return _AUDIO[0].submit(_volume_com, level, mute).result(30)
+
+
+def _volume_com(level=None, mute=None):
     try:
         from ctypes import cast, POINTER
         from comtypes import CLSCTX_ALL
         from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
         import comtypes
-        comtypes.CoInitialize()   # obligatoire dans chaque fil du serveur
+        comtypes.CoInitialize()
         dev = AudioUtilities.GetSpeakers()
         vol = getattr(dev, "EndpointVolume", None) or cast(   # pycaw récent, sinon ancienne méthode
             dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None), POINTER(IAudioEndpointVolume))

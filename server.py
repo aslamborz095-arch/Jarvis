@@ -142,6 +142,13 @@ def selftest_api(request: Request, run: int = 0, x_jarvis_token: str = Header(""
     return selftest.run() if run else selftest.last()
 
 
+@app.post("/api/essai-local")
+def local_bench(request: Request, m: Msg, x_jarvis_token: str = Header("")):
+    """Chronomètre le cerveau local (aucun outil exécuté)."""
+    auth(x_jarvis_token, request)
+    return brain.local_bench(m.message)
+
+
 @app.post("/api/chat_stream")
 async def chat_stream(request: Request, m: Msg, x_jarvis_token: str = Header("")):
     """Comme /api/chat mais en direct : texte au fur et à mesure, outil en cours, puis {"t":"done","res"}."""

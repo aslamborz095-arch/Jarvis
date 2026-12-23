@@ -37,6 +37,7 @@ def _rec(kind, name, ok, ms, err=""):
         x = M[kind].setdefault(name, {"n": 0, "ok": 0, "ms": 0, "recent": [], "last_err": ""})
         x["n"] += 1; x["ok"] += 1 if ok else 0; x["ms"] += int(ms)
         x["recent"] = (x["recent"] + [1 if ok else 0])[-20:]   # fenêtre glissante : reflète l'état actuel
+        x["ms_recent"] = (x.get("ms_recent", []) + [int(ms)])[-10:]
         if not ok and err:
             x["last_err"] = str(err)[:200]
         _save()
@@ -86,7 +87,7 @@ def summary():
     def tab(kind):
         return {n: {"appels": x["n"], "reussite_pct": round(100 * x["ok"] / max(1, x["n"])),
                     "recent_pct": round(100 * sum(x["recent"]) / max(1, len(x["recent"]))),
-                    "ms_moy": x["ms"] // max(1, x["n"]), "derniere_erreur": x.get("last_err", "")[:160]} for n, x in M[kind].items()}
+                    "ms_moy": x["ms"] // max(1, x["n"]), "ms_recent": sum(x.get("ms_recent", [])) // max(1, len(x.get("ms_recent", []))), "derniere_erreur": x.get("last_err", "")[:160]} for n, x in M[kind].items()}
     return {"outils": tab("tools"), "cerveaux": tab("brains"), "roles": tab("roles"), "faibles": weak_tools()}
 
 

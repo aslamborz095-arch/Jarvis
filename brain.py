@@ -800,6 +800,22 @@ def resume(pid, approve):
         return {"reply": f"Je rencontre un problème, monsieur : {str(e)[:200]}", "log": st["log"]}
 
 
+def local_bench(question):
+    """Chronomètre le vrai cerveau local sur une demande, SANS exécuter d'outil : où passe le temps (chargement, lecture, écriture) ?"""
+    import psutil, time
+    free = round(psutil.virtual_memory().available / 2**20)
+    if not (ollama_ok() or start_ollama()):
+        return {"erreur": "Ollama ne démarre pas"}
+    body, t0 = _local_body([{"role": "user", "content": question[:500]}]), time.time()
+    r = local_http().post(f"{OLLAMA_URL}/api/chat", timeout=900, json=body).json()
+    s = lambda k: round(r.get(k, 0) / 1e9, 1)
+    m = r.get("message") or {}
+    return {"modele": body["model"], "total_s": round(time.time() - t0, 1), "chargement_s": s("load_duration"),
+            "lus": r.get("prompt_eval_count", 0), "lecture_s": s("prompt_eval_duration"), "ecrits": r.get("eval_count", 0), "ecriture_s": s("eval_duration"),
+            "ram_libre_avant_mo": free, "ram_libre_apres_mo": round(psutil.virtual_memory().available / 2**20), "coeurs": psutil.cpu_count(logical=False),
+            "outils": len(body["tools"]), "reponse": (m.get("content") or "")[:400], "appels": [c["function"] for c in m.get("tool_calls") or []], "erreur": r.get("error", "")}
+
+
 def warmup():
     """Charge le modèle local et met en cache consignes + outils dès le démarrage."""
     import threading
