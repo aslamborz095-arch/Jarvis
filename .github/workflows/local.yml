@@ -1,0 +1,22 @@
+# Vrai cerveau local (Ollama + qwen2.5:3b, comme sur le PC) : choisit-il le bon outil hors ligne ?
+name: Essai cerveau local
+on:
+  push:
+    branches: [main]
+    paths: [tests/essai_local.py, .github/workflows/local.yml, brain.py, toolbox.py]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: local, cancel-in-progress: true }
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { OLLAMA_MODEL: "qwen2.5:3b" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q fastapi httpx psutil python-dotenv numpy pillow python-multipart
+      - run: curl -fsSL https://ollama.com/install.sh | sh && (ollama serve > /dev/null 2>&1 &) ; sleep 5; ollama pull qwen2.5:3b > /dev/null 2>&1; ollama list
+      - run: python tests/essai_local.py
