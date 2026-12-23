@@ -158,6 +158,13 @@ def test_instantane():
             assert instant.answer(q) is None, q
         assert len(routines._read()) == n
         assert "sport" in instant.answer("Coche ma séance de sport")
+        import tools
+        vrai, notes = tools.remember, []
+        tools.remember = notes.append
+        try:
+            assert instant.answer("Retiens que ma moto préférée est une CFMOTO 450SR.") and notes == ["ma moto préférée est une CFMOTO 450SR"]
+        finally:
+            tools.remember = vrai
     finally:
         pctools.pc_settings, media.media_control, phone.status = garde
 

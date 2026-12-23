@@ -134,6 +134,12 @@ def _habit(m):
     return habits.habit_check(m.group("h"))
 
 
+def _remember(m):
+    import tools
+    tools.remember(_orig(m, m.group("note")))
+    return "C'est retenu, monsieur."
+
+
 def _phone(action, say):
     def go(m):
         import phone, media
@@ -173,6 +179,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:mets |passe (?:a )?)?(?:la )?(?:musique|chanson) suivante sur (?:mon|le) telephone", _phone("suivant", "Morceau suivant sur le téléphone.")),
     (r"mets (?:la )?musique (?:du|de mon|sur mon|sur le) telephone (?:en|sur) pause|mets (?:la )?musique en pause sur (?:mon|le) telephone", _phone("pause", "C'est fait, monsieur.")),
     (rf"(?P<w1>{EACH}) (?P<g1>.{{4,200}}?)|(?P<g2>.{{4,200}}?) (?P<w2>{EACH})", _routine),
+    (r"(?:retiens|memorise|souviens-toi|souviens toi) (?:bien )?que (?P<note>.{5,200}?)", _remember),
     (r"coche (?:ma |mon |mes |la |le |l'habitude )(?:seance de |habitude )?(?P<h>[a-z' -]{3,30})", _habit),
     (r"mets (?:la )?(?:musique|spotify) (?:en|sur) pause|(?:remets|relance) la musique", _media("pause", "C'est fait, monsieur.")),
     (rf"rappelle[- ]?moi (?:{WHEN}) (?:de |d'|que )?(?P<t1>.{{3,120}}?)", _remind),
