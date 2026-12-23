@@ -133,11 +133,11 @@ def mot_eveil():
     for v in ("fr-FR-HenriNeural", "fr-FR-DeniseNeural", "en-GB-OllieMultilingualNeural"):
         a = pcm("Hey Jarvis", v)
         t = time.time(); x = stt.quick(np.clip(a + r.normal(0, 150, len(a)), -32768, 32767).astype(np.int16)); out.append(f"{x!r} {time.time() - t:.2f}s")
-        assert wake.NAME.search(x), out
+        assert wake.HINT.search(x), out
     for nom, a in (("bruit", r.normal(0, 1500, 32000)), ("ronflement", 4000 * np.sin(np.arange(32000) * 2 * np.pi * 110 / 16000)),
                    ("télé", pcm("Bonsoir à tous, voici les titres de l'actualité.")), ("discussion", pcm("Tu as pensé à prendre du pain ce matin ?"))):
         t = time.time(); x = stt.quick(np.asarray(a).astype(np.int16)); out.append(f"{nom}: {x!r} {time.time() - t:.2f}s")
-        assert not wake.NAME.search(x), out
+        assert not wake.HINT.search(x), out
     os.environ["WHISPER_MODEL"] = "tiny"
     x = stt._local(str(voice.tts("Quelle heure est-il à Genève ?"))); out.append(f"hors ligne: {x!r}")
     assert "heure" in x.lower(), out

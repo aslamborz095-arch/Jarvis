@@ -299,6 +299,7 @@ def _handle(q, noise, seg=None):
 
 SKIP = re.compile(r"mapper|mixage|stereo|stéréo|ligne|line|pilote de capture|primary", re.I)
 NAME = re.compile(r"\b(hey |h[eé] |eh )?(dj?|ch|g|j)ar ?vi[sc]e?\b|jarvis", re.I)
+HINT = re.compile(NAME.pattern + r"|(?:dj|ch|g|j)ar ?(?:v[iey]|di(?!n))", re.I)   # large pour le petit Whisper (« Bejardis ») : vérifié ensuite par le grand
 
 
 def _candidates(sd):
@@ -468,7 +469,7 @@ def _run():
                         last_dur = time.time() - last_check
                         cost += last_dur                          # Whisper compte dans le coût mesuré
                         STATE["stt_checks"] = STATE.get("stt_checks", 0) + 1
-                        m = NAME.search(text or "") if not HALLU.search(text or "") else None
+                        m = HINT.search(text or "") if not HALLU.search(text or "") else None
                         if m:
                             STATE["heard"] = text
                             _handle(q, noise, seg)
