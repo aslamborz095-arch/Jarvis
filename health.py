@@ -2,6 +2,7 @@
 
 Contrôles → actions :
 - RAM > 88 % et cerveau local chargé alors qu'on est en ligne → décharge Ollama (≈ 2 Go rendus).
+- Icône Ollama > 600 Mo sans fenêtre ouverte → fermée, moteur gardé.
 - Journal jarvis.log > 20 Mo → garde les 2 derniers Mo.
 - archive.jsonl > 15 Mo → garde les 4 000 dernières lignes (le reste part dans archive_old.jsonl.gz).
 - Disque C: < 5 Go libres → alerte.
@@ -55,9 +56,60 @@ def _trim_archive():
     return f"archive allégée ({len(old)} anciens échanges compressés)"
 
 
+def _windows_of(pid):
+    """Le programme a-t-il une fenêtre visible (donc peut-être utilisée) ?"""
+    if os.name != "nt":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    u, found = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(h, _):
+        p = wintypes.DWORD()
+        u.GetWindowThreadProcessId(h, ctypes.byref(p))
+        if p.value == pid and u.IsWindowVisible(h) and u.GetWindowTextLengthW(h):
+            found.append(h)
+        return True
+    u.EnumWindows(each, 0)
+    return bool(found)
+
+
+def _ollama_app(limit=600):
+    """L'icône Ollama garde ses mises à jour en mémoire (3,4 Go relevés le 24/12, PC à 93 %). Jarvis n'a besoin que du moteur :
+    icône gonflée et sans fenêtre ouverte → fermée, moteur relancé seul si besoin. JARVIS_OLLAMA_APP=1 dans .env pour la garder."""
+    if os.getenv("JARVIS_OLLAMA_APP") == "1":
+        return None
+    import psutil
+    for p in psutil.process_iter(["name", "memory_info"]):
+        mem = p.info.get("memory_info")
+        if (p.info.get("name") or "").lower() != "ollama app.exe" or not mem or mem.rss < limit * 2**20:
+            continue
+        if _windows_of(p.pid):
+            return None
+        p.terminate()
+        try:
+            p.wait(10)
+        except psutil.TimeoutExpired:
+            return None
+        import brain
+        time.sleep(2)
+        if not brain.ollama_ok(0):
+            brain.start_ollama()
+        return f"icône Ollama fermée ({mem.rss / 2**20:.0f} Mo rendus), cerveau local gardé"
+    return None
+
+
 def check(repair=True):
     import psutil
     issues, acts = [], []
+    if repair:
+        try:
+            a = _ollama_app()              # avant la mesure de mémoire
+            if a:
+                acts.append(a)
+        except Exception as e:
+            print(f"[sante] icône Ollama : {type(e).__name__} {e}", flush=True)
     ram = psutil.virtual_memory().percent
     try:
         import brain, httpx

@@ -615,6 +615,27 @@ def test_disque():
         d.disk_report = vrai
 
 
+def test_icone_ollama():
+    """24/12 : « ollama app.exe » a pris 3,4 Go en arrière-plan."""
+    import health, brain, psutil
+    class P:
+        def __init__(s, nom, mo): s.info = {"name": nom, "memory_info": types.SimpleNamespace(rss=mo * 2**20)}; s.pid = 1; s.fini = False
+        def terminate(s): s.fini = True
+        def wait(s, t): pass
+    garde = (psutil.process_iter, health._windows_of, brain.ollama_ok, brain.start_ollama, health.time.sleep)
+    relance = []
+    brain.ollama_ok, brain.start_ollama, health.time.sleep = lambda *a: False, lambda *a: relance.append(1), lambda s: None
+    try:
+        for mo, fen, attendu in ((3358, False, True), (120, False, False), (3358, True, False)):
+            ps = [P("ollama.exe", 2000), P("ollama app.exe", mo), P("firefox.exe", 4000)]
+            psutil.process_iter, health._windows_of = lambda a=None: ps, lambda pid: fen
+            r = health._ollama_app()
+            assert bool(r) is attendu and [p.fini for p in ps] == [False, attendu, False]
+        assert relance == [1]
+    finally:
+        psutil.process_iter, health._windows_of, brain.ollama_ok, brain.start_ollama, health.time.sleep = garde
+
+
 def test_modele_retire():
     import providers as P
     g = (P._post, P.discover, P.DEAD, dict(P.MODEL_COOL), P.ALTS)
