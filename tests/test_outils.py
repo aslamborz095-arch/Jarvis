@@ -589,6 +589,15 @@ def test_supprimer_tache_et_colis():
         p.TASKS, c._read, c.enabled = garde
 
 
+def test_briefing_direct():
+    import instant, proactive as p
+    vrai, p.briefing = p.briefing, lambda: "Météo — Tours"
+    try:
+        assert "Météo — Tours" in instant.answer("Fais-moi le briefing du jour") and instant.answer("Briefing") and instant.answer("Envoie le briefing à Paul") is None
+    finally:
+        p.briefing = vrai
+
+
 def test_modele_retire():
     import providers as P
     g = (P._post, P.discover, P.DEAD, dict(P.MODEL_COOL), P.ALTS)
