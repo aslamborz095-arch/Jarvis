@@ -111,3 +111,45 @@ def run_once():
     flag.write_text(json.dumps(res), encoding="utf-8")
     print(f"[mémoire] nettoyage : {res}", flush=True)
     return res
+
+
+def purge_inventions():
+    """Une fois : retire les réponses sur les mails ou l'agenda données sans aucun outil (inventées), pour qu'elles ne reviennent pas comme souvenirs."""
+    import brain
+    flag, arch = DATA / "inventions_v1.json", DATA / "archive.jsonl"
+    if flag.exists():
+        return None
+    keep, out = [], []
+    if arch.exists():
+        for line in arch.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            faux = not e.get("actions") and brain.a_lire(e.get("user", ""))
+            (out if faux else keep).append(e)
+    if out:
+        d = DATA / "sauvegardes"; d.mkdir(parents=True, exist_ok=True)
+        (d / "reponses-inventees.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        arch.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in keep), encoding="utf-8")
+        try:
+            import memindex
+            with memindex._lock:
+                c = memindex._conn()
+                c.executemany("DELETE FROM conv WHERE kind='echange' AND t=?", [(e.get("t", ""),) for e in out])
+                c.commit(); c.close()
+        except Exception as e:
+            print(f"[mémoire] index : {e}", flush=True)
+        mauvais = {str(e.get("reply", ""))[:200] for e in out}
+        h = []
+        for m in brain.HISTORY:
+            if m["role"] == "assistant" and str(m["content"])[:200] in mauvais:
+                if h and h[-1]["role"] == "user":
+                    h.pop()
+                continue
+            h.append(m)
+        brain.HISTORY[:] = h
+        brain.save_history()
+    flag.write_text(json.dumps({"retires": len(out)}), encoding="utf-8")
+    print(f"[mémoire] réponses inventées retirées : {len(out)}", flush=True)
+    return len(out)

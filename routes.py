@@ -3,7 +3,7 @@
 route_plan : distance, durée, grandes étapes entre deux adresses (voiture, moto, vélo, à pied), lien Google Maps / Waze à ouvrir.
 place_search : lieux autour d'une adresse (station-service, garage moto, pharmacie, restaurant…) avec distance.
 """
-import math, urllib.parse
+import math, re, urllib.parse
 
 UA = {"User-Agent": "Jarvis-assistant-personnel/1.0"}
 PROFILE = {"voiture": "driving", "moto": "driving", "velo": "cycling", "vélo": "cycling", "pied": "foot", "marche": "foot"}
@@ -63,6 +63,9 @@ def route_plan(origin: str, destination: str, mode: str = "voiture", avoid_highw
 
 def place_search(what: str, near: str, radius_km: float = 5):
     import httpx
+    if re.search(r"pharmac.*garde", what or "", re.I):       # aucune carte ne connaît les tours de garde
+        return ("Pharmacie de garde : appelez le 3237 (24 h/24, appel payant) ou regardez https://www.3237.fr. "
+                "Urgence médicale : le 15.")
     try:
         lat, lon, label = _geo(near)
     except Exception as e:

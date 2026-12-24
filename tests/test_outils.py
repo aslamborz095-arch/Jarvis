@@ -850,6 +850,82 @@ def test_prix_lus_sur_la_page():
     assert not s._public("http://a.fr/") and not s._public("https://127.0.0.1/") and not s._public("https://localhost/")
 
 
+def test_mails_jamais_inventes():
+    """24/12 : « Résume mon dernier mail » → faux mail de tribunal, avec date d'audition, sans avoir ouvert Gmail."""
+    import brain, providers, fastpath, learning, instant, google_apps as g, memclean, json as j
+    for q in ("Résume mon dernier mail", "[PC] J'ai quoi dans mon agenda demain ?", "Qu'est-ce que disent mes nouveaux mails ?", "Quel est mon prochain rendez-vous ?"):
+        assert brain.a_lire(q), q
+    for q in ("Écris un mail à mon chef", "Quelle est mon adresse mail ?", "Comment organiser mes mails ?", "Bonjour", "Quelle est la capitale de l'Australie ?"):
+        assert not brain.a_lire(q), q
+    noms = ("chain", "learn", "HISTORY", "save_history", "_NET")
+    garde = {n: getattr(brain, n) for n in noms}; g2 = (fastpath.answer, learning.relevant_lessons, providers.call)
+    vus = []
+    def call(p, msgs, tools=None, **k):
+        vus.append([dict(m) for m in msgs])
+        return {"content": "La cour vous attend le 16 janvier."}
+    fastpath.answer, learning.relevant_lessons, providers.call = lambda m: None, lambda m: [], call
+    brain.learn, brain.save_history, brain.HISTORY, brain._NET, brain.chain = lambda *a: None, lambda: None, [], [0, True], lambda l="": ["oa:groq"]
+    try:
+        r = brain.ask("Que disent mes derniers mails ?")
+        assert "16 janvier" not in r["reply"] and "inventer" in r["reply"] and len(vus) == 2 and "Tu n'as rien lu" in vus[1][-1]["content"], (r, len(vus))
+        vus.clear(); assert "16 janvier" in brain.ask("Raconte une histoire de tribunal")["reply"] and len(vus) == 1
+        arch = memclean.DATA / "archive.jsonl"; arch.parent.mkdir(parents=True, exist_ok=True)
+        avant = arch.read_text(encoding="utf-8") if arch.exists() else None
+        arch.write_text("\n".join(j.dumps(x) for x in ({"t": "1", "user": "Résume mon dernier mail", "reply": "faux", "actions": []},
+                        {"t": "2", "user": "Résume mon dernier mail", "reply": "vrai", "actions": ["gmail_search"]}, {"t": "3", "user": "Bonjour", "reply": "ok", "actions": []})), encoding="utf-8")
+        brain.HISTORY[:] = [{"role": "user", "content": "Résume mon dernier mail"}, {"role": "assistant", "content": "faux"}, {"role": "user", "content": "Bonjour"}]
+        flag = memclean.DATA / "inventions_v1.json"; flag.unlink(missing_ok=True)
+        assert memclean.purge_inventions() == 1 and "faux" not in arch.read_text(encoding="utf-8") and len(brain.HISTORY) == 1
+        flag.unlink(); (memclean.DATA / "sauvegardes" / "reponses-inventees.json").unlink()
+        arch.write_text(avant, encoding="utf-8") if avant is not None else arch.unlink()
+    finally:
+        for n, v in garde.items():
+            setattr(brain, n, v)
+        fastpath.answer, learning.relevant_lessons, providers.call = g2
+    vrai = g._api
+    try:
+        g._api = lambda m, u, **k: {"messages": [{"id": "1"}]} if u.endswith("/messages") else {"snippet": "Bonjour, colis &amp; facture https://x.fr/abc", "payload": {
+            "headers": [{"name": "From", "value": '"Colis" <a@b.fr>'}, {"name": "Subject", "value": "Livré"}]}}
+        assert g.last_mail_say() == "Dernier mail, de Colis : « Livré ». Bonjour, colis & facture"
+    finally:
+        g._api = vrai
+
+
+def test_trains():
+    import trains, instant, datetime as d, routes
+    now = d.datetime(2026, 12, 24, 23, 0)
+    vraie = d.date.today().weekday()
+    assert trains.fenetre("demain matin", now) == (d.datetime(2026, 12, 25, 5), d.datetime(2026, 12, 25, 12))
+    assert trains.fenetre("demain après 14h30", now)[0] == d.datetime(2026, 12, 25, 14, 30)
+    assert trains.fenetre("après-demain", now)[0].day == 26 and trains.fenetre("", now)[0] == now and trains.fenetre("quand les poules", now) is None
+    leg = lambda m, a, b, x, y, n="", c=False: {"mode": m, "from": {"name": a}, "to": {"name": b}, "startTime": x, "endTime": y, "displayName": n, "cancelled": c}
+    demain = (d.date.today() + d.timedelta(days=1)).isoformat()
+    z = lambda h: d.datetime.fromisoformat(f"{demain}T{h}:00").astimezone().isoformat()
+    vrai = trains._get
+    def get(path, **p):
+        if "geocode" in path:
+            return [{"name": p["text"], "country": "FR", "modes": ["BUS"], "lat": 0, "lon": 0, "importance": 9},
+                    {"name": p["text"], "country": "FR", "modes": ["HIGHSPEED_RAIL"], "lat": 47, "lon": 0, "importance": 1}]
+        assert p["fromPlace"] == "47,0"
+        return {"itineraries": [{"legs": [leg("REGIONAL_RAIL", "Tours", "Saint-Pierre-des-Corps", z("07:15"), z("07:20"), "TER 1"), leg("WALK", "x", "y", z("07:20"), z("07:22")),
+                                          leg("HIGHSPEED_RAIL", "Saint-Pierre-des-Corps", "Paris Montparnasse", z("07:25"), z("08:30"), "TGV 8330"), leg("SUBWAY", "a", "b", z("08:35"), z("08:50"))]},
+                                {"legs": [leg("HIGHSPEED_RAIL", "Tours", "Paris Montparnasse", z("08:14"), z("09:37"), "TGV 8310")]},
+                                {"legs": [leg("HIGHSPEED_RAIL", "Tours", "Paris Montparnasse", z("09:14"), z("10:37"), "TGV 9", True)]},
+                                {"legs": [leg("HIGHSPEED_RAIL", "Tours", "Paris Montparnasse", z("14:14"), z("15:37"), "TGV 10")]}]}
+    try:
+        trains._get = get
+        for q in ("Quels sont les horaires de train Tours Paris demain matin ?", "horaires des trains de Tours à Paris demain matin", "Trains Tours - Paris demain matin"):
+            r = instant.answer(q)
+            assert r and "07:15 Tours → 08:30 Paris Montparnasse, 1 h 15, 1 changement (Saint-Pierre-des-Corps)" in r and "08:14" in r and "direct" in r and "TGV 9" not in r and "14:14" not in r, (q, r)
+        def panne(*a, **k):
+            raise OSError
+        trains._get = panne
+        assert "indisponibles" in trains.train_search("Tours", "Paris")
+    finally:
+        trains._get = vrai
+    assert "3237" in instant.answer("Quelles sont les pharmacies de garde à Tours ?")
+
+
 def test_reponse_lisible():
     import brain
     st = lambda q, n="echeances_status", out="Contrôle technique : date non précisée": {

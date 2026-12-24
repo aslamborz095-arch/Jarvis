@@ -316,7 +316,7 @@ GROUPS = {
     "3d": (("3d", "stl", "imprim", "bambu", "modele", "modèle", "piece", "pièce", "support", "hologram", "atelier"),
            lambda n: n in ("create_3d_model", "hologram_show")),
     "trajets": (("itineraire", "itinéraire", "trajet", "route", "combien de temps pour aller", "km", "balade", "autour de", "pres de",
-                 "près de", "station", "garage", "pharmacie", "restaurant", "aller a", "aller à"), lambda n: n in ("route_plan", "place_search")),
+                 "près de", "station", "garage", "pharmacie", "restaurant", "aller a", "aller à", "train", "tgv", "ter ", "sncf", "gare"), lambda n: n in ("route_plan", "place_search", "train_search")),
     "appels": (("appelle", "appeler", "appel ", "téléphone à", "telephone a", "contact", "numero", "numéro", "whatsapp"),
                lambda n: n in ("call_phone", "contact_save", "contacts_list")),
     "achats": (("prix", "acheter", "achat", "moins cher", "aliexpress", "amazon", "temu", "cdiscount", "promo", "compar", "combien coute",
@@ -510,6 +510,25 @@ CLAIM = re.compile(r"\b(?:a|ont|est|sont) (?:bien |maintenant |désormais |donc 
                    r"\bj'ai (?:bien |maintenant )*(?:ajouté|lancé|envoyé|enregistré|programmé|créé|mis|démarré|ouvert|activé|réglé|coupé|supprimé|arrêté|coché|noté)", re.I)
 
 
+# Données que seule une lecture peut donner : mails et agenda de l'utilisateur
+A_LIRE = re.compile(r"\b(?:mon|mes|le|les|du|des)\b (?:(?:deux|trois|cinq|dix|\d+) )?(?:(?:tout |tous )?(?:derniers?|nouveaux?|prochains?|premiers?) )?"
+                    r"(?:(?:e-?)?mails?|courriels?|messages? gmail|agenda|calendrier|rendez-vous|rdv)\b", re.I)
+SANS_LIRE = re.compile(r"\b(?:adresse|ecri[st]\w*|redige\w*|comment|conseil\w*|idees?|modele|organis\w*|corrige\w*|traduis|difference|definition|c'est quoi)\b")
+
+
+def a_lire(q):
+    q = _plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", q or ""))
+    return len(q) < 220 and bool(A_LIRE.search(q)) and not SANS_LIRE.search(q)
+
+
+def sans_lire(st):
+    """L'IA répond sur les mails ou l'agenda sans avoir utilisé un seul outil."""
+    if st.get("sub") or st.get("ran") or st.get("faits"):
+        return False
+    q = [m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str) and not m["content"].startswith("Tu n'as ")]
+    return bool(q) and a_lire(q[-1])
+
+
 def _call_model(st):
     """Appelle le modèle ; remplit st['queue'] ou renvoie le texte final."""
     if st["backend"] == "claude":
@@ -574,7 +593,7 @@ def _call_model(st):
         calls = [{"id": uuid.uuid4().hex, "name": c["function"]["name"],
                   "args": c["function"].get("arguments") or {}} for c in msg.get("tool_calls") or []]
         text = (msg.get("content") or "").strip()
-        if not calls and not st.get("nudged"):   # petit modèle : réponse vide ou action annoncée sans l'avoir faite → un 2e essai
+        if not calls and not st.get("nudged") and not sans_lire(st):   # petit modèle : réponse vide ou action annoncée sans l'avoir faite → un 2e essai
             did = set(st.get("ran", [])) - {"recall", "web_search", "plus_d_outils"}
             if not text or (CLAIM.search(text) and not did and local_model() != MUSE_MODEL):
                 st["nudged"] = True
@@ -587,6 +606,16 @@ def _call_model(st):
             if st.pop("streamed", False):
                 emit({"t": "reset"})
             text = "Je n'ai pas réussi à le faire avec mon cerveau local, monsieur. Reformulez, ou réessayez quand les IA en ligne seront disponibles."
+    if not calls and text and sans_lire(st):      # 24/12 : un faux mail de tribunal raconté sans avoir ouvert Gmail
+        if st.pop("streamed", False):
+            emit({"t": "reset"})
+        if st.get("relu"):
+            text = "Je n'ai pas réussi à lire vos données, monsieur : je préfère ne rien inventer. Redemandez dans un instant."
+        else:
+            st["relu"] = True
+            st["messages"].append({"role": "user", "content": "Tu n'as rien lu : cette réponse est inventée. Appelle maintenant l'outil qui lit les vraies données "
+                                   "(gmail_search puis gmail_read, calendar_list… ou plus_d_outils avec le besoin)."})
+            return _call_model(st)
     st["queue"], st["results"] = calls, []
     if calls and st.pop("streamed", False):
         emit({"t": "reset"})   # le texte affiché n'était qu'un préambule avant des outils
@@ -595,7 +624,7 @@ def _call_model(st):
 
 # Résultats qui sont déjà une réponse lisible
 DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
-          "place_search", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
+          "place_search", "train_search", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
 AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|puis-je|peux|laquelle|lequel|lesquel\w*|compar\w*|resume|meilleur\w*|"

@@ -988,7 +988,7 @@ if __name__ == "__main__":
     __import__("awareness").start()
     __import__("fileindex").start()
     safefile.start()   # sauvegarde quotidienne des réglages et de la mémoire
-    threading.Timer(90, lambda: (__import__("memclean").run_once(), evolve.prune())).start()
+    threading.Timer(90, lambda: (__import__("memclean").run_once(), __import__("memclean").purge_inventions(), evolve.prune())).start()
     if os.getenv("WAKE_WORD", "true").lower() == "true":
         wake.start()
     # access_log coupé : les requêtes de suivi (toutes les secondes) noyaient le journal

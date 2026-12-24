@@ -1,5 +1,5 @@
 """Gmail + Google Agenda (OAuth, stocké sur le PC uniquement)."""
-import os, re, json, time, base64, pathlib, datetime, urllib.parse
+import html as _html, os, re, json, time, base64, pathlib, datetime, urllib.parse
 from email.mime.text import MIMEText
 
 import httpx
@@ -154,6 +154,20 @@ def gmail_read(message_id: str):
     d = _api("GET", f"{G}/messages/{message_id}", params={"format": "full"})
     h = {x["name"]: x["value"] for x in d["payload"].get("headers", [])}
     return f"De : {h.get('From')}\nObjet : {h.get('Subject')}\nDate : {h.get('Date')}\n\n{(_body(d['payload']) or d.get('snippet', ''))[:5000]}"
+
+
+def last_mail_say(n=700):
+    """Dernier mail reçu : expéditeur, objet, début du texte. Sans IA, donc rien d'inventé."""
+    ids = _api("GET", f"{G}/messages", params={"q": "in:inbox", "maxResults": 1}).get("messages", [])
+    if not ids:
+        return "Votre boîte de réception est vide, monsieur."
+    d = _api("GET", f"{G}/messages/{ids[0]['id']}", params={"format": "full"})
+    h = {x["name"].lower(): x["value"] for x in d["payload"].get("headers", [])}
+    t = _html.unescape(_body(d["payload"]) or d.get("snippet", ""))
+    t = re.sub(r"https?://\S+|[\u200b-\u200f\u034f\ufeff\xad]|[-_=*]{4,}|\[image[^\]]*\]", " ", t)
+    t = " ".join(t.split())
+    qui = re.sub(r'\s*<[^>]*>|"', "", h.get("from", "")).strip() or h.get("from", "inconnu")
+    return f"Dernier mail, de {qui} : « {h.get('subject') or '(sans objet)'} ». " + (t[:n].rsplit(" ", 1)[0] + "…" if len(t) > n else t)
 
 
 def _raw(to, subject, body):

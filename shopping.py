@@ -15,6 +15,7 @@ PRICE = re.compile(r"(\d{1,3}(?:[ .\u202f\xa0]\d{3})+(?:,\d{1,2})?|\d{1,5}(?:[,.
 VARIANT = {"mini", "pro", "max", "plus", "ultra", "lite", "combo", "se", "air", "fe", "xl", "junior", "kids"}
 ACCESS = {"coque", "housse", "etui", "buse", "buses", "plateau", "filament", "filaments", "compatible", "compatibles", "piece", "pieces", "support", "chargeur",
           "cable", "autocollant", "verre", "protection", "pour", "for", "nozzle", "hotend", "refill", "spare"}
+LISTE = re.compile(r"/c/|/nav/|/search|/recherche|facettes|[?&](?:q|k|s|search|query)=|/s\?|/w-\d", re.I)
 STOP = {"le", "la", "les", "un", "une", "des", "de", "du", "d", "l", "a", "au", "en", "et", "neuf", "neuve", "occasion", "prix"}
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0", "Accept-Language": "fr-FR,fr;q=0.9"}
 
@@ -157,6 +158,8 @@ def price_compare(product: str, budget: str = "", used: bool = True, sites: str 
     best = {}
     for (url, title, _), v in zip(pages, read):
         s = _shop(url)
+        if LISTE.search(url):              # page de rayon : son « à partir de » vient d'un reconditionné ou d'un autre modèle
+            continue
         if s.startswith("us."):           # boutique américaine : ne livre pas en France
             continue
         if v and (s not in best or (not v[1], v[0]) < (not best[s][1], best[s][0])):
@@ -166,10 +169,10 @@ def price_compare(product: str, budget: str = "", used: bool = True, sites: str 
     mid = mids[len(mids) // 2] if mids else 0
     out = []
     if ok:
-        good = [(s, v) for s, v in ok if v[1] and (len(ok) < 3 or v[0] >= mid * 0.5)] or ok      # prix trop beau pour être vrai : pas recommandé
+        good = [(s, v) for s, v in ok if v[1] and (len(ok) < 2 or v[0] >= mid * 0.6)] or ok      # prix trop beau pour être vrai : pas recommandé
         s, v = good[0]
         out.append(f"{product} : le moins cher vérifié est {_eur(v[0])} chez {s}" + ("" if v[1] else " (en rupture)") + f". {v[2]}")
-        out += [f"- {s2} : {_eur(v2[0])}{'' if v2[1] else ' (rupture)'}{' (prix anormalement bas, méfiance)' if len(ok) >= 3 and v2[0] < mid * 0.5 else ''} {v2[2]}"
+        out += [f"- {s2} : {_eur(v2[0])}{'' if v2[1] else ' (rupture)'}{' (prix anormalement bas, méfiance)' if len(ok) >= 2 and v2[0] < mid * 0.6 else ''} {v2[2]}"
                 for s2, v2 in ok if s2 != s][:5]
         m = re.search(r"\d+(?:[.,]\d+)?", budget or "")
         if m and _num(m.group(0)) and v[0] > _num(m.group(0)):
