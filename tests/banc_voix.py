@@ -46,14 +46,25 @@ def parakeet(q):
     return lambda a: m.recognize(a, sample_rate=16000)
 
 
-for nom, f in (("whisper tiny", lambda: whisper("tiny")), ("whisper base", lambda: whisper("base")), ("whisper small", lambda: whisper("small")), ("parakeet v3 int8", lambda: parakeet("int8"))):
-    try:
-        m0 = ram(); t = time.time(); go = f(); go(sons[0][1]); charge = time.time() - t
-        for k, lab in ((1, "clair"), (2, "bruité")):
-            e = n = 0; ts = []; txt = []
-            for s in sons:
-                t = time.time(); x = go(s[k]); ts.append(time.time() - t); a, b = wer(s[0], x); e += a; n += b; txt.append(x)
-            print(f"### {nom} {lab} : {100 * e / n:.0f} % d'erreurs, {np.mean(ts):.2f} s en moyenne, max {max(ts):.2f} s, chargement {charge:.0f} s, mémoire +{ram() - m0} Mo", flush=True)
-            print("   ", " | ".join(txt), flush=True)
-    except Exception as ex:
-        print("###", nom, "échec :", type(ex).__name__, str(ex)[:300], flush=True)
+
+def para_ram(arene):
+    import onnx_asr, onnxruntime as ort
+    o = ort.SessionOptions(); o.intra_op_num_threads, o.inter_op_num_threads = 2, 1
+    o.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    if not arene:
+        o.enable_cpu_mem_arena = False; o.enable_mem_pattern = False
+    m = onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v3", quantization="int8", sess_options=o, providers=["CPUExecutionProvider"])
+    return lambda a: m.recognize(a, sample_rate=16000)
+
+
+import psutil, sys as _s
+if len(_s.argv) > 1:
+    p = psutil.Process(); mo = lambda: f"rss {p.memory_info().rss / 2**20:.0f} privee {p.memory_info().private / 2**20:.0f}"
+    import numpy as np
+    print("depart", mo()); go = para_ram(_s.argv[1] == "avec"); print("charge", mo())
+    for d in (1, 3, 8, 20, 3, 8, 3, 3):
+        x = np.tile(sons[0][1], 20)[:16000 * d].astype(np.float32); t = time.time(); r = go(x); print(f"{d:>3} s : {time.time() - t:.2f} s", mo(), str(r)[:40])
+else:
+    import subprocess
+    for a in ("avec", "sans"):
+        print("=== arene", a, flush=True); subprocess.run([_s.executable, __file__, a])
