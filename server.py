@@ -470,6 +470,15 @@ def tableau_page():
     return FileResponse(BASE / "static" / "tableau.html")
 
 
+@app.get("/api/disque")
+def disque(request: Request, run: int = 0, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import diskscan
+    if run:
+        diskscan.refresh()
+    return {"etat": diskscan.STATE, "analyse": diskscan.read()}
+
+
 @app.get("/api/tableau")
 def tableau(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)

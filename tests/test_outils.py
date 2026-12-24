@@ -598,6 +598,23 @@ def test_briefing_direct():
         p.briefing = vrai
 
 
+def test_disque():
+    import diskscan as d, instant
+    r = TMP / "disque"; home = r / "Users" / "moi"
+    for p, n in ((home / "Downloads" / "Films" / "a.bin", 60), (home / "AppData" / "Local" / "Jeu" / "b.bin", 90), (r / "Windows" / "c.bin", 70)):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("wb") as f:
+            f.truncate(n * 2**20)
+    x = d.scan(r, home)
+    assert [pathlib.Path(i["chemin"]).name for i in x["dossiers"]] == ["Jeu", "Windows", "Films"] and x["dossiers"][0]["taille"] == 90 * 2**20
+    vrai, d.disk_report = d.disk_report, lambda: "D"
+    try:
+        assert all(instant.answer(q) == "D" for q in ("Qu'est-ce qui prend de la place sur le disque ?", "Analyse le disque", "Combien il reste de place sur mon PC ?"))
+        assert instant.answer("Vide le disque") is None
+    finally:
+        d.disk_report = vrai
+
+
 def test_modele_retire():
     import providers as P
     g = (P._post, P.discover, P.DEAD, dict(P.MODEL_COOL), P.ALTS)

@@ -108,7 +108,7 @@ def briefing():
         import tools, phone
         s = json.loads(tools.system_status())
         parts.append(f"PC — processeur {s['cpu_pct']} %, mémoire {s['ram_pct']} %, disque {s['disque_pct']} %")
-        ps = phone.status()
+        ps = phone.status_cached()      # téléphone absent : la recherche ADB coûtait ~8 s au briefing
         if ps.get("connected"):
             parts.append(f"Téléphone — batterie {ps.get('battery')} %")
     except Exception:

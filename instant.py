@@ -252,6 +252,11 @@ def _briefing(m):
     return None if r == "Rien à signaler." else "Voici le point du jour, monsieur.\n" + r
 
 
+def _disk(m):
+    import diskscan
+    return diskscan.disk_report()
+
+
 def _task_del(m):
     import proactive
     r = proactive.task_remove(m.group("t"))
@@ -302,6 +307,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:mes|les) rappels|(?:(?:quels|quelles) sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) (?:moi )?(?:mes|les) rappels(?: en cours| a venir| prevus)?", _reminders),
     (r"(?:(?:quelles sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?(?:mes|les) taches(?: en cours| a faire| du jour)?", _tasks),
     (r"(?:(?:fais|donne|lis)(?:-moi| moi)? )?(?:le |mon )?(?:briefing|point du jour)(?: du jour| du matin)?", _briefing),
+    (r"qu'est-ce qui (?:prend|occupe)(?: autant| toute| tant)?(?: de)?(?: la)? place(?: sur (?:le |mon )?(?:disque|pc|ordinateur|ordi))?|(?:analyse|verifie) (?:le |mon )?disque|combien (?:il |me )?(?:reste-t-il|reste t-il|il reste|reste) (?:de place|d'espace)(?: sur (?:le |mon )?(?:disque|pc|ordinateur|ordi))?", _disk),
     (r"(?:supprime|efface|enleve|retire) (?:la|ma) tache (?P<t>.{3,120}?)", _task_del),
     (rf"combien (?:de mails non lus (?:ai-je|ai je|j'ai|est-ce que j'ai)|(?:ai-je|ai je|j'ai|est-ce que j'ai) de mails non lus)(?: recus?)?(?P<d1> {RECENT})?|(?:j'ai |ai-je |est-ce que j'ai )?(?:des )?(?:nouveaux mails|mails non lus)(?P<d2> {RECENT})?", _mails),
     (rf"(?:(?:quel est|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?mon agenda(?: (?:d'|de |pour )?(?P<q1>{JOUR}))?|(?:qu'est-ce que j'ai|qu'ai-je|j'ai quoi)(?: de prevu)? (?P<q2>{JOUR})", _agenda),
