@@ -31,8 +31,17 @@ RX_PROFIL = re.compile("|".join(PROFIL))
 RX_SUISSE = re.compile("|".join(SUISSE))
 # Mails de compte / publicité : jamais des offres
 IGNORE = re.compile(r"bienvenue|welcome|activez? votre compte|confirmez? (votre )?(adresse|e-?mail)|mot de passe|newsletter|d[ée]sinscri|conseils? (cv|carri[èe]re)|salaire moyen|webinaire|"
-                    r"(consult|vu|regard)\w* votre profil|actualit[ée]s? des entreprises|formation continue|vous (suit|a envoyé)\b|invitation [àa] (rejoindre|se connecter|vous connecter)|"
+                    r"(consult|vu|regard)\w* votre profil|actualit[ée]s? des entreprises|formation continue|vous (suit|a envoyé)\b|jeux? de r[ée]flexion|jouent? [àa]|[àa] vous de jouer|invitation [àa] (rejoindre|se connecter|vous connecter)|"
                     r"nouveaux? messages?|anniversaire|candidature (a [ée]t[ée]|envoy|re[çc]ue|vue)", re.I)
+# « IT Manager chez Sigma Suisse » : un métier précis, en Suisse, mais pas le sien
+AUTRE_METIER = re.compile(r"\bchez\b|\bat\b", re.I)
+SECURITE = re.compile(r"s[ée]curit|security|s[ûu]ret|guard|surveill|ssiap|vigile", re.I)
+
+
+def autre_metier(raison, subject):
+    return raison == "Suisse" and bool(AUTRE_METIER.search(subject)) and not SECURITE.search(subject)
+
+
 QUERY_WORDS = sorted({f for fr in SOURCES.values() for f in fr})
 QUERY = "(" + " OR ".join(f"from:{w}" for w in QUERY_WORDS) + ")"
 
@@ -53,7 +62,7 @@ def classify(sender, subject, body=""):
     if m:
         return {"source": src, "raison": "profil : " + m.group(0).strip(), "hors_profil": False}
     if any(d in snd for d in SUISSE_SOURCES) or RX_SUISSE.search(txt):
-        return {"source": src, "raison": "Suisse", "hors_profil": False}
+        return {"source": src, "raison": "Suisse", "hors_profil": autre_metier("Suisse", subject)}
     return {"source": src, "raison": "", "hors_profil": True}
 
 
@@ -130,8 +139,8 @@ def check(announce=True, days=None):
 def listing(limit=15):
     """Offres du profil à voir, vues récentes, et nombre d'offres hors profil ignorées (pour /tableau)."""
     st = _read()
-    ms = sorted((e for e in st["offres"] if not IGNORE.search(e["subject"])), key=lambda e: e["date"], reverse=True)   # anciens mails mal classés
-    return {"offres": [e for e in ms if not e.get("done")][:limit], "vues": [e for e in ms if e.get("done")][:5],
+    ms = sorted((e for e in st["offres"] if not IGNORE.search(e["subject"]) and not autre_metier(e.get("raison"), e["subject"])), key=lambda e: e["date"], reverse=True)   # anciens mails mal classés
+    return {"total": sum(not e.get("done") for e in ms), "offres": [e for e in ms if not e.get("done")][:limit], "vues": [e for e in ms if e.get("done")][:5],
             "hors_profil": st.get("hors_profil", 0), "active": enabled()}
 
 
@@ -144,7 +153,7 @@ def summary():
     if not l["offres"]:
         return "Aucune offre d'emploi correspondant à votre profil pour l'instant, monsieur." + ign
     items = "; ".join(f"{e['source']} : {e['subject']}" for e in l["offres"][:5])
-    n = len(l["offres"])
+    n = l["total"]
     return f"{n} offre{'s' if n > 1 else ''} d'emploi pour votre profil, monsieur. {items}." + ign
 
 

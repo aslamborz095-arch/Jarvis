@@ -866,6 +866,9 @@ def test_offres_et_fichiers():
         assert emploi.IGNORE.search(sujet), sujet
     for sujet in ("Agent de sécurité H/F - Tours", "5 nouvelles offres d'emploi : agent de sûreté", "Offres des entreprises que vous suivez : SSIAP", "Invitation à un entretien - agent de sûreté"):
         assert not emploi.IGNORE.search(sujet), sujet
+    assert emploi.IGNORE.search("Des collègues de CHRU de Tours jouent à des jeux de réflexion")
+    assert emploi.autre_metier("Suisse", "IT Manager chez Sigma Suisse") and not emploi.autre_metier("Suisse", "Physical Security Manager chez Cartier")
+    assert not emploi.autre_metier("Suisse", "Suggestions d'offres d'emploi")
     d = TMP / "fic"
     for f in ("venv/cv.py", "site-packages/cv2.py", "recv.txt", "Docs/CV_Aslambek 2026.pdf"):
         (d / f).parent.mkdir(parents=True, exist_ok=True); (d / f).write_text("x")

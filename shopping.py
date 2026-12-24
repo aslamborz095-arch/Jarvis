@@ -74,7 +74,7 @@ def page_price(text, asked):
             found += list(_offers(json.loads(b.strip())))
         except ValueError:
             continue
-    ok = [(p, d) for n, p, c, d in found if p and c.upper() in ("EUR", "") and same_product(asked, n)]
+    ok = [(p, d) for n, p, c, d in found if p and (c.upper() == "EUR" or not c and "€" in text) and same_product(asked, n)]
     if ok:
         return min(ok, key=lambda x: (not x[1], x[0]))
     title = html.unescape("".join(re.findall(r"<title[^>]*>(.*?)</title>", text, re.S | re.I)[:1]))
@@ -157,6 +157,8 @@ def price_compare(product: str, budget: str = "", used: bool = True, sites: str 
     best = {}
     for (url, title, _), v in zip(pages, read):
         s = _shop(url)
+        if s.startswith("us."):           # boutique américaine : ne livre pas en France
+            continue
         if v and (s not in best or (not v[1], v[0]) < (not best[s][1], best[s][0])):
             best[s] = (v[0], v[1], url)
     ok = sorted(best.items(), key=lambda kv: (not kv[1][1], kv[1][0]))
