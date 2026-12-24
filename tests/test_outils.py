@@ -941,6 +941,40 @@ def test_trains():
     assert "3237" in instant.answer("Quelles sont les pharmacies de garde à Tours ?")
 
 
+def test_questions_du_quotidien_2():
+    """24/12, 4e série : « rien à faire » en oubliant les tâches, « aucune sauvegarde » inventé, restaurant inventé, PSG introuvable."""
+    import sport, instant, tools, proactive, safefile, google_apps as g, datetime as d
+    ev = lambda i, date, a, sa, b, sb, etat="post", nom="STATUS_FULL_TIME": {"id": i, "date": date, "league": {"name": "Ligue 1"}, "competitions": [{"status": {"type": {"state": etat, "name": nom}}, "competitors": [
+        {"homeAway": "away", "team": {"id": "2", "displayName": b}, "score": {"displayValue": sb}, "winner": sb > sa},
+        {"homeAway": "home", "team": {"id": "160", "displayName": a}, "score": {"displayValue": sa}, "winner": sa > sb}]}]}
+    vrai = sport._get
+    sport._get = lambda u, **p: {"items": [{"id": "160", "sport": "soccer", "displayName": "Paris Saint-Germain"}]} if "search" in u else {"events": [
+        ev("9", "2027-01-03T19:45Z", "PSG", "", "Lens", "", "pre", "STATUS_SCHEDULED")]} if p else {"events": [
+        ev("1", "2026-12-12T16:15Z", "PSG", "1", "Paris FC", "1"), ev("2", "2026-12-19T20:00Z", "PSG", "6", "Milizac", "0"), ev("3", "2026-12-22T20:00Z", "PSG", "0", "X", "0", "post", "STATUS_POSTPONED")]}
+    try:
+        for q in ("Qui a gagné le dernier match du PSG ?", "Quel est le score du dernier match du PSG", "Dernier match du PSG"):
+            r = instant.answer(q); assert r and "PSG 6 – 0 Milizac" in r and "victoire" in r, (q, r)
+        assert "Lens" in instant.answer("Quand est le prochain match du PSG ?") and "match nul" in sport.team_matches("PSG")
+    finally:
+        sport._get = vrai
+    vus, garde = [], (proactive.sun, tools.recent_downloads, g.agenda_say, instant._google, proactive.tasks_list)
+    proactive.sun = lambda j, v: vus.append((j, v)) or "ok"
+    try:
+        for q in ("À quelle heure se lève le soleil demain à Tours ?", "À quelle heure se couche le soleil ?", "Quelle heure le soleil se lève demain ?"):
+            assert instant.answer(q) == "ok", q
+        assert vus == [("demain", "Tours"), ("", ""), ("demain", "")], vus
+        instant._google = lambda go: "Rien de prévu demain, monsieur."
+        proactive.tasks_list = lambda: "- Réviser la moto"
+        assert "Réviser la moto" in instant.answer("Qu'est-ce que j'ai à faire demain ?")
+        tools.recent_downloads = lambda: "liste"
+        assert instant.answer("Quels fichiers j'ai téléchargés récemment ?") == "liste" == instant.answer("Mes derniers téléchargements")
+    finally:
+        proactive.sun, tools.recent_downloads, g.agenda_say, instant._google, proactive.tasks_list = garde
+    r = instant.answer("Quel restaurant est ouvert ce soir à Tours ?"); assert "google.com/maps" in r and "a Tours" in r.replace("à", "a"), r
+    assert "sauvegarde" in instant.answer("Est-ce que tu as fait une sauvegarde aujourd'hui ?")
+    assert tools.PUB.search("https://www.bing.com/aclick?ld=1") and not tools.PUB.search("https://www.fnac.com/a")
+
+
 def test_reponse_lisible():
     import brain
     st = lambda q, n="echeances_status", out="Contrôle technique : date non précisée": {

@@ -81,6 +81,9 @@ def find_files(name: str = "", folder: str = "~", ext: str = "", limit: int = 20
     exts = {"." + e.strip(" .").lower() for e in ext.split(",") if e.strip(" .")}
     nm, hits = plain(name or ""), []
     mots = nm.split()
+    moi = os.path.dirname(os.path.abspath(__file__)).lower()      # les fichiers internes de Jarvis changent sans arrêt : jamais « récents »
+    if str(root).lower().startswith(moi):
+        moi = ""
     skip = {"appdata", "node_modules", ".git", ".venv", "venv", "env", "site-packages", "__pycache__", "$recycle.bin", "windows", "program files", "program files (x86)"}
     perso = [root / d for d in ("Desktop", "Documents", "Downloads", "OneDrive", "Pictures", "Videos", "Music")] if str(root) == os.path.expanduser("~") else []
     perso = [d for d in perso if d.is_dir()]
@@ -94,7 +97,7 @@ def find_files(name: str = "", folder: str = "~", ext: str = "", limit: int = 20
                 dirs[:] = [d for d in dirs if os.path.join(dp, d).lower() not in top]
             yield dp, dirs, files
     for dp, dirs, files in walk():
-        dirs[:] = [d for d in dirs if d.lower() not in skip and not d.startswith(".")]
+        dirs[:] = [d for d in dirs if d.lower() not in skip and not d.startswith(".") and os.path.join(dp, d).lower() != moi]
         for f in files:
             if (not nm or all(m in plain(f) for m in mots)) and (not exts or os.path.splitext(f)[1].lower() in exts):
                 fp = os.path.join(dp, f)
@@ -185,6 +188,26 @@ def system_status():
     }, ensure_ascii=False)
 
 
+PUB = re.compile(r"bing\.com/aclick|/aclk\?|googleadservices|doubleclick|duckduckgo\.com/y\.js|^/", re.I)      # annonces payées
+
+
+def recent_downloads(n=10):
+    """Derniers téléchargements (dossier Téléchargements, premier niveau), sans IA."""
+    d = pathlib.Path.home() / "Downloads"
+    if not d.is_dir():
+        return "Dossier Téléchargements introuvable."
+    out = []
+    for p in d.iterdir():
+        if p.name.lower() == "desktop.ini" or p.suffix.lower() in (".crdownload", ".tmp", ".part"):
+            continue
+        try:
+            st = p.stat(); out.append((max(st.st_ctime if IS_WIN else 0, st.st_mtime), p.name + ("\\" if p.is_dir() else "")))
+        except OSError:
+            pass
+    import datetime
+    return "Derniers téléchargements :\n" + "\n".join(f"- {datetime.datetime.fromtimestamp(t):%d/%m %H:%M} {x}" for t, x in sorted(out, reverse=True)[:n]) if out else "Aucun téléchargement."
+
+
 def web_search(query: str):
     try:
         from ddgs import DDGS
@@ -192,9 +215,9 @@ def web_search(query: str):
         return "Recherche web indisponible (pip install ddgs)."
     try:
         res, err = [], None
-        for region in ("fr-fr", "wt-wt"):      # moteurs gratuits capricieux : « No results found » passe souvent au 2e essai
+        for region, moteur in (("fr-fr", "auto"), ("wt-wt", "auto"), ("fr-fr", "brave, mojeek, yahoo")):      # moteurs gratuits capricieux : souvent bon au 2e essai
             try:
-                res = list(DDGS().text(query, max_results=6, region=region) or [])
+                res = [r for r in DDGS().text(query, max_results=8, region=region, backend=moteur) or [] if not PUB.search(r.get("href", ""))][:6]
             except Exception as e:
                 err = e
             if res:
@@ -287,8 +310,8 @@ SPECS = [
 ]
 FUNCS = {n: globals()[n] for n, _, _ in SPECS}
 
-import phone, vision, google_apps, media, learning, proactive, autopilot, hands_native, evolve, metrics, team, missions, projects, anticipate, routines, health, awareness, docs, fileindex, codebox, docmaker, research, creator, memindex, devices, translate, videomaker, mediasum, imagetools, pdftools, shopping, selftest, calls, routes, trains, cad3d, pctools, diskscan, news, watchers, money, camwatch, habits, audiobook, commerce, parcels, leboncoin, vinted, supa, revenus, admin_mail, logement, emploi, phishing, placements, fuites, echeances
-for m in (hands_native, phone, vision, autopilot, google_apps, media, learning, proactive, evolve, metrics, team, missions, projects, anticipate, routines, health, awareness, docs, fileindex, codebox, docmaker, research, creator, memindex, devices, translate, videomaker, mediasum, imagetools, pdftools, shopping, selftest, calls, routes, trains, cad3d, pctools, diskscan, news, watchers, money, camwatch, habits, audiobook, commerce, parcels, leboncoin, vinted, supa, revenus, admin_mail, logement, emploi, phishing, placements, fuites, echeances):
+import phone, vision, google_apps, media, learning, proactive, autopilot, hands_native, evolve, metrics, team, missions, projects, anticipate, routines, health, awareness, docs, fileindex, codebox, docmaker, research, creator, memindex, devices, translate, videomaker, mediasum, imagetools, pdftools, shopping, selftest, calls, routes, trains, sport, cad3d, pctools, diskscan, news, watchers, money, camwatch, habits, audiobook, commerce, parcels, leboncoin, vinted, supa, revenus, admin_mail, logement, emploi, phishing, placements, fuites, echeances
+for m in (hands_native, phone, vision, autopilot, google_apps, media, learning, proactive, evolve, metrics, team, missions, projects, anticipate, routines, health, awareness, docs, fileindex, codebox, docmaker, research, creator, memindex, devices, translate, videomaker, mediasum, imagetools, pdftools, shopping, selftest, calls, routes, trains, sport, cad3d, pctools, diskscan, news, watchers, money, camwatch, habits, audiobook, commerce, parcels, leboncoin, vinted, supa, revenus, admin_mail, logement, emploi, phishing, placements, fuites, echeances):
     SPECS += m.SPECS                      # même liste pour les deux : un outil oublié ici restait invisible des IA
     FUNCS.update(m.FUNCS)
 DANGEROUS |= {"phone_sms"} | calls.DANGEROUS | pctools.DANGEROUS | google_apps.DANGEROUS | learning.DANGEROUS | autopilot.DANGEROUS | evolve.DANGEROUS

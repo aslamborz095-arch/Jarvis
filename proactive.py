@@ -59,6 +59,26 @@ def _jours(quand):
         return []
 
 
+def sun(quand="", ville=""):
+    """Lever et coucher du soleil (Open-Meteo)."""
+    days = _jours(quand)
+    if not days:
+        return ""
+    lat, lon, nom = LAT, LON, CITY
+    try:
+        if ville and ville.strip().lower() != CITY.lower():
+            r = _WEB.get("https://geocoding-api.open-meteo.com/v1/search", timeout=10, params={"name": ville.strip(), "count": 1, "language": "fr"}).json().get("results")
+            if not r:
+                return f"Ville introuvable : {ville}."
+            lat, lon, nom = r[0]["latitude"], r[0]["longitude"], r[0]["name"]
+        d = _WEB.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={"latitude": lat, "longitude": lon, "timezone": "auto",
+                                                                                 "forecast_days": days[0] + 1, "daily": "sunrise,sunset"}).json()["daily"]
+        j = datetime.date.fromisoformat(d["time"][days[0]])
+        return f"{nom}, {JOURS[j.weekday()]} {j:%d/%m} : lever du soleil à {d['sunrise'][days[0]][11:16]}, coucher à {d['sunset'][days[0]][11:16]}."
+    except Exception as e:
+        return f"Horaires du soleil indisponibles ({type(e).__name__})."
+
+
 def weather_forecast(quand: str = "", ville: str = ""):
     """Prévisions Open-Meteo (sans clé), jusqu'à 14 jours, n'importe quelle ville."""
     days = _jours(quand)

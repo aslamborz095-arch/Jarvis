@@ -309,6 +309,59 @@ def _prix(m):
     return None if r.startswith(("Aucun prix", "Je n'ai")) else r
 
 
+def _match(m):
+    import sport
+    x = m.group("d") or ""
+    r = sport.team_matches(m.group("e").strip(), "prochain" if x.startswith("proch") or "quand" in m.group(0)[:6] else "dernier")
+    return None if r.startswith("Équipe introuvable") else r
+
+
+def _soleil(m):
+    import proactive
+    return proactive.sun(m.group("j") or "", (m.group("v") or "").strip().title()) or None
+
+
+def _journee(m):
+    """Agenda + rappels + tâches : « rien à faire » ne doit pas oublier la liste de tâches."""
+    import datetime, proactive
+    j = m.group("j") or "aujourd'hui"
+    days = proactive._jours(j)
+    if len(days) != 1:
+        return None
+    d = datetime.date.today() + datetime.timedelta(days=days[0])
+    out = [_google(lambda g: g.agenda_say(d, d, j)) or "Agenda non connecté."]
+    r = [f"{x['when'][11:16]} {x['text']}" for x in proactive.pending() if x["when"][:10] == d.isoformat()]
+    if r:
+        out.append("Rappels : " + " ; ".join(r) + ".")
+    t = proactive.tasks_list()
+    out.append("Aucune tâche en attente." if t.startswith("Aucune") else "Tâches en attente :\n" + t)
+    return "\n".join(out)
+
+
+def _sauvegarde(m):
+    import datetime, safefile, memory_ext
+    z = sorted(safefile.SAVES.glob("20*.zip"), key=lambda p: p.stat().st_mtime) if safefile.SAVES.is_dir() else []
+    out = [f"Dernière sauvegarde sur le PC : {datetime.datetime.fromtimestamp(z[-1].stat().st_mtime):%d/%m à %H:%M}." if z else "Aucune sauvegarde sur le PC."]
+    if memory_ext.ETAT.get("fait"):
+        out.append(f"Sur Google Drive : {str(memory_ext.ETAT['fait']).replace('T', ' à ')[:19]}.")
+    if memory_ext.ETAT.get("erreur"):
+        out.append(f"Dernière erreur Drive : {memory_ext.ETAT['erreur']}")
+    return " ".join(out)
+
+
+def _telecharge(m):
+    import tools
+    return tools.recent_downloads()
+
+
+def _ouvert(m):
+    import urllib.parse, proactive
+    v = (m.group("v") or proactive.CITY).strip().title()
+    x = m.group("x")
+    u = "https://www.google.com/maps/search/" + urllib.parse.quote_plus(f"{x} ouvert {v}")
+    return f"Je ne peux pas vérifier les horaires d'ouverture, monsieur. Google Maps, {x} ouverts à {v} : {u}"
+
+
 def _garde(m):
     import routes
     return routes.place_search("pharmacie de garde", "")
@@ -382,6 +435,13 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:(?:resume|lis|montre|donne)(?:-moi| moi)?|(?:quel|c'est quoi|qu'y a-t-il dans)(?: est)?) (?:mon|le) dernier (?:e-?mail|mail|courriel)(?: recu)?", _last_mail),
     (r"(?:combien (?:coute|vaut)|(?:(?:quel est|trouve(?:-moi| moi)?|donne(?:-moi| moi)?|cherche(?:-moi| moi)?) )?le (?:meilleur )?prix (?:de |du |d'))(?: ?(?:un |une |le |la |l'))?"
      r"(?P<x>(?=[a-z' -]*\d)(?!.*(?:chf|franc|dollar|litre|heure|euros))[a-z0-9][a-z0-9' +-]{4,45})", _prix),   # un modèle précis a un chiffre
+    (r"(?:(?:qui a gagne|(?:quel|c'est quoi)(?: est| a ete| etait)?(?: le (?:score|resultat)(?: du| de))?|donne(?:-moi| moi)?(?: le (?:score|resultat) du)?|quand (?:est|joue|a lieu)|(?:score|resultat) du) )?(?:le |du )?(?P<d>dernier|prochain) match (?:de |du |de l'|des |d')(?:la |les )?(?P<e>[a-z][a-z' -]{1,30})", _match),
+    (r"(?:a )?quelle heure (?:est-ce que )?(?:se (?:leve|couche) le soleil|le soleil se (?:leve|couche))(?: (?P<j>(?!a )[a-z' -]{3,20}?))?(?: a (?P<v>[a-z][a-z' -]{1,30}))?", _soleil),
+    (r"(?:qu'est-ce que j'ai|qu'ai-je|j'ai quoi|qu'est-ce qu'il y a)(?: de prevu)? a faire(?: (?P<j>[a-z' -]{3,20}))?", _journee),
+    (r"(?:est-ce que )?(?:tu as|t'as|as-tu)(?: bien)? fait (?:une|la|ta|ma) sauvegarde.{0,25}|(?:(?:de )?quand (?:date|est|remonte)|quelle est)? ?(?:la |ta |ma )?derniere sauvegarde", _sauvegarde),
+    (r"(?:(?:quels?|montre(?:-moi| moi)?|liste|c'est quoi)(?: sont)? )?(?:mes |les )?derniers (?:telechargements|fichiers telecharges)|quels? fichiers? (?:est-ce que )?(?:j'ai|ai-je) telecharges?(?: recemment| aujourd'hui| dernierement)?|qu'est-ce que j'ai telecharge(?: recemment)?", _telecharge),
+    (r"(?:quels? (?:est le |sont les )?|(?:un |des |les )|trouve(?:-moi| moi)? (?:un |des )?)?(?P<x>restaurants?|bars?|supermarches?|boulangeries?|garages?|magasins?|cafes?|snacks?|kebabs?) (?:qui (?:est|sont) |(?:est|sont) )?(?:encore )?ouverte?s?"
+     r"(?: maintenant| ce soir| cette nuit| aujourd'hui| demain| dimanche| en ce moment| tard)?(?: (?:a|vers|pres de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: maintenant| ce soir| cette nuit| aujourd'hui| demain| dimanche| en ce moment)?", _ouvert),
     (r"(?:.{0,40} )?pharmacies? de garde(?: .{0,40})?", _garde),
     (r"(?:(?:(?:quels?|a quelle heure)(?: sont| est)?|donne(?:-moi| moi)?|cherche(?:-moi| moi)?|trouve(?:-moi| moi)?) )?(?:les |le |des |un |mes )?(?:horaires?(?: (?:de|des|du))? |prochains? )?trains?"
      r" (?:de |depuis |entre )?(?P<a>[a-z][a-z'-]+(?: [a-z][a-z'-]+)*?)(?: (?:a|vers|pour|et|jusqu'a) | - | )(?P<b>[a-z][a-z'-]+(?:(?<!demain)(?<!matin) (?!demain|ce |cet |aujourd|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|apres|vers|a )[a-z][a-z'-]+)*)"
