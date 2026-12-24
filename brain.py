@@ -429,6 +429,12 @@ def invented(st, c):
         if p and not re.search(rf"(?<!\d)0?(?:{h}|{h % 12 or 12})(?!\d)", said) and not (h == 12 and "midi" in said):
             return "Refusé : l'utilisateur n'a pas donné cette heure. Demande-lui les jours et l'heure."
         return ""
+    if c["name"] == "task_add":          # tâches jamais demandées (« Réunion… stratégie 2027 », 27 fois)
+        dit = _words(" ".join(re.sub(r"^\[Leçons.*?\]\n", "", str(m.get("content") or ""), flags=re.S) for m in st["messages"] if m.get("role") != "assistant"))
+        mots = {w for w in _words(str((c.get("args") or {}).get("text") or "")) if len(w) > 3}
+        if mots and not any(w[:5] == d[:5] for w in mots for d in dit):
+            return "Refusé : l'utilisateur n'a pas parlé de cette tâche. N'invente pas de tâche."
+        return ""
     key = CALLS.get(c["name"])
     v = str((c.get("args") or {}).get(key) or "") if key else ""
     if not v:

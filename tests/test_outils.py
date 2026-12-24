@@ -555,6 +555,21 @@ def test_lectures_sans_ia():
     assert p._jours("samedi") == [(5 - w) % 7 or 7] and all((w + d) % 7 >= 5 for d in p._jours("ce week-end"))
 
 
+def test_taches_sans_doublon():
+    import proactive as p, brain
+    garde, p.TASKS = p.TASKS, TMP / "t" / "tasks.json"
+    p.TASKS.parent.mkdir()
+    try:
+        assert "ajoutée" in p.task_add("Réviser la moto") and "Déjà" in p.task_add("réviser la moto.") and "ajoutée" in p.task_add("Réviser la moto", "2027-01-02")
+        x = p._tl(); p.TASKS.write_text(json.dumps(x + [dict(x[0]) for _ in range(5)] + [{**x[0], "done": True}]), encoding="utf-8")
+        assert p.tasks_dedupe() == 5 and len(p._tl()) == 3 and p.tasks_dedupe() == 0 and len(list(p.TASKS.parent.glob("tasks_avant_*"))) == 1
+    finally:
+        p.TASKS = garde
+    st = {"messages": [{"role": "user", "content": "Ajoute réviser les freins à ma liste"}]}
+    assert not brain.invented(st, {"name": "task_add", "args": {"text": "Réviser les freins"}})
+    assert brain.invented(st, {"name": "task_add", "args": {"text": "Réunion avec l'équipe de développement"}})
+
+
 def test_modele_retire():
     import providers as P
     g = (P._post, P.discover, P.DEAD, dict(P.MODEL_COOL), P.ALTS)

@@ -1,5 +1,5 @@
 """Jarvis proactif : briefing du jour et rappels à heure fixe."""
-import json, os, time, threading, pathlib, datetime, unicodedata
+import json, os, re, time, threading, pathlib, datetime, unicodedata
 
 import httpx
 
@@ -16,9 +16,12 @@ WMO = {0: "ciel dégagé", 1: "plutôt dégagé", 2: "partiellement nuageux", 3:
        73: "neige", 75: "forte neige", 80: "averses", 81: "averses", 82: "fortes averses", 95: "orage", 96: "orage avec grêle"}
 
 
+_WEB = httpx.Client(timeout=10)      # connexion réutilisée
+
+
 def weather():
     try:
-        d = httpx.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
+        d = _WEB.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
             "latitude": LAT, "longitude": LON, "current": "temperature_2m,weather_code",
             "daily": "temperature_2m_min,temperature_2m_max,precipitation_probability_max", "timezone": "Europe/Paris", "forecast_days": 1}).json()
         c, dl = d["current"], d["daily"]
@@ -64,13 +67,13 @@ def weather_forecast(quand: str = "", ville: str = ""):
     lat, lon, nom = LAT, LON, CITY
     try:
         if ville and ville.strip().lower() != CITY.lower():
-            g = httpx.get("https://geocoding-api.open-meteo.com/v1/search", timeout=10, params={"name": ville.strip(), "count": 1, "language": "fr"})
+            g = _WEB.get("https://geocoding-api.open-meteo.com/v1/search", timeout=10, params={"name": ville.strip(), "count": 1, "language": "fr"})
             g.raise_for_status()
             r = g.json().get("results")
             if not r:
                 return f"Ville introuvable : {ville}."
             lat, lon, nom = r[0]["latitude"], r[0]["longitude"], r[0]["name"]
-        d = httpx.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
+        d = _WEB.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
             "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": max(days) + 1,
             "daily": "weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max"})
         d.raise_for_status()
@@ -81,7 +84,7 @@ def weather_forecast(quand: str = "", ville: str = ""):
             p = dl["precipitation_probability_max"][i]
             out.append(f"{JOURS[j.weekday()]} {j.day:02d}/{j.month:02d} : {WMO.get(dl['weather_code'][i], 'temps variable')}, "
                        f"entre {round(dl['temperature_2m_min'][i])} et {round(dl['temperature_2m_max'][i])} °C"
-                       + (f", {p} % de risque de pluie" if p is not None else ""))
+                       + (f", {p} % de risque de pluie" if p is not None and not (dl["weather_code"][i] >= 51 and p < 30) else ""))   # « pluie, 0 % de risque » : contradictoire
         return f"{nom}, " + (out[0] if len(out) == 1 else "\n".join([out[0], *out[1:]]))
     except Exception as e:
         return f"Service météo injoignable ({type(e).__name__})."
@@ -226,6 +229,10 @@ def reminder_remove(match: str = "", text: str = "", all: bool = False):
 
 
 def start():
+    try:
+        tasks_dedupe()
+    except Exception as e:
+        print(f"[taches] {type(e).__name__} : {e}", flush=True)
     def loop():
         while True:
             try:
@@ -256,9 +263,33 @@ def _tl():
         return []
 
 
+def _cle(x):
+    import toolbox
+    return " ".join(re.findall(r"[a-z0-9]+", toolbox.plain(x.get("text") or ""))), x.get("due") or ""
+
+
+def tasks_dedupe():
+    """Retire les doublons exacts (24/12 : 56 tâches dont 48 copies, ajoutées par l'IA). Copie de secours gardée."""
+    t, vues, garde = _tl(), set(), []
+    for x in t:
+        if x.get("done") or _cle(x) not in vues:
+            garde.append(x)
+            if not x.get("done"):
+                vues.add(_cle(x))
+    n = len(t) - len(garde)
+    if n:
+        (TASKS.parent / f"tasks_avant_{datetime.datetime.now():%Y%m%d_%H%M%S}.json").write_text(json.dumps(t, ensure_ascii=False, indent=1), encoding="utf-8")
+        TASKS.write_text(json.dumps(garde, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"[taches] {n} doublon(s) retiré(s), copie gardée", flush=True)
+    return n
+
+
 def task_add(text: str, due: str = ""):
     """Ajoute une tâche (due = AAAA-MM-JJ facultatif)."""
-    t = _tl(); t.append({"id": int(time.time() * 1000) % 10**9, "text": text, "due": due, "done": False})
+    t = _tl()
+    if any(not x["done"] and _cle(x) == _cle({"text": text, "due": due}) for x in t):
+        return f"Déjà dans la liste : {text}"
+    t.append({"id": int(time.time() * 1000) % 10**9, "text": text, "due": due, "done": False})
     TASKS.parent.mkdir(exist_ok=True); TASKS.write_text(json.dumps(t, ensure_ascii=False, indent=1), encoding="utf-8")
     return f"Tâche ajoutée : {text}"
 
