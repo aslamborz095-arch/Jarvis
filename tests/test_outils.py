@@ -372,6 +372,7 @@ def test_reveil_verifie_meme_score_eleve():
     try:
         stt.online = lambda p, fail="": "Okay."
         assert wake.named(.94, "Okay.", []) == (False, "Okay.")               # cas réel du 23/12 à 16:52
+        assert wake.named(.36, "Et j'arvisse.", [])[0] and not wake.NAME.search("Et j'arrive dans une minute") and not wake.HINT.search("J'arrive, j'ai vu.")   # essai du 24/12
         assert wake.named(.3, "Hey Jarvis", [])[0] and not wake.named(.45, "What?", [])[0]
         stt.online = lambda p, fail="": "Hey Jarvis."; assert wake.named(.6, "Okay.", [])[0]
         stt.online = lambda p, fail="": fail; assert wake.named(.94, "", [])[0] and not wake.named(.6, "", [])[0]

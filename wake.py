@@ -326,7 +326,7 @@ def _handle(q, noise, seg=None, sure=False, first=""):
 
 
 SKIP = re.compile(r"mapper|mixage|stereo|stéréo|ligne|line|pilote de capture|primary", re.I)
-NAME = re.compile(r"\b(hey |h[eé] |eh )?(dj?|ch|g|j)ar ?vi[sc]e?\b|jarvis", re.I)
+NAME = re.compile(r"\b(hey |h[eé] |eh |et )?(dj?|ch|g|j)['’]?ar ?vi(?:[sc]|ss)e?\b|jarvis", re.I)
 HINT = re.compile(NAME.pattern + r"|(?:dj|ch|g|j)ar ?(?:v[iey]|di(?!n))\w*", re.I)   # large pour le petit Whisper (« Bejardis ») : vérifié ensuite par le grand
 
 
