@@ -546,14 +546,19 @@ def _call_model(st):
             calls.append({"id": c["id"], "name": c["function"]["name"], "args": args})
         text = (msg.get("content") or "").strip()
     else:
-        on = _delta_cb(st)
+        on, fin = _delta_cb(st), st.get("until")
+        if fin and not on:
+            on = lambda t: None            # limite de temps : lecture au fil de l'eau
         body = _local_body(st["messages"], st.get("extra", ()), bool(on))
+        reste = max(5, fin - __import__("time").time()) if fin else 600
         if not on:
             msg = local_http().post(f"{OLLAMA_URL}/api/chat", timeout=600, json=body).json().get("message", {})
         else:   # flux NDJSON : texte affiché au fur et à mesure
             msg, parts = {"role": "assistant", "content": ""}, []
-            with local_http().stream("POST", f"{OLLAMA_URL}/api/chat", timeout=600, json=body) as r:
+            with local_http().stream("POST", f"{OLLAMA_URL}/api/chat", timeout=reste, json=body) as r:
                 for ln in r.iter_lines():
+                    if fin and __import__("time").time() > fin:
+                        raise TimeoutError("cerveau local trop lent sur ce PC")
                     try:
                         m = json.loads(ln).get("message") or {}
                     except Exception:
@@ -588,7 +593,50 @@ def _call_model(st):
     return None if calls else text
 
 
+# Résultats qui sont déjà une réponse lisible
+DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
+          "place_search", "news_headlines"}
+LOCAL_MAX = 75         # s : en ligne, le cerveau local ne bloque plus le PC pendant des minutes (7 min en moyenne avant le 24/12)
+
+
+def _brut(log, text):
+    """Résultat d'outil rendu tel quel (sans le tri des phrases répétées, qui abîmerait une liste)."""
+    HISTORY.append({"role": "assistant", "content": text})
+    del HISTORY[:-60]
+    save_history()
+    return {"reply": text, "log": log, "backend": "instant"}
+
+
+def _room(need=2300):
+    """Assez de mémoire pour charger le modèle local sans étouffer Windows ? (déjà chargé = oui)"""
+    import psutil
+    try:
+        if local_http().get(f"{OLLAMA_URL}/api/ps", timeout=2).json().get("models"):
+            return True
+    except Exception:
+        pass
+    return psutil.virtual_memory().available > need * 2**20
+
+
+def relais(msgs, faits, backend):
+    """Donne à l'IA suivante les outils déjà exécutés, au format normal : elle ne refait rien et ne récite pas de consigne."""
+    if not faits:
+        return
+    if backend == "claude":
+        msgs.append({"role": "assistant", "content": [{"type": "tool_use", "id": c["id"], "name": c["name"], "input": c["args"] or {}} for c, _ in faits]})
+        msgs.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": c["id"], "content": o[:6000]} for c, o in faits]})
+    elif backend == "ollama":
+        msgs.append({"role": "assistant", "content": "", "tool_calls": [{"function": {"name": c["name"], "arguments": c["args"] or {}}} for c, _ in faits]})
+        msgs.extend({"role": "tool", "content": o, "tool_name": c["name"]} for c, o in faits)
+    else:
+        msgs.append({"role": "assistant", "content": "", "tool_calls": [
+            {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps(c["args"] or {}, ensure_ascii=False)}} for c, _ in faits]})
+        msgs.extend({"role": "tool", "tool_call_id": c["id"], "content": o[:6000]} for c, o in faits)
+
+
 def _flush(st):
+    if "faits" in st:
+        st["faits"].extend((c, str(o)) for c, o in st["results"] if c["name"] != "plus_d_outils")
     if st["backend"] == "claude":
         st["messages"].append({"role": "user", "content": [
             {"type": "tool_result", "tool_use_id": c["id"], "content": out} for c, out in st["results"]]})
@@ -693,7 +741,8 @@ def ask(message):
                 "backend": None, "log": []}
     now = datetime.datetime.now()
     jour = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][now.weekday()]
-    HISTORY.append({"role": "user", "content": f"[{jour} {now:%d/%m/%Y %H:%M}] {message}"})
+    mine = {"role": "user", "content": f"[{jour} {now:%d/%m/%Y %H:%M}] {message}"}
+    HISTORY.append(mine)
     log, err = [], ""
     import learning
     lessons = learning.relevant_lessons(message)
@@ -709,7 +758,7 @@ def ask(message):
         lessons = awareness.context(message) + lessons   # fenêtre active si « ça / cette page / l'écran »
     except Exception:
         pass
-    waited = False
+    waited, faits = False, []      # faits : outils déjà exécutés par une IA tombée en panne ensuite
     for backend in order:
         if backend == "ollama" and not waited and _NET[1]:
             waited, near = True, providers.soon()
@@ -718,18 +767,26 @@ def ask(message):
                 __import__("time").sleep(near[1] + 0.5)
                 order += ["oa:" + near[0], "ollama"]
                 continue
+        if len(faits) == 1 and faits[0][0]["name"] in DIRECT:      # le résultat se lit tel quel : pas besoin d'une autre IA
+            res = _brut(log, faits[0][1])
+            learn(message, res)
+            return res
+        if backend == "ollama" and _NET[1] and not _room():
+            log.append("cerveau local évité (mémoire du PC trop pleine)")
+            continue
         if backend == "ollama" and not (ollama_ok() or start_ollama()):
             log.append("cerveau local indisponible")
             continue
         keep = 30 if backend in ("claude", "ollama") else 12
-        msgs = fresh([dict(m) for m in HISTORY[-keep:]], message)
-        done = [l for l in log if "→" in l and "IA suivante" not in l]
-        if done:   # une IA précédente a déjà agi avant de tomber en panne : ne pas refaire ses actions
-            msgs[-1]["content"] = ("[Déjà fait pour cette demande ; ces résultats sont exacts, réponds avec, sans refaire ni recalculer : "
-                                   + " | ".join(d[:160] for d in done[-8:]) + "]\n" + msgs[-1]["content"])
+        # jusqu'à CETTE demande : une autre, posée en même temps, peut avoir ajouté des messages après
+        fin = next((i + 1 for i in range(len(HISTORY) - 1, -1, -1) if HISTORY[i] is mine), None)
+        msgs = fresh([dict(m) for m in (HISTORY[:fin][-keep:] if fin else [mine])], message)
         if lessons:
             msgs[-1]["content"] = "[Leçons apprises lors de tâches similaires : " + " | ".join(lessons) + "]\n" + msgs[-1]["content"]
-        st = {"backend": backend, "messages": msgs, "queue": [], "results": [], "steps": 0, "log": log}
+        relais(msgs, faits, backend)
+        st = {"backend": backend, "messages": msgs, "queue": [], "results": [], "steps": 0, "log": log, "faits": faits}
+        if backend == "ollama" and _NET[1]:
+            st["until"] = __import__("time").time() + LOCAL_MAX
         emit({"t": "reset"})   # nouvelle IA : on efface un éventuel texte partiel de la précédente
         t0 = __import__("time").time()
         try:
@@ -752,12 +809,20 @@ def ask(message):
             err = str(e)
             _measure(backend, False, t0, err)
             log.append(f"{backend.replace('oa:', '')} indisponible ({e.status}) → IA suivante")
-            print(f"[providers] {backend} {e.status} : {err[:240]}", flush=True)
+            print(f"[providers] {backend} {e.status} : {' '.join(err.split())[:300]}", flush=True)
         except Exception as e:
             err = str(e)
             _measure(backend, False, t0, err)
             log.append(f"{backend.replace('oa:', '')} en erreur → IA suivante")
-    return {"reply": f"Toutes mes IA sont indisponibles pour le moment, monsieur. ({err[:150]})", "backend": None, "log": log}
+    if faits:              # aucune IA pour rédiger, mais le travail est fait : on donne le résultat
+        return _brut(log, faits[-1][1][:1200])
+    print(f"[brain] aucune IA : {' '.join(err.split())[:200]}", flush=True)
+    near = providers.soon(3600)
+    if _NET[1] and near:
+        n = int(near[1]) + 1
+        dans = f"{n} secondes" if n < 90 else f"{n // 60 + 1} minutes"
+        return {"reply": f"Mes IA en ligne ont atteint leur limite gratuite, monsieur. Réessayez dans {dans}.", "backend": None, "log": log}
+    return {"reply": "Toutes mes IA sont indisponibles pour le moment, monsieur.", "backend": None, "log": log}
 
 
 def _measure(backend, ok, t0, err=""):
@@ -768,7 +833,7 @@ def _measure(backend, ok, t0, err=""):
         pass
 
 
-READ_ONLY = {"weather_forecast", "web_search", "activity_today", "fetch_url", "read_file", "list_dir", "recall", "system_status", "gmail_search", "gmail_read",
+READ_ONLY = {"news_headlines", "weather_forecast", "web_search", "activity_today", "fetch_url", "read_file", "list_dir", "recall", "system_status", "gmail_search", "gmail_read",
              "calendar_list", "project_recall", "phone_status", "phone_notifications", "tasks_list", "reminders_list",
              "routine_list", "mission_status", "performance_report"}
 

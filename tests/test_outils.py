@@ -636,6 +636,98 @@ def test_icone_ollama():
         psutil.process_iter, health._windows_of, brain.ollama_ok, brain.start_ollama, health.time.sleep = garde
 
 
+def test_signature_gemini():
+    """24/12 : Gemini répondait 400 dès qu'un outil avait servi (signature perdue)."""
+    import providers as p
+    appel = {"id": "1", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+    msgs = [{"role": "user", "content": "x"}, {"role": "assistant", "content": "", "tool_calls": [{**appel, "extra_content": {"google": {"thought_signature": "S"}}}]}]
+    s = lambda pid, m: p.signed(pid, m)[1]["tool_calls"][0].get("extra_content")
+    assert s("gemini", msgs)["google"]["thought_signature"] == "S" and s("groq", msgs) is None and msgs[1]["tool_calls"][0]["extra_content"]
+    assert s("gemini", [msgs[0], {"role": "assistant", "tool_calls": [appel]}])["google"]["thought_signature"].startswith("skip_")
+    # en flux : la signature arrive dans le delta et doit être gardée
+    class R:
+        status_code = 200
+        def __enter__(s): return s
+        def __exit__(s, *a): pass
+        def iter_lines(s):
+            yield "data: " + json.dumps({"choices": [{"delta": {"tool_calls": [{"index": 0, **appel, "extra_content": {"google": {"thought_signature": "S"}}}]}}]})
+            yield "data: [DONE]"
+    vrai = p._client
+    p._client = lambda: types.SimpleNamespace(stream=lambda *a, **k: R())
+    try:
+        m = p._send({"id": "gemini", "base": "http://x", "key": "k"}, "g", msgs[:1], None, 10, lambda t: None)[3]
+        assert m["tool_calls"][0]["extra_content"]["google"]["thought_signature"] == "S"
+    finally:
+        p._client = vrai
+
+
+def test_relais_entre_ia():
+    """24/12 : Groq calculait le trajet, saturait, l'IA suivante recommençait tout (68 s) et récitait une consigne."""
+    import brain, providers, fastpath, learning
+    noms = ("chain", "learn", "HISTORY", "save_history", "_call_model", "_exec", "_room", "ollama_ok", "_NET")
+    garde = {n: getattr(brain, n) for n in noms}
+    g2 = (fastpath.answer, learning.relevant_lessons, providers.cool, providers.soon)
+    fastpath.answer, learning.relevant_lessons = lambda m: None, lambda m: []
+    providers.cool, providers.soon = lambda e: None, lambda *a: None
+    brain.learn, brain.save_history, brain.HISTORY, brain._NET = lambda *a: None, lambda: None, [], [0, True]
+    vus, faits, outil = [], [], ["route_plan"]
+    def modele(st):
+        vus.append((st["backend"], [dict(m) for m in st["messages"]]))
+        if st["backend"] == "oa:groq":
+            if any(m["role"] == "tool" for m in st["messages"]):
+                raise providers.ProviderError("groq", 429, "quota")
+            c = {"id": "c1", "name": outil[0], "args": {"a": 1}}
+            st["messages"].append({"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": outil[0], "arguments": "{}"}}]})
+            st["queue"], st["results"] = [c], []
+            return None
+        st["messages"].append({"role": "assistant", "content": "fini"})
+        return "fini"
+    brain._call_model = modele
+    brain._exec = lambda st, c: faits.append(c["name"]) or "581 km, 6 h 09"
+    try:
+        brain.chain = lambda l="": ["oa:groq", "oa:gemini", "ollama"]
+        r = brain.ask("Trajet ?")
+        assert r["reply"] == "581 km, 6 h 09" and faits == ["route_plan"] and len(vus) == 2, r      # réponse directe, 0 IA de plus
+        vus.clear(); faits.clear(); outil[0] = "gmail_search"
+        r = brain.ask("Mails ?")
+        m = vus[-1][1]
+        assert r["reply"] == "fini" and faits == ["gmail_search"] and [x["role"] for x in m[-3:]] == ["user", "assistant", "tool"] and "Déjà fait" not in str(m)
+        # en ligne, mémoire pleine : le cerveau local n'est pas lancé, et le résultat trouvé est donné
+        vus.clear(); brain.chain = lambda l="": ["oa:groq", "ollama"]; brain._room = lambda n=0: False; brain.ollama_ok = lambda *a: True
+        r = brain.ask("Mails ?")
+        assert r["reply"].startswith("581") and all(b != "ollama" for b, _ in vus)
+        # deux demandes en même temps : chacune finit bien par la sienne
+        brain.chain = lambda l="": ["oa:gemini"]; vus.clear()
+        brain.ask("Bonjour toi"); assert vus[-1][1][-1]["role"] == "user" and "Bonjour toi" in vus[-1][1][-1]["content"]
+    finally:
+        for n, v in garde.items():
+            setattr(brain, n, v)
+        fastpath.answer, learning.relevant_lessons, providers.cool, providers.soon = g2
+
+
+def test_heure_trajet_actu():
+    import instant, routes, news
+    garde = (routes.route_plan, news.news_headlines, news._titles)
+    vu = []
+    routes.route_plan = lambda a, b, m="voiture", **k: vu.append((a, b, m)) or "R"
+    news.news_headlines = lambda s="", n=5: f"N{n}"
+    try:
+        i = instant.answer
+        assert "à Tokyo" in (i("Quelle heure est-il à Tokyo ?") or "") and i("Quelle heure est-il à Trifouillis ?") is None
+        for q, att in (("Combien de temps pour aller de Tours à Genève en voiture ?", ("Tours", "Geneve", "voiture")), ("Itinéraire de Tours à Lausanne", ("Tours", "Lausanne", "voiture")),
+                       ("Quelle distance entre Tours et Paris ?", ("Tours", "Paris", "voiture")), ("Combien de temps de Tours à Blois en moto ?", ("Tours", "Blois", "moto"))):
+            vu.clear(); assert i(q) == "R" and vu == [att], (q, vu)
+        assert i("Résume l'actualité du jour en trois points") == "N3" and i("Les infos du jour") == "N5" and i("Donne-moi les actualités") == "N5"
+        for q in ("Combien de temps dure une séance de lutte ?", "Les infos sur mon colis", "Combien de temps de cuisson pour un œuf ?"):
+            assert i(q) is None, q
+        news.news_headlines = garde[1]
+        news._titles = lambda u, n: (_ for _ in ()).throw(OSError()) if "francetv" in u else ["Titre A", "Titre B"]
+        r = news.news_headlines()
+        assert "Le Monde" in r and "2. Titre B" in r
+    finally:
+        routes.route_plan, news.news_headlines, news._titles = garde
+
+
 def test_modele_retire():
     import providers as P
     g = (P._post, P.discover, P.DEAD, dict(P.MODEL_COOL), P.ALTS)

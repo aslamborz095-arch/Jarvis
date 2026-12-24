@@ -6,7 +6,7 @@
 """
 import json, math, re, unicodedata
 
-ALWAYS = {"weather_forecast", "open_target", "web_search", "fetch_url", "remember", "recall", "system_status", "delegate"}
+ALWAYS = {"news_headlines", "weather_forecast", "open_target", "web_search", "fetch_url", "remember", "recall", "system_status", "delegate"}
 LOCAL_CORE = {"open_target", "remember", "recall", "web_search"}
 MAX_CLOUD, MAX_LOCAL = 32, 14
 STOP = set("les des une dans pour avec sur par que qui quoi est sont mon mes ton tes son ses moi toi lui nous vous tout tous toute "

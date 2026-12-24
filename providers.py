@@ -33,7 +33,7 @@ def delay(header, text):
     return max(1.0, int(m[1] or 0) * 3600 + int(m[2] or 0) * 60 + sec)
 
 
-def soon(limit=25):
+def soon(limit=45):
     """IA en ligne dont la pause de quota finit dans moins de `limit` s : (id, secondes) ; None sinon."""
     now, out = time.time(), []
     for p in load():
@@ -202,10 +202,28 @@ def _client():
     return _HTTP[0]
 
 
+def signed(pid, messages):
+    """Gemini exige sa « thought_signature » sur les appels d'outils. Appel venu d'une autre IA (relais après une panne) :
+    valeur prévue par Google pour s'en passer. Autres fournisseurs : champ retiré, ils le refuseraient."""
+    out = []
+    for m in messages:
+        if m.get("tool_calls"):
+            calls = [dict(c) for c in m["tool_calls"]]
+            if pid == "gemini":
+                if not ((calls[0].get("extra_content") or {}).get("google") or {}).get("thought_signature"):
+                    calls[0]["extra_content"] = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+            else:
+                for c in calls:
+                    c.pop("extra_content", None)
+            m = {**m, "tool_calls": calls}
+        out.append(m)
+    return out
+
+
 def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
     """Envoie la requête. Avec on_delta : réponse en flux (SSE), le texte part vers on_delta au fur et à mesure.
     Renvoie (statut, texte_erreur, en-têtes, message)."""
-    body = {k: v for k, v in {"model": model, "messages": messages, "tools": tools_spec,
+    body = {k: v for k, v in {"model": model, "messages": signed(p["id"], messages), "tools": tools_spec,
                               "max_tokens": max_tokens}.items() if v is not None}
     hdr = {"Authorization": f"Bearer {p['key']}", "HTTP-Referer": "http://127.0.0.1:8765", "X-Title": "Jarvis"}
     url = p["base"].rstrip("/") + "/chat/completions"
@@ -243,6 +261,8 @@ def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
             for tc in d.get("tool_calls") or []:
                 x = calls.setdefault(tc.get("index", len(calls)), {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
                 x["id"] = tc.get("id") or x["id"]
+                if tc.get("extra_content"):          # signature de Gemini : à renvoyer telle quelle, sinon 400 au tour suivant
+                    x["extra_content"] = tc["extra_content"]
                 f = tc.get("function") or {}
                 x["function"]["name"] += f.get("name") or ""
                 x["function"]["arguments"] += f.get("arguments") or ""
