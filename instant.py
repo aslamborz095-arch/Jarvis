@@ -213,7 +213,42 @@ def _mic(m):
 
 def _weather(m):
     import proactive
-    return proactive.weather() or None
+    q, v = m.groupdict().get("q") or "", m.groupdict().get("v") or ""
+    r = (proactive.weather() if not v and q in ("", "aujourd'hui", "du jour") else "") or proactive.weather_forecast(q.replace("du jour", ""), v)
+    return None if r.startswith(("Jour non", "Ville intr")) else r
+
+
+def _google(go):
+    """Lecture Google sans IA. Accès coupé : dit tout de suite pourquoi, au lieu de laisser l'IA chercher."""
+    import google_apps
+    if not google_apps.TOKEN.exists():
+        return None
+    try:
+        return go(google_apps)
+    except google_apps.Expired as e:
+        return str(e)
+
+
+def _mails(m):
+    d = m.group("d1") or m.group("d2") or ""
+    return _google(lambda g: g.unread_summary("hier" if "hier" in d else "aujourd'hui" if d else ""))
+
+
+def _agenda(m):
+    import datetime
+    q = m.group("q1") or m.group("q2") or "aujourd'hui"
+    t = datetime.date.today()
+    if "semaine" in q:
+        return _google(lambda g: g.agenda_say(t, t + datetime.timedelta(days=6 if "prochains" in q else 6 - t.weekday()), "cette semaine"))
+    n = 2 if q.startswith("apres") else 1 if q == "demain" else 0
+    d = t + datetime.timedelta(days=n)
+    return _google(lambda g: g.agenda_say(d, d, {0: "aujourd'hui", 1: "demain", 2: "après-demain"}[n]))
+
+
+def _tasks(m):
+    import proactive
+    r = proactive.tasks_list()
+    return "Aucune tâche en cours, monsieur." if r.startswith("Aucune") else "Vos tâches :\n" + r
 
 
 def _reminders(m):
@@ -225,6 +260,9 @@ DAYS = "(?:" + "|".join(JOURS) + ")"
 HEURE = r"a (?:\d{1,2} ?(?:h|:) ?(?:\d{2})?|midi)"
 EACH = (rf"(?:(?:tous les (?:jours|matins|midis|soirs|{DAYS}s?(?: et {DAYS}s?)?)|chaque (?:jour|matin|midi|soir|{DAYS})|en semaine|du {DAYS} au {DAYS}|le week-end) {HEURE})")
 DEV = r"(?:euros?|francs? suisses?|chf|dollars?|livres?)"
+RECENT = r"(?:aujourd'hui|depuis (?:hier|ce matin|aujourd'hui))"
+JOUR = r"(?:aujourd'hui|demain|apres[- ]demain|(?:de )?(?:la|cette) semaine|(?:les |ces )?prochains jours de la semaine)"
+QUAND = rf"(?:aujourd'hui|du jour|demain|apres[- ]demain|{DAYS}(?: prochain)?|(?:ce |le )?week[- ]?end|(?:de )?(?:la|cette) semaine|les prochains jours)"
 SON = r"(?:le |du )?(?:son|volume)"
 RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f in [
     (rf"(?:(?:mets|met|regle|baisse|monte|passe) )?{SON}(?: du pc)? (?:a |sur )?(?P<n>\d{{1,3}}) ?%?", _pc("volume", "n")),
@@ -248,9 +286,16 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"coche (?:ma |mon |mes |la |le |l'habitude )(?:seance de |habitude )?(?P<h>[a-z' -]{3,30})", _habit),
     (r"mets (?:la )?(?:musique|spotify) (?:en|sur) pause|(?:remets|relance) la musique", _media("pause", "C'est fait, monsieur.")),
     (rf"rappelle[- ]?moi (?:{WHEN}) (?:de |d'|que )?(?P<t1>.{{3,120}}?)", _remind),
-    (r"(?:mes|les) rappels|(?:quels sont|liste) (?:mes|les) rappels", _reminders),
+    (r"(?:mes|les) rappels|(?:(?:quels|quelles) sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) (?:moi )?(?:mes|les) rappels(?: en cours| a venir| prevus)?", _reminders),
+    (r"(?:(?:quelles sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?(?:mes|les) taches(?: en cours| a faire| du jour)?", _tasks),
+    (rf"combien (?:de mails non lus (?:ai-je|ai je|j'ai|est-ce que j'ai)|(?:ai-je|ai je|j'ai|est-ce que j'ai) de mails non lus)(?: recus?)?(?P<d1> {RECENT})?|(?:j'ai |ai-je |est-ce que j'ai )?(?:des )?(?:nouveaux mails|mails non lus)(?P<d2> {RECENT})?", _mails),
+    (rf"(?:(?:quel est|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?mon agenda(?: (?:d'|de |pour )?(?P<q1>{JOUR}))?|(?:qu'est-ce que j'ai|qu'ai-je|j'ai quoi)(?: de prevu)? (?P<q2>{JOUR})", _agenda),
     (r"(?:(?:combien|ca) (?:font|fait|vaut)|calcule|c'est combien) (?P<e>[\d(][^a-wyz]*(?:(?:fois|plus|moins|multiplie par|divise par|de|sur)[^a-wyz]+)*)", _calc),
     (r"(?:quel temps (?:fait-il|fait il|il fait)|(?:quelle est )?la meteo|meteo)(?: aujourd'hui| du jour)?", _weather),
+    (rf"(?:quel temps (?:fait-il|fait il|il fait|fera-t-il|fera t-il|fera t il|il fera)|(?:quelle est )?la meteo|meteo)"
+     rf" a (?P<v>(?!ce |cet|la |le |les |l')[a-z][a-z' -]{{2,30}}?) (?P<q>{QUAND})", _weather),
+    (rf"(?:quel temps (?:fait-il|fait il|il fait|fera-t-il|fera t-il|fera t il|il fera|va-t-il faire|il va faire)|(?:quelle est |donne(?:-moi| moi)? )?la meteo|meteo)"
+     rf"(?: (?:de |du |pour )?(?P<q>{QUAND}))?(?: a (?P<v>(?!{DAYS}\b|ce |cet|la |le |les |l')[a-z][a-z' -]{{2,30}}?))?", _weather),
 ]]
 SIMPLE = RULES[:11]   # réglages sans ambiguïté, seuls permis dans un ordre double
 # même rappel dans l'autre ordre : « rappelle-moi d'appeler le garage demain à 9h »

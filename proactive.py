@@ -1,5 +1,5 @@
 """Jarvis proactif : briefing du jour et rappels à heure fixe."""
-import json, os, time, threading, pathlib, datetime
+import json, os, time, threading, pathlib, datetime, unicodedata
 
 import httpx
 
@@ -27,6 +27,64 @@ def weather():
                 f"{dl['precipitation_probability_max'][0]} % de risque de pluie")
     except Exception:
         return ""
+
+
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+
+
+def _jours(quand):
+    """« demain », « samedi », « week-end », « semaine » → numéros de jours à partir d'aujourd'hui ; [] si pas compris."""
+    q = unicodedata.normalize("NFKD", quand or "").encode("ascii", "ignore").decode().lower().replace("-", " ").strip()
+    w = datetime.date.today().weekday()
+    if q in ("", "aujourd'hui", "ce jour", "maintenant"):
+        return [0]
+    if "apres demain" in q:
+        return [2]
+    if "demain" in q:
+        return [1]
+    if "week" in q:
+        return [0] if w == 6 else [d for d in (5 - w, 6 - w) if d >= 0]
+    if "semaine" in q or "prochains jours" in q:
+        return list(range(7))
+    for i, j in enumerate(JOURS):
+        if j in q:
+            return [(i - w) % 7 or 7]
+    try:
+        n = (datetime.date.fromisoformat(q) - datetime.date.today()).days
+        return [n] if 0 <= n <= 14 else []
+    except ValueError:
+        return []
+
+
+def weather_forecast(quand: str = "", ville: str = ""):
+    """Prévisions Open-Meteo (sans clé), jusqu'à 14 jours, n'importe quelle ville."""
+    days = _jours(quand)
+    if not days:
+        return "Jour non compris : aujourd'hui, demain, samedi, week-end, semaine ou AAAA-MM-JJ (14 jours au plus)."
+    lat, lon, nom = LAT, LON, CITY
+    try:
+        if ville and ville.strip().lower() != CITY.lower():
+            g = httpx.get("https://geocoding-api.open-meteo.com/v1/search", timeout=10, params={"name": ville.strip(), "count": 1, "language": "fr"})
+            g.raise_for_status()
+            r = g.json().get("results")
+            if not r:
+                return f"Ville introuvable : {ville}."
+            lat, lon, nom = r[0]["latitude"], r[0]["longitude"], r[0]["name"]
+        d = httpx.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
+            "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": max(days) + 1,
+            "daily": "weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max"})
+        d.raise_for_status()
+        dl = d.json()["daily"]
+        out = []
+        for i in days:
+            j = datetime.date.fromisoformat(dl["time"][i])
+            p = dl["precipitation_probability_max"][i]
+            out.append(f"{JOURS[j.weekday()]} {j.day:02d}/{j.month:02d} : {WMO.get(dl['weather_code'][i], 'temps variable')}, "
+                       f"entre {round(dl['temperature_2m_min'][i])} et {round(dl['temperature_2m_max'][i])} °C"
+                       + (f", {p} % de risque de pluie" if p is not None else ""))
+        return f"{nom}, " + (out[0] if len(out) == 1 else "\n".join([out[0], *out[1:]]))
+    except Exception as e:
+        return f"Service météo injoignable ({type(e).__name__})."
 
 
 def briefing():
@@ -252,6 +310,8 @@ def dashboard():
 S = {"type": "string"}
 SPECS = [
     ("briefing", "Point du jour : météo, agenda, mails non lus, état PC/téléphone, rappels.", {"type": "object", "properties": {}, "required": []}),
+    ("weather_forecast", "Météo et prévisions : aujourd'hui, demain, un jour, le week-end, la semaine (quand), pour n'importe quelle ville (vide = la sienne). À utiliser au lieu d'une recherche web.",
+     {"type": "object", "properties": {"quand": S, "ville": S}, "required": []}),
     ("remind", "Crée un rappel parlé ponctuel (pas pour les pauses écran : pause_set). when = AAAA-MM-JJTHH:MM (heure de Paris), +30m, +2h, 15:00 ou demain 9h.",
      {"type": "object", "properties": {"text": S, "when": S}, "required": ["text", "when"]}),
     ("reminders_list", "Liste les rappels à venir.", {"type": "object", "properties": {}, "required": []}),
@@ -261,4 +321,4 @@ SPECS = [
     ("task_done", "Coche une tâche (texte partiel).", {"type": "object", "properties": {"text": S}, "required": ["text"]}),
     ("tasks_list", "Liste les tâches en cours.", {"type": "object", "properties": {}, "required": []}),
 ]
-FUNCS = {"briefing": briefing, "remind": remind, "reminder_remove": reminder_remove, "reminders_list": reminders_list, "task_add": task_add, "task_done": task_done, "tasks_list": tasks_list}
+FUNCS = {"briefing": briefing, "weather_forecast": weather_forecast, "remind": remind, "reminder_remove": reminder_remove, "reminders_list": reminders_list, "task_add": task_add, "task_done": task_done, "tasks_list": tasks_list}

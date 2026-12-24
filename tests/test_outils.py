@@ -528,6 +528,33 @@ def test_telephone_absent():
         phone.status = vrai; phone._VU.update(t=0.0, s=None)
 
 
+def test_lectures_sans_ia():
+    """24/12 : rappels 7 s avec l'IA, météo de demain ratée. Phrase entière exigée, sinon IA."""
+    import instant, proactive as p, google_apps as g
+    garde = (p.weather, p.weather_forecast, p.reminders_list, p.tasks_list, g.TOKEN, g.unread_summary, g.agenda_say)
+    vu = []
+    p.weather = lambda: "ici"; p.weather_forecast = lambda q="", v="": vu.append((q, v)) or "ok"
+    p.reminders_list = lambda: "R"; p.tasks_list = lambda: "- T"
+    g.TOKEN = TMP / "jeton"; g.TOKEN.write_text("{}")
+    g.unread_summary = lambda d="": f"M{d}"; g.agenda_say = lambda a, b, q: f"A{(a - today).days},{q}"
+    try:
+        i = instant.answer
+        for q, att in (("Quel temps fera-t-il demain à Tours ?", ("demain", "tours")), ("Météo de samedi", ("samedi", "")), ("Quel temps fera-t-il à Genève demain ?", ("demain", "geneve")),
+                       ("la météo de la semaine", ("la semaine", "")), ("Quelle est la météo à Lyon ?", ("", "lyon")), ("Quel temps fera-t-il ce week-end ?", ("ce week-end", ""))):
+            vu.clear(); assert i(q) == "ok" and vu == [att], (q, vu)
+        assert i("Quel temps fait-il ?") == "ici" and i("Quels sont mes rappels en cours ?") == "R" and "- T" in i("Mes tâches")
+        assert i("Combien de mails non lus ai-je reçus depuis hier ?") == "Mhier" and i("J'ai des nouveaux mails ?") == "M"
+        assert i("Mon agenda de demain") == "A1,demain" and i("Qu'est-ce que j'ai de prévu aujourd'hui ?") == "A0,aujourd'hui"
+        for q in ("Quel temps fera-t-il demain et dois-je prendre la moto ?", "Supprime mes rappels", "Résume mes mails non lus", "Mets un rendez-vous dans mon agenda demain",
+                  "Quel temps fait-il pour rouler à moto ?", "Combien de temps il fait pour cuire un oeuf"):
+            assert i(q) is None, (q, i(q))
+    finally:
+        p.weather, p.weather_forecast, p.reminders_list, p.tasks_list, g.TOKEN, g.unread_summary, g.agenda_say = garde
+    w = today.weekday()
+    assert p._jours("demain") == [1] and p._jours("après-demain") == [2] and len(p._jours("la semaine")) == 7 and p._jours("n'importe") == []
+    assert p._jours("samedi") == [(5 - w) % 7 or 7] and all((w + d) % 7 >= 5 for d in p._jours("ce week-end"))
+
+
 def test_modele_retire():
     import providers as P
     g = (P._post, P.discover, P.DEAD, dict(P.MODEL_COOL), P.ALTS)

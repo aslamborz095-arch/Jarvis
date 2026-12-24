@@ -174,10 +174,21 @@ def web_search(query: str):
     except ImportError:
         return "Recherche web indisponible (pip install ddgs)."
     try:
-        res = DDGS().text(query, max_results=6, region="fr-fr")
-        return _trunc("\n\n".join(f"{r['title']}\n{r['href']}\n{r['body']}" for r in res))
+        res, err = [], None
+        for region in ("fr-fr", "wt-wt"):      # moteurs gratuits capricieux : « No results found » passe souvent au 2e essai
+            try:
+                res = list(DDGS().text(query, max_results=6, region=region) or [])
+            except Exception as e:
+                err = e
+            if res:
+                return _trunc("\n\n".join(f"{r['title']}\n{r['href']}\n{r['body']}" for r in res))
+        import brain
+        if not brain.online():
+            return "Recherche impossible : pas d'internet."
+        return ("Le moteur de recherche n'a rien renvoyé (internet marche, ne dis pas « hors ligne »). Reformule plus court, une seule fois, "
+                f"ou dis que la recherche n'a rien donné. ({str(err)[:80]})")
     except Exception as e:
-        return f"Recherche impossible (hors ligne ?) : {e}"
+        return f"Recherche impossible : {type(e).__name__}"
 
 
 def fetch_url(url: str):

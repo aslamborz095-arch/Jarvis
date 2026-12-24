@@ -762,7 +762,7 @@ def _measure(backend, ok, t0, err=""):
         pass
 
 
-READ_ONLY = {"web_search", "activity_today", "fetch_url", "read_file", "list_dir", "recall", "system_status", "gmail_search", "gmail_read",
+READ_ONLY = {"weather_forecast", "web_search", "activity_today", "fetch_url", "read_file", "list_dir", "recall", "system_status", "gmail_search", "gmail_read",
              "calendar_list", "project_recall", "phone_status", "phone_notifications", "tasks_list", "reminders_list",
              "routine_list", "mission_status", "performance_report"}
 

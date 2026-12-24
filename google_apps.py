@@ -171,7 +171,42 @@ def gmail_send(to: str, subject: str, body: str):
     return f"Mail envoyé à {to}."
 
 
+def unread_summary(depuis=""):
+    """« Combien de mails non lus ? » sans IA : total exact et 3 derniers objets. depuis : aujourd'hui, hier ou vide (tous)."""
+    q = "is:unread in:inbox"
+    if depuis:
+        q += f" after:{datetime.date.today() - datetime.timedelta(days=depuis == 'hier'):%Y/%m/%d}"
+    r = _api("GET", f"{G}/messages", params={"q": q, "maxResults": 500})
+    found = r.get("messages", [])
+    quand = {"hier": " depuis hier", "aujourd'hui": " aujourd'hui"}.get(depuis, "")
+    if not found:
+        return f"Aucun mail non lu{quand}, monsieur."
+    objets = []
+    for m in found[:3]:
+        d = _api("GET", f"{G}/messages/{m['id']}", params={"format": "metadata", "metadataHeaders": ["Subject"]})
+        objets.append(next((h["value"] for h in d.get("payload", {}).get("headers", []) if h["name"].lower() == "subject"), "") or "(sans objet)")
+    n = f"plus de {len(found)}" if r.get("nextPageToken") else len(found)
+    s = "s" if len(found) > 1 else ""
+    return f"{n} mail{s} non lu{s}{quand}. " + ("Les derniers : " if s else "Objet : ") + " ; ".join(f"« {o} »" for o in objets) + "."
+
+
 # ---------- Agenda ----------
+def agenda_say(d1, d2, quand):
+    """Rendez-vous entre deux jours compris, en phrases, sans IA."""
+    deb = datetime.datetime.combine(d1, datetime.time()).astimezone()
+    fin = datetime.datetime.combine(d2 + datetime.timedelta(days=1), datetime.time()).astimezone()
+    it = _api("GET", C, params={"timeMin": deb.isoformat(), "timeMax": fin.isoformat(), "singleEvents": "true",
+                                "orderBy": "startTime", "maxResults": 100}).get("items", [])
+    if not it:
+        return f"Rien de prévu {quand}, monsieur."
+    out = []
+    for e in it:
+        s = e["start"].get("dateTime") or e["start"]["date"]
+        j = f"{s[8:10]}/{s[5:7]} " if d1 != d2 else ""
+        out.append(f"{j}{'à ' + s[11:16] if 'T' in s else 'toute la journée'} : {e.get('summary', '(sans titre)')}" + (f", {e['location']}" if e.get("location") else ""))
+    return f"{len(it)} rendez-vous {quand}. " + " ; ".join(out) + "."
+
+
 def calendar_list(days: int = 7):
     now = datetime.datetime.now(datetime.timezone.utc)
     items = _api("GET", C, params={"timeMin": now.isoformat(), "timeMax": (now + datetime.timedelta(days=int(days))).isoformat(),
