@@ -319,6 +319,7 @@ GROUPS = {
                  "près de", "station", "garage", "pharmacie", "restaurant", "aller a", "aller à", "train", "tgv", "ter ", "sncf", "gare"), lambda n: n in ("route_plan", "place_search", "train_search")),
     "appels": (("appelle", "appeler", "appel ", "téléphone à", "telephone a", "contact", "numero", "numéro", "whatsapp"),
                lambda n: n in ("call_phone", "contact_save", "contacts_list")),
+    "livre": (("livre", "roman", "manuscrit", "chapitre", "prologue", "epilogue", "épilogue", "bouquin"), lambda n: n == "book_read"),
     "sport": (("match", "foot", "ligue 1", "psg", "nba", "score", "equipe de france", "équipe de france", "champions"), lambda n: n == "team_matches"),
     "achats": (("prix", "acheter", "achat", "moins cher", "aliexpress", "amazon", "temu", "cdiscount", "promo", "compar", "combien coute",
                 "combien coûte", "pas cher"), lambda n: n in ("price_compare", "web_search", "fetch_url")),

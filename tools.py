@@ -116,13 +116,19 @@ def find_files(name: str = "", folder: str = "~", ext: str = "", limit: int = 20
     return f"{len(hits)} trouvé(s) dans {root} (plus récents) :\n" + "\n".join(h[1] for h in hits[:max(1, min(int(limit or 20), 50))])
 
 
+def mots_colles(t):
+    """Certains PDF (Google Docs…) sortent un mot par ligne : illisible et trois fois plus long. Remis en phrases."""
+    ls = [l for l in t.splitlines() if l.strip()]
+    return re.sub(r"\s*\n\s*", " ", t).strip() if len(ls) > 20 and sum(len(l.split()) <= 1 for l in ls) > 0.7 * len(ls) else t
+
+
 def _doc_text(p, pages=40):
     """Texte d'un PDF / Word / Excel / PowerPoint (bibliothèques facultatives)."""
     ext = p.suffix.lower()
     if ext == ".pdf":
         from pypdf import PdfReader
         r = PdfReader(str(p))
-        return f"[PDF, {len(r.pages)} pages]\n" + "\n".join((pg.extract_text() or "") for pg in r.pages[:pages])
+        return f"[PDF, {len(r.pages)} pages]\n" + "\n".join(mots_colles(pg.extract_text() or "") for pg in r.pages[:pages])
     if ext == ".docx":
         import docx
         d = docx.Document(str(p))
@@ -310,8 +316,8 @@ SPECS = [
 ]
 FUNCS = {n: globals()[n] for n, _, _ in SPECS}
 
-import phone, vision, google_apps, media, learning, proactive, autopilot, hands_native, evolve, metrics, team, missions, projects, anticipate, routines, health, awareness, docs, fileindex, codebox, docmaker, research, creator, memindex, devices, translate, videomaker, mediasum, imagetools, pdftools, shopping, selftest, calls, routes, trains, sport, cad3d, pctools, diskscan, news, watchers, money, camwatch, habits, audiobook, commerce, parcels, leboncoin, vinted, supa, revenus, admin_mail, logement, emploi, phishing, placements, fuites, echeances
-for m in (hands_native, phone, vision, autopilot, google_apps, media, learning, proactive, evolve, metrics, team, missions, projects, anticipate, routines, health, awareness, docs, fileindex, codebox, docmaker, research, creator, memindex, devices, translate, videomaker, mediasum, imagetools, pdftools, shopping, selftest, calls, routes, trains, sport, cad3d, pctools, diskscan, news, watchers, money, camwatch, habits, audiobook, commerce, parcels, leboncoin, vinted, supa, revenus, admin_mail, logement, emploi, phishing, placements, fuites, echeances):
+import phone, vision, google_apps, media, learning, proactive, autopilot, hands_native, evolve, metrics, team, missions, projects, anticipate, routines, health, awareness, docs, livre, fileindex, codebox, docmaker, research, creator, memindex, devices, translate, videomaker, mediasum, imagetools, pdftools, shopping, selftest, calls, routes, trains, sport, cad3d, pctools, diskscan, news, watchers, money, camwatch, habits, audiobook, commerce, parcels, leboncoin, vinted, supa, revenus, admin_mail, logement, emploi, phishing, placements, fuites, echeances
+for m in (hands_native, phone, vision, autopilot, google_apps, media, learning, proactive, evolve, metrics, team, missions, projects, anticipate, routines, health, awareness, docs, livre, fileindex, codebox, docmaker, research, creator, memindex, devices, translate, videomaker, mediasum, imagetools, pdftools, shopping, selftest, calls, routes, trains, sport, cad3d, pctools, diskscan, news, watchers, money, camwatch, habits, audiobook, commerce, parcels, leboncoin, vinted, supa, revenus, admin_mail, logement, emploi, phishing, placements, fuites, echeances):
     SPECS += m.SPECS                      # même liste pour les deux : un outil oublié ici restait invisible des IA
     FUNCS.update(m.FUNCS)
 DANGEROUS |= {"phone_sms"} | calls.DANGEROUS | pctools.DANGEROUS | google_apps.DANGEROUS | learning.DANGEROUS | autopilot.DANGEROUS | evolve.DANGEROUS

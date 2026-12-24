@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private val defaultUrl = "https://desktop-u3cjv20.tail877ffc.ts.net/"
     private val LOCAL = "https://appassets.androidplatform.net/index.html"   // interface embarquée (marche sans réseau)
     private var tts: TextToSpeech? = null
+    private var fileCb: ValueCallback<Array<android.net.Uri>>? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,6 +49,15 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(Bridge(), "JarvisAndroid")
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) { runOnUiThread { request.grant(request.resources) } }
+            // 📎 : sans ceci, le bouton ne faisait rien dans l'appli
+            override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<android.net.Uri>>, params: FileChooserParams): Boolean {
+                fileCb?.onReceiveValue(null); fileCb = cb
+                return try {
+                    val i = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                        .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "text/*", "application/pdf", "application/vnd.openxmlformats-officedocument.*"))
+                    startActivityForResult(Intent.createChooser(i, "Photo ou document"), 7); true
+                } catch (e: Exception) { fileCb = null; false }
+            }
         }
         tts = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) tts?.language = Locale.FRANCE }
         try {
@@ -107,6 +117,11 @@ class MainActivity : Activity() {
     }
 
     // Micro libre pour l'appli quand elle est ouverte ; écoute du mot « Jarvis » quand elle est en arrière-plan
+    @Deprecated("") override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        super.onActivityResult(code, result, data)
+        if (code != 7) return
+        fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); fileCb = null
+    }
     override fun onResume() { super.onResume(); WakeService.stop(this) }
     override fun onPause() { super.onPause(); WakeService.start(this) }
 

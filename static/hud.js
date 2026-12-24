@@ -445,9 +445,12 @@ $("img-file").onchange = async () => {
   if (!f) return;
   const q = $("input").value.trim(); $("input").value = "";
   const el = document.createElement("div"); el.className = "line user";
-  const im = document.createElement("img"); im.src = URL.createObjectURL(f); im.style.cssText = "max-width:160px;max-height:160px;border-radius:6px;display:block;margin-top:4px";
-  el.append(q || "Photo envoyée"); el.appendChild(im); $("feed").appendChild(el); $("feed").scrollTop = 1e9;
-  lastAsked = q || "Photo"; setState("thinking", "ANALYSE"); typeOut("…", lastAsked);
+  const doc = !/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic)$/i.test(f.name || "");
+  el.append(q || (doc ? "Document envoyé" : "Photo envoyée"));
+  if (doc) el.append(" — " + f.name);
+  else { const im = document.createElement("img"); im.src = URL.createObjectURL(f); im.style.cssText = "max-width:160px;max-height:160px;border-radius:6px;display:block;margin-top:4px"; el.appendChild(im); }
+   $("feed").appendChild(el); $("feed").scrollTop = 1e9;
+  lastAsked = q || (doc ? f.name : "Photo"); setState("thinking", "ANALYSE"); typeOut("…", lastAsked);
   const fd = new FormData(); fd.append("file", f, f.name || "photo.jpg"); fd.append("question", q);
   try { const { res, streamed } = await askLive(lastAsked, fd); handle(res, streamed && !res.confirm ? "streamed" : true); }
   catch (e) { live.on = false; line("Erreur : " + e.message); setState(""); }

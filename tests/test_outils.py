@@ -975,6 +975,28 @@ def test_questions_du_quotidien_2():
     assert tools.PUB.search("https://www.bing.com/aclick?ld=1") and not tools.PUB.search("https://www.fnac.com/a")
 
 
+def test_livre():
+    """25/12 : un PDF Google Docs sortait un mot par ligne ; « où en est mon livre » ne savait pas lire un manuscrit."""
+    import livre, tools, instant
+    colle = "\n \n".join("Obsession Noire Chapitre 1 Rome, la peau La ville sentait le jasmin chaud et la pierre qui refroidit au bord du fleuve".split())
+    assert tools.mots_colles(colle).startswith("Obsession Noire Chapitre 1 Rome") and tools.mots_colles("a b c\nd e f") == "a b c\nd e f"
+    f = TMP / "Mon Roman Test.txt"
+    f.write_text("Titre\nSommaire\nPrologue : avant\nPrologue\nCelui qui attend\nIl attendait.\nChapitre 1\nRome\nLuciano regarde le fleuve.\nChapitre 2 : La rose\nÉlise trouve une rose noire.\nChapitre 4\nFin\nRien.\nÉpilogue\nMarqués\nIls partent.", encoding="utf-8")
+    garde = livre._llm, livre.trouver, livre.CACHE
+    vus = []
+    livre._llm, livre.trouver, livre.CACHE = lambda c, t, n=0: vus.append((c, t)) or "résumé", lambda x: f if "roman" in x.lower() or "test" in x.lower() else None, TMP / "livres"
+    try:
+        d = livre.load(f); assert livre.load(f) == d
+        noms = [x["nom"] for x in d["parts"] if x["nom"] != "début"]
+        assert noms[-5:] == ["prologue", "chapitre 1", "chapitre 2", "chapitre 4", "épilogue"], noms
+        r = instant.answer("Où en est mon livre Mon Roman Test ?"); assert "3 chapitres" in r and "non trouvés : 3" in r, r
+        r = instant.answer("Résume le chapitre 2 de Mon Roman Test"); assert r == "Chapitre 2 « La rose » :\nrésumé" and "rose noire" in vus[-1][1] and "fleuve" not in vus[-1][1], r
+        livre.book_read("roman", question="Que regarde Luciano ?"); assert "fleuve" in vus[-1][1]
+        assert "introuvable" in livre.book_read("roman", "chapitre 9") and instant.answer("Où en est mon livre Inconnu ?") is None
+    finally:
+        livre._llm, livre.trouver, livre.CACHE = garde
+
+
 def test_reponse_lisible():
     import brain
     st = lambda q, n="echeances_status", out="Contrôle technique : date non précisée": {

@@ -354,6 +354,18 @@ def _telecharge(m):
     return tools.recent_downloads()
 
 
+def _livre(m):
+    import livre
+    p = livre.trouver(re.sub(r"^(?:intitule |appele )", "", m.group("t").strip()))
+    return livre.etat(livre.load(p)) if p else None
+
+
+def _chapitre(m):
+    import livre
+    r = livre.book_read(m.group("t").strip(), m.group("c"))
+    return None if r.startswith(("Aucun", "Lecture")) else r
+
+
 def _ouvert(m):
     import urllib.parse, proactive
     v = (m.group("v") or proactive.CITY).strip().title()
@@ -440,6 +452,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:qu'est-ce que j'ai|qu'ai-je|j'ai quoi|qu'est-ce qu'il y a)(?: de prevu)? a faire(?: (?P<j>[a-z' -]{3,20}))?", _journee),
     (r"(?:est-ce que )?(?:tu as|t'as|as-tu)(?: bien)? fait (?:une|la|ta|ma) sauvegarde.{0,25}|(?:(?:de )?quand (?:date|est|remonte)|quelle est)? ?(?:la |ta |ma )?derniere sauvegarde", _sauvegarde),
     (r"(?:(?:quels?|montre(?:-moi| moi)?|liste|c'est quoi)(?: sont)? )?(?:mes |les )?derniers (?:telechargements|fichiers telecharges)|quels? fichiers? (?:est-ce que )?(?:j'ai|ai-je) telecharges?(?: recemment| aujourd'hui| dernierement)?|qu'est-ce que j'ai telecharge(?: recemment)?", _telecharge),
+    (r"ou en (?:est|suis-je (?:dans|de)) (?:mon |le |ma )?(?:livre|roman|manuscrit|bouquin) (?P<t>.{3,60})", _livre),
+    (r"(?:resume|raconte)(?:-moi| moi)? (?:le |l')?(?P<c>chapitre \d{1,3}|prologue|epilogue) (?:de |du |d')(?:mon |ma )?(?:livre |roman |manuscrit )?(?P<t>.{3,60})", _chapitre),
     (r"(?:quels? (?:est le |sont les )?|(?:un |des |les )|trouve(?:-moi| moi)? (?:un |des )?)?(?P<x>restaurants?|bars?|supermarches?|boulangeries?|garages?|magasins?|cafes?|snacks?|kebabs?) (?:qui (?:est|sont) |(?:est|sont) )?(?:encore )?ouverte?s?"
      r"(?: maintenant| ce soir| cette nuit| aujourd'hui| demain| dimanche| en ce moment| tard)?(?: (?:a|vers|pres de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: maintenant| ce soir| cette nuit| aujourd'hui| demain| dimanche| en ce moment)?", _ouvert),
     (r"(?:.{0,40} )?pharmacies? de garde(?: .{0,40})?", _garde),
