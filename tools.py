@@ -75,14 +75,28 @@ def _path(path):
 def find_files(name: str = "", folder: str = "~", ext: str = "", limit: int = 20):
     """Cherche des fichiers par nom partiel et/ou extension (ex. ext="pdf,docx"), récent en premier."""
     import time
+    from toolbox import plain
+    import re
     root, t0 = _path(folder), time.time()
     exts = {"." + e.strip(" .").lower() for e in ext.split(",") if e.strip(" .")}
-    nm, hits = (name or "").lower(), []
-    skip = {"appdata", "node_modules", ".git", ".venv", "$recycle.bin", "windows", "program files", "program files (x86)"}
-    for dp, dirs, files in os.walk(root):
+    nm, hits = plain(name or ""), []
+    mots = nm.split()
+    skip = {"appdata", "node_modules", ".git", ".venv", "venv", "env", "site-packages", "__pycache__", "$recycle.bin", "windows", "program files", "program files (x86)"}
+    perso = [root / d for d in ("Desktop", "Documents", "Downloads", "OneDrive", "Pictures", "Videos", "Music")] if str(root) == os.path.expanduser("~") else []
+    perso = [d for d in perso if d.is_dir()]
+    top = {str(d).lower() for d in perso}
+
+    def walk():                          # dossiers personnels d'abord : la recherche s'arrête au bout de 8 s
+        for d in perso:
+            yield from os.walk(d)
+        for dp, dirs, files in os.walk(root):
+            if str(dp) == str(root):
+                dirs[:] = [d for d in dirs if os.path.join(dp, d).lower() not in top]
+            yield dp, dirs, files
+    for dp, dirs, files in walk():
         dirs[:] = [d for d in dirs if d.lower() not in skip and not d.startswith(".")]
         for f in files:
-            if (not nm or nm in f.lower()) and (not exts or os.path.splitext(f)[1].lower() in exts):
+            if (not nm or all(m in plain(f) for m in mots)) and (not exts or os.path.splitext(f)[1].lower() in exts):
                 fp = os.path.join(dp, f)
                 try:
                     hits.append((os.path.getmtime(fp), fp))
@@ -92,6 +106,9 @@ def find_files(name: str = "", folder: str = "~", ext: str = "", limit: int = 20
             break
     if not hits:
         return f"Aucun fichier trouvé dans {root}."
+    # « cv » : CV_2023.pdf avant recv.py. Mot entier d'abord ; s'il y en a, les autres sont laissés de côté
+    entier = [h for h in hits if mots and all(re.search(rf"(?<![a-z]){re.escape(m)}(?![a-z])", plain(os.path.basename(h[1]))) for m in mots)]
+    hits = entier or hits
     hits.sort(reverse=True)
     return f"{len(hits)} trouvé(s) dans {root} (plus récents) :\n" + "\n".join(h[1] for h in hits[:max(1, min(int(limit or 20), 50))])
 

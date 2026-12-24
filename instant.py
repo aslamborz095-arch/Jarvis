@@ -292,6 +292,17 @@ def _news(m):
     return None if r.startswith("Je n'ai") else r
 
 
+def _files(m):
+    import tools
+    q = re.sub(r"^(?:(?:mon|ma|mes|le|la|les|un|une|l'|d') ?)+", "", (m.group("f") or m.group("f2")).strip())
+    if len(q) < 2 or len(q.split()) > 5:
+        return None
+    r = tools.find_files(q, limit=10)
+    if r.startswith("Aucun"):
+        return f"Aucun fichier dont le nom contient « {q} », monsieur."
+    return r
+
+
 def _task_del(m):
     import proactive
     r = proactive.task_remove(m.group("t"))
@@ -346,6 +357,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"quelle heure (?:est-il|est il|il est|fait-il) (?:a|au) (?P<v>[a-z][a-z ]{2,20})", _clock),
     (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree)|quel (?:trajet|itineraire)|itineraire|trajet|distance)(?: (?:pour aller|y a-t-il|y a t il|il y a|faut-il pour aller|faut il pour aller|en voiture))? (?:de |d'|entre |depuis )(?P<a>[a-z][a-z' -]{1,30}?) (?:a|et|jusqu'a|vers) (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route),
     (r"(?:(?:donne|dis|lis|resume|montre)(?:-moi| moi)? )?(?:les |l'|mes )?(?:actualites?|actus?|infos?|informations|nouvelles|titres)(?: du jour| d'aujourd'hui| du matin)(?: en (?P<n>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) (?:points?|titres?|lignes?|phrases?))?|(?:donne|dis|lis)(?:-moi| moi)? (?:les actualites|les actus|les infos|les nouvelles)|quoi de neuf dans (?:le monde|l'actualite)", _news),
+    (r"(?:cherche|trouve|retrouve|recherche)(?:-moi| moi)? (?:dans mes (?:fichiers|dossiers|documents)|sur (?:le|mon) (?:pc|ordinateur|ordi)) (?P<f>.{2,60}?)"
+     r"|(?:cherche|trouve|retrouve|recherche)(?:-moi| moi)? (?P<f2>.{2,60}?) (?:dans mes (?:fichiers|dossiers|documents)|sur (?:le|mon) (?:pc|ordinateur|ordi))", _files),
     (r"(?:supprime|efface|enleve|retire) (?:la|ma) tache (?P<t>.{3,120}?)", _task_del),
     (rf"combien (?:de mails non lus (?:ai-je|ai je|j'ai|est-ce que j'ai)|(?:ai-je|ai je|j'ai|est-ce que j'ai) de mails non lus)(?: recus?)?(?P<d1> {RECENT})?|(?:j'ai |ai-je |est-ce que j'ai )?(?:des )?(?:nouveaux mails|mails non lus)(?P<d2> {RECENT})?", _mails),
     (rf"(?:(?:quel est|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?mon agenda(?: (?:d'|de |pour )?(?P<q1>{JOUR}))?|(?:qu'est-ce que j'ai|qu'ai-je|j'ai quoi)(?: de prevu)? (?P<q2>{JOUR})", _agenda),

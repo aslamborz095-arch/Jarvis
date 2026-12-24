@@ -18,6 +18,9 @@ except Exception:
     M = {}
 for k in ("tools", "brains", "roles"):
     M.setdefault(k, {})
+for _x in M["brains"].values():       # échecs dus à un bogue de Jarvis corrigé le 24/12, pas à l'IA : elle repart de zéro
+    if "thought_signature" in _x.get("last_err", "") or "model turn" in _x.get("last_err", ""):
+        _x["recent"], _x["last_err"] = [], ""
 
 
 def _save(force=False):

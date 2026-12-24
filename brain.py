@@ -595,7 +595,25 @@ def _call_model(st):
 
 # Résultats qui sont déjà une réponse lisible
 DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
-          "place_search", "news_headlines"}
+          "place_search", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
+          "admin_mail_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status"}
+# Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
+AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|puis-je|peux|laquelle|lequel|lesquel\w*|compar\w*|resume|meilleur\w*|"
+                  r"combien|explique|traduis|analyse|important\w*|urgent\w*|si|avant|apres|sauf|envoie|ajoute|supprime|note|prochain\w*|premier\w*|dernier\w*)\b")
+
+
+def lisible(st):
+    """Un seul outil dont le résultat est déjà la réponse, question simple : rendu tel quel. Plus vite, et l'IA ne déforme plus les chiffres."""
+    if st.get("sub") or st["steps"] or len(st["results"]) != 1 or st["results"][0][0]["name"] not in DIRECT:
+        return None
+    out = str(st["results"][0][1])
+    q = next((m["content"] for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
+    q = _plain(q.rsplit("] ", 1)[-1])
+    if len(q.split()) > 14 or AVIS.search(q) or not out.strip() or len(out) > 2500 or re.match(r"\s*(erreur|refus|\{|\[)", out, re.I):
+        return None
+    return out
+
+
 LOCAL_MAX = 75         # s : en ligne, le cerveau local ne bloque plus le PC pendant des minutes (7 min en moyenne avant le 24/12)
 
 
@@ -669,6 +687,11 @@ def _loop(st):
             out = _exec(st, c)
             st["log"].append(f"{c['name']} → {out[:160]}")
             st["results"].append((c, out))
+        brut = lisible(st) if st["results"] else None
+        if brut:
+            if st.pop("streamed", False):
+                emit({"t": "reset"})
+            return {**_brut(st["log"], brut), "backend": st["backend"]}
         if st["results"]:
             _flush(st)
         st["steps"] += 1

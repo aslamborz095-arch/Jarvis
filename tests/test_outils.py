@@ -688,7 +688,11 @@ def test_relais_entre_ia():
     try:
         brain.chain = lambda l="": ["oa:groq", "oa:gemini", "ollama"]
         r = brain.ask("Trajet ?")
-        assert r["reply"] == "581 km, 6 h 09" and faits == ["route_plan"] and len(vus) == 2, r      # réponse directe, 0 IA de plus
+        assert r["reply"] == "581 km, 6 h 09" and faits == ["route_plan"] and len(vus) == 1, r      # résultat lisible : aucun 2e passage par l'IA
+        # la question demande un avis : l'IA repasse, sature, et le résultat est donné sans tout recommencer
+        vus.clear(); faits.clear()
+        r = brain.ask("Trajet le plus rapide, et combien de temps dois-je prévoir ?")
+        assert r["reply"] == "581 km, 6 h 09" and faits == ["route_plan"] and len(vus) == 2, r
         vus.clear(); faits.clear(); outil[0] = "gmail_search"
         r = brain.ask("Mails ?")
         m = vus[-1][1]
@@ -819,6 +823,60 @@ def test_mise_a_jour():
         cas.update(runs=[]); assert updater.tested("b" * 40, 30)[0]
     finally:
         updater.httpx, habits.FOCUS["on"] = vrai, False
+
+
+def test_prix_lus_sur_la_page():
+    """24/12 : Bambu Lab A1 Combo annoncée 1 099 € (prix d'un autre modèle, deviné dans un extrait)."""
+    import shopping as s, json as j
+    for titre, bon in (("Imprimante 3D Bambu Lab A1 Combo - AMS Lite", True), ("Bambu Lab A1 Mini Combo", False), ("Bambu Lab P1S Combo", False),
+                       ("Bambu Lab A1 Combo | Galaxus", True), ("Buse pour Bambu Lab A1 Combo", False)):
+        assert s.same_product("Bambu Lab A1 Combo", titre) is bon, titre
+    assert not s.same_product("iPhone 17", "Apple iPhone 17 Pro 256 Go") and s.same_product("iPhone 17", "Apple iPhone 17 256 Go")
+    page = lambda n, p, d="InStock": '<title>x</title><script type="application/ld+json">' + j.dumps(
+        {"@type": "Product", "name": n, "offers": {"@type": "Offer", "price": p, "priceCurrency": "EUR", "availability": d}}) + "</script>"
+    assert s.page_price(page("Bambu Lab A1 Combo", "469.95"), "Bambu Lab A1 Combo") == (469.95, True)
+    assert s.page_price(page("Bambu Lab P1S Combo", "1099"), "Bambu Lab A1 Combo") is None
+    assert [s._num(x) for x in ("1 099,00", "1.099", "469.95", "0", "abc")] == [1099.0, 1099.0, 469.95, None, None]
+    garde = s._search, s._read
+    try:
+        s._search = lambda q: [{"href": f"https://{h}/p", "title": "Bambu Lab A1 Combo", "body": "1 099 €"} for h in ("a.fr", "b.fr", "c.fr", "d.fr")]
+        s._read = lambda u, p: {"a.fr": (489.0, True), "b.fr": (469.95, True), "c.fr": (12.0, True)}.get(u.split("/")[2])
+        r = s.price_compare("Bambu Lab A1 Combo")
+        assert "469,95 € chez b.fr" in r.splitlines()[0] and "méfiance" in r and "non vérifiés : d.fr 1 099 €" in r, r
+        s._read = lambda u, p: None
+        assert s.price_compare("Bambu Lab A1 Combo").startswith("Aucun prix vérifié")
+    finally:
+        s._search, s._read = garde
+    assert not s._public("http://a.fr/") and not s._public("https://127.0.0.1/") and not s._public("https://localhost/")
+
+
+def test_reponse_lisible():
+    import brain
+    st = lambda q, n="echeances_status", out="Contrôle technique : date non précisée": {
+        "steps": 0, "results": [({"name": n}, out)], "messages": [{"role": "user", "content": q}]}
+    assert brain.lisible(st("Quelles sont mes échéances ?"))
+    assert not brain.lisible(st("Quelles sont mes échéances et laquelle est urgente ?"))
+    assert not brain.lisible(st("Quelles sont mes échéances ?", "gmail_search")) and not brain.lisible(st("Mes échéances ?", out="Erreur : réseau"))
+    assert not brain.lisible({**st("Mes échéances ?"), "steps": 1})
+
+
+def test_offres_et_fichiers():
+    import emploi, tools, instant
+    for sujet in ("Quelqu'un a consulté votre profil", "Actualités des entreprises que vous suivez", "Votre candidature a été envoyée"):
+        assert emploi.IGNORE.search(sujet), sujet
+    for sujet in ("Agent de sécurité H/F - Tours", "5 nouvelles offres d'emploi : agent de sûreté", "Offres des entreprises que vous suivez : SSIAP", "Invitation à un entretien - agent de sûreté"):
+        assert not emploi.IGNORE.search(sujet), sujet
+    d = TMP / "fic"
+    for f in ("venv/cv.py", "site-packages/cv2.py", "recv.txt", "Docs/CV_Aslambek 2026.pdf"):
+        (d / f).parent.mkdir(parents=True, exist_ok=True); (d / f).write_text("x")
+    r = tools.find_files("cv", str(d))
+    assert "CV_Aslambek" in r and "recv" not in r and "cv.py" not in r and "cv2" not in r, r
+    vu, vrai = [], tools.find_files
+    tools.find_files = lambda q, **k: vu.append(q) or "1 trouvé"
+    try:
+        assert instant.answer("Cherche dans mes fichiers mon CV") and instant.answer("trouve le contrat de travail sur mon pc") and vu == ["cv", "contrat de travail"], vu
+    finally:
+        tools.find_files = vrai
 
 
 if __name__ == "__main__":

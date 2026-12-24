@@ -752,13 +752,18 @@ def providers_try(pid: str, request: Request, x_jarvis_token: str = Header("")):
         return {"ok": False, "error": "Fournisseur inconnu"}
     tool = [{"type": "function", "function": {"name": "allumer_lampe", "description": "Allume une lampe",
              "parameters": {"type": "object", "properties": {"piece": {"type": "string"}}, "required": ["piece"]}}}]
-    t = time.time()
+    t, suite = time.time(), ""
     try:
-        m = providers.call(p, [{"role": "user", "content": "Allume la lampe du salon."}], tool, max_tokens=600)
+        msgs = [{"role": "user", "content": "Allume la lampe du salon."}]
+        m = providers.call(p, msgs, tool, max_tokens=600, on_delta=lambda x: None)      # en flux, comme une vraie conversation
+        if m.get("tool_calls"):                # 2e tour : là où Gemini échouait
+            msgs += [{**{k: v for k, v in m.items() if k in ("content", "tool_calls")}, "role": "assistant"}]
+            msgs += [{"role": "tool", "tool_call_id": c["id"], "content": "Lampe du salon allumée."} for c in m["tool_calls"]]
+            suite = (providers.call(p, msgs, tool, max_tokens=600, on_delta=lambda x: None).get("content") or "")[:200]
     except providers.ProviderError as e:
         return {"ok": False, "error": str(e)[:300], "s": round(time.time() - t, 1)}
     return {"ok": True, "modele": providers.ACTIVE.get(pid), "s": round(time.time() - t, 1), "texte": (m.get("content") or "")[:200],
-            "appels": [c["function"] for c in m.get("tool_calls") or []]}
+            "appels": [c["function"] for c in m.get("tool_calls") or []], "apres_outil": suite}
 
 
 @app.delete("/api/providers/{pid}")

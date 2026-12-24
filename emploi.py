@@ -30,7 +30,9 @@ SUISSE = [r"\bsuisse\b", r"switzerland", r"schweiz", r"\bgeneve\b", r"geneva", r
 RX_PROFIL = re.compile("|".join(PROFIL))
 RX_SUISSE = re.compile("|".join(SUISSE))
 # Mails de compte / publicité : jamais des offres
-IGNORE = re.compile(r"bienvenue|welcome|activez? votre compte|confirmez? (votre )?(adresse|e-?mail)|mot de passe|newsletter|d[ée]sinscri|conseils? (cv|carri[èe]re)|salaire moyen|webinaire", re.I)
+IGNORE = re.compile(r"bienvenue|welcome|activez? votre compte|confirmez? (votre )?(adresse|e-?mail)|mot de passe|newsletter|d[ée]sinscri|conseils? (cv|carri[èe]re)|salaire moyen|webinaire|"
+                    r"(consult|vu|regard)\w* votre profil|actualit[ée]s? des entreprises|formation continue|vous (suit|a envoyé)\b|invitation [àa] (rejoindre|se connecter|vous connecter)|"
+                    r"nouveaux? messages?|anniversaire|candidature (a [ée]t[ée]|envoy|re[çc]ue|vue)", re.I)
 QUERY_WORDS = sorted({f for fr in SOURCES.values() for f in fr})
 QUERY = "(" + " OR ".join(f"from:{w}" for w in QUERY_WORDS) + ")"
 
@@ -128,7 +130,7 @@ def check(announce=True, days=None):
 def listing(limit=15):
     """Offres du profil à voir, vues récentes, et nombre d'offres hors profil ignorées (pour /tableau)."""
     st = _read()
-    ms = sorted(st["offres"], key=lambda e: e["date"], reverse=True)
+    ms = sorted((e for e in st["offres"] if not IGNORE.search(e["subject"])), key=lambda e: e["date"], reverse=True)   # anciens mails mal classés
     return {"offres": [e for e in ms if not e.get("done")][:limit], "vues": [e for e in ms if e.get("done")][:5],
             "hors_profil": st.get("hors_profil", 0), "active": enabled()}
 
