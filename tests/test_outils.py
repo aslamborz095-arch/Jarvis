@@ -923,6 +923,21 @@ def test_trains():
         assert "indisponibles" in trains.train_search("Tours", "Paris")
     finally:
         trains._get = vrai
+    import tools, shopping
+    noms = [s[0] for s in tools.SPECS]
+    assert "train_search" in noms and not set(tools.FUNCS) - set(noms), set(tools.FUNCS) - set(noms)      # outil présent mais invisible des IA
+    assert len(noms) == len(set(noms)), [n for n in noms if noms.count(n) > 1]
+    vu, pc = [], shopping.price_compare
+    shopping.price_compare = lambda x, **k: vu.append(x) or "ok"
+    try:
+        for q in ("Combien coûte un iPhone 17 256 Go ?", "Trouve le prix de la Bambu Lab A1 Combo", "Combien coûte une vidange ?", "Combien vaut 100 CHF ?"):
+            try:
+                instant.answer(q)
+            except Exception:
+                pass
+        assert vu == ["iphone 17 256 go", "bambu lab a1 combo"], vu
+    finally:
+        shopping.price_compare = pc
     assert "3237" in instant.answer("Quelles sont les pharmacies de garde à Tours ?")
 
 

@@ -166,6 +166,9 @@ def last_mail_say(n=700):
     t = _html.unescape(_body(d["payload"]) or d.get("snippet", ""))
     t = re.sub(r"https?://\S+|[\u200b-\u200f\u034f\ufeff\xad]|[-_=*]{4,}|\[image[^\]]*\]", " ", t)
     t = " ".join(t.split())
+    pied = re.search(r"cet e-?mail (?:est|a [ée]t[ée]) (?:destin|envoy)|vous recevez (?:cet|ce|des) |se d[ée]sabonner|d[ée]sinscri|unsubscribe|you(?:'re| are) receiving|©", t, re.I)
+    if pied and pied.start() > 20:
+        t = t[:pied.start()].strip()
     qui = re.sub(r'\s*<[^>]*>|"', "", h.get("from", "")).strip() or h.get("from", "inconnu")
     return f"Dernier mail, de {qui} : « {h.get('subject') or '(sans objet)'} ». " + (t[:n].rsplit(" ", 1)[0] + "…" if len(t) > n else t)
 

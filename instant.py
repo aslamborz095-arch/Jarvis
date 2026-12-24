@@ -303,6 +303,12 @@ def _train(m):
     return None if r.startswith("Jour non") else r
 
 
+def _prix(m):
+    import shopping
+    r = shopping.price_compare(m.group("x").strip())
+    return None if r.startswith(("Aucun prix", "Je n'ai")) else r
+
+
 def _garde(m):
     import routes
     return routes.place_search("pharmacie de garde", "")
@@ -374,6 +380,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree)|quel (?:trajet|itineraire)|itineraire|trajet|distance)(?: (?:pour aller|y a-t-il|y a t il|il y a|faut-il pour aller|faut il pour aller|en voiture))? (?:de |d'|entre |depuis )(?P<a>[a-z][a-z' -]{1,30}?) (?:a|et|jusqu'a|vers) (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route),
     (r"(?:(?:donne|dis|lis|resume|montre)(?:-moi| moi)? )?(?:les |l'|mes )?(?:actualites?|actus?|infos?|informations|nouvelles|titres)(?: du jour| d'aujourd'hui| du matin)(?: en (?P<n>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) (?:points?|titres?|lignes?|phrases?))?|(?:donne|dis|lis)(?:-moi| moi)? (?:les actualites|les actus|les infos|les nouvelles)|quoi de neuf dans (?:le monde|l'actualite)", _news),
     (r"(?:(?:resume|lis|montre|donne)(?:-moi| moi)?|(?:quel|c'est quoi|qu'y a-t-il dans)(?: est)?) (?:mon|le) dernier (?:e-?mail|mail|courriel)(?: recu)?", _last_mail),
+    (r"(?:combien (?:coute|vaut)|(?:(?:quel est|trouve(?:-moi| moi)?|donne(?:-moi| moi)?|cherche(?:-moi| moi)?) )?le (?:meilleur )?prix (?:de |du |d'))(?: ?(?:un |une |le |la |l'))?"
+     r"(?P<x>(?=[a-z' -]*\d)(?!.*(?:chf|franc|dollar|litre|heure|euros))[a-z0-9][a-z0-9' +-]{4,45})", _prix),   # un modèle précis a un chiffre
     (r"(?:.{0,40} )?pharmacies? de garde(?: .{0,40})?", _garde),
     (r"(?:(?:(?:quels?|a quelle heure)(?: sont| est)?|donne(?:-moi| moi)?|cherche(?:-moi| moi)?|trouve(?:-moi| moi)?) )?(?:les |le |des |un |mes )?(?:horaires?(?: (?:de|des|du))? |prochains? )?trains?"
      r" (?:de |depuis |entre )?(?P<a>[a-z][a-z'-]+(?: [a-z][a-z'-]+)*?)(?: (?:a|vers|pour|et|jusqu'a) | - | )(?P<b>[a-z][a-z'-]+(?:(?<!demain)(?<!matin) (?!demain|ce |cet |aujourd|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|apres|vers|a )[a-z][a-z'-]+)*)"

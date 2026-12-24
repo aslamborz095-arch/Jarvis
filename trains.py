@@ -82,7 +82,7 @@ def train_search(depart: str, arrivee: str, quand: str = ""):
                        + f", {' puis '.join(str(l.get('displayName') or 'train') for l in legs)}"))
     if not lignes:
         return f"Aucun train trouvé {na} → {nb} sur ce créneau. {fini}"
-    return (f"Trains {na} → {nb}, {JOURS[deb.weekday()]} {deb:%d/%m} :\n" + "\n".join(x for _, x in sorted(lignes)[:6])
+    return (f"Trains {depart} → {arrivee}, {JOURS[deb.weekday()]} {deb:%d/%m} :\n" + "\n".join(x for _, x in sorted(lignes)[:6])
             + f"\nHoraires prévus, sans les retards. {fini}")
 
 
