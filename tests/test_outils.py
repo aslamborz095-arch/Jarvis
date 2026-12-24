@@ -435,6 +435,57 @@ def test_google_expire():
         g.TOKEN, g.CLIENT, g.httpx.post = garde; g.ETAT.update(ok=None, why="", t=0.0)
 
 
+def test_mails_total():
+    """24/12 : Jarvis annonçait 10 mails non lus (son plafond), il y en avait 22."""
+    import google_apps as g
+    vrai, appels = g._api, []
+    def faux(m, url, **k):
+        appels.append(m)
+        if m == "DELETE":
+            raise RuntimeError("Google 404")
+        return {"messages": [{"id": str(i)} for i in range(22)]} if url.endswith("/messages") else {"payload": {"headers": []}}
+    g._api = faux
+    try:
+        r = g.gmail_search("is:unread", 3)
+        assert "TOTAL : 22 mail" in r and "3 affiché" in r and len(appels) == 4
+        try:
+            g.calendar_delete("x")
+        except RuntimeError:
+            pass
+        else:
+            assert False, "faux « supprimé »"
+    finally:
+        g._api = vrai
+
+
+def test_archive_drive():
+    """Une erreur Google ne remplace pas l'archive ; un échange ajouté pendant l'envoi n'est pas perdu."""
+    import memory_ext as m, httpx
+    garde = (m.DATA, m.ready, m._h, m._find, m._put, m.httpx.get)
+    d = TMP / "drive"; d.mkdir(); arc = d / "archive.jsonl"
+    arc.write_text("\n".join(f"l{i}" for i in range(310)) + "\n", encoding="utf-8")
+    envois, code = {}, [500]
+    def put(n, t):
+        envois[n] = t
+        with arc.open("a", encoding="utf-8") as f:
+            f.write("nouveau\n")
+    m.DATA, m.ready, m._h, m._find, m._put = d, lambda: True, lambda: {}, lambda n: "f", put
+    m.httpx.get = lambda u, **k: httpx.Response(code[0], text="ancienne\n", request=httpx.Request("GET", u))
+    try:
+        try:
+            m.offload()
+        except httpx.HTTPStatusError:
+            pass
+        else:
+            assert False, "erreur Google avalée"
+        assert not envois and len(arc.read_text(encoding="utf-8").splitlines()) == 310 and "500" in m.ETAT["erreur"]
+        code[0] = 200; m.offload()
+        reste = arc.read_text(encoding="utf-8").splitlines()
+        assert list(envois.values())[0].startswith("ancienne\nl0\n") and reste[0] == "l10" and reste[-1] == "nouveau" and len(reste) == 301 and not m.ETAT["erreur"]
+    finally:
+        m.DATA, m.ready, m._h, m._find, m._put, m.httpx.get = garde
+
+
 def test_modele_retire():
     import providers as P
     g = (P._post, P.discover, P.DEAD, dict(P.MODEL_COOL), P.ALTS)

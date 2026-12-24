@@ -446,7 +446,8 @@ def mic_step(n: str, request: Request, x_jarvis_token: str = Header("")):
 def voice_trace(request: Request, x_jarvis_token: str = Header("")):
     """30 derniers réveils : entendu, gardé ou ignoré, et pourquoi (en mémoire vive seulement)."""
     auth(x_jarvis_token, request)
-    return {"trace": list(wake.TRACE), "stt": {**stt.LAST, "off": len(stt.LAST["off"])}, "false": wake.STATE.get("false", 0)}
+    return {"trace": list(wake.TRACE), "stt": {**stt.LAST, "off": len(stt.LAST["off"])}, "false": wake.STATE.get("false", 0),
+            "reglage": {**wake.SET, "fait": (pathlib.Path(__file__).parent / "data" / "voix_reglage.json").exists()}}
 
 
 @app.get("/api/mics")
@@ -659,8 +660,8 @@ class GClient(BaseModel):
 @app.get("/api/google")
 def google_status(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
-    import google_apps
-    return google_apps.status()
+    import google_apps, memory_ext
+    return {**google_apps.status(), "sauvegarde": memory_ext.ETAT}
 
 
 @app.post("/api/google")

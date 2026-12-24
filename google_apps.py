@@ -121,10 +121,13 @@ C = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 # ---------- Gmail ----------
 def gmail_search(query: str = "is:unread", max_results: int = 8):
     """Cherche des mails (syntaxe Gmail : is:unread, from:x, subject:y, newer_than:2d…)."""
-    ids = _api("GET", f"{G}/messages", params={"q": query, "maxResults": min(int(max_results), 20)}).get("messages", [])
-    if not ids:
+    r = _api("GET", f"{G}/messages", params={"q": query, "maxResults": 500})      # tous les identifiants : sinon l'IA prend le plafond pour le total
+    found = r.get("messages", [])
+    if not found:
         return "Aucun mail."
-    out = []
+    ids = found[:max(1, min(int(max_results or 8), 20))]
+    total = f"Plus de {len(found)}" if r.get("nextPageToken") else str(len(found))
+    out = [f"TOTAL : {total} mail(s) correspondent, {len(ids)} affiché(s), du plus récent au plus ancien."]
     for m in ids:
         d = _api("GET", f"{G}/messages/{m['id']}", params={"format": "metadata", "metadataHeaders": ["From", "Subject", "Date"]})
         h = {x["name"]: x["value"] for x in d.get("payload", {}).get("headers", [])}
@@ -167,7 +170,7 @@ def gmail_send(to: str, subject: str, body: str):
 def calendar_list(days: int = 7):
     now = datetime.datetime.now(datetime.timezone.utc)
     items = _api("GET", C, params={"timeMin": now.isoformat(), "timeMax": (now + datetime.timedelta(days=int(days))).isoformat(),
-                                   "singleEvents": "true", "orderBy": "startTime", "maxResults": 30}).get("items", [])
+                                   "singleEvents": "true", "orderBy": "startTime", "maxResults": 250}).get("items", [])
     if not items:
         return "Aucun rendez-vous."
     return "\n".join(f"[{e['id']}] {(e['start'].get('dateTime') or e['start'].get('date'))[:16].replace('T', ' ')} — {e.get('summary', '(sans titre)')}"
@@ -188,7 +191,7 @@ def calendar_add(title: str, start: str, end: str = "", description: str = "", l
 
 
 def calendar_delete(event_id: str):
-    httpx.delete(f"{C}/{event_id}", headers={"Authorization": f"Bearer {_token()}"}, timeout=20)
+    _api("DELETE", f"{C}/{urllib.parse.quote(event_id, safe='')}")      # erreur Google = erreur dite, plus de faux « supprimé »
     return "Rendez-vous supprimé."
 
 
@@ -197,7 +200,7 @@ def _p(props, req=None):
     return {"type": "object", "properties": props, "required": req if req is not None else list(props)}
 
 SPECS = [
-    ("gmail_search", "Cherche/liste des mails Gmail (query syntaxe Gmail, défaut : non lus).", _p({"query": S, "max_results": I}, [])),
+    ("gmail_search", "Cherche/liste des mails Gmail (query syntaxe Gmail, défaut : non lus). La première ligne donne le nombre total.", _p({"query": S, "max_results": I}, [])),
     ("gmail_read", "Lit un mail Gmail par son id.", _p({"message_id": S})),
     ("gmail_draft", "Crée un brouillon Gmail.", _p({"to": S, "subject": S, "body": S})),
     ("gmail_send", "Envoie un mail Gmail.", _p({"to": S, "subject": S, "body": S})),
