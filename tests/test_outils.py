@@ -447,7 +447,7 @@ def test_mails_total():
     g._api = faux
     try:
         r = g.gmail_search("is:unread", 3)
-        assert "TOTAL : 22 mail" in r and "3 affiché" in r and len(appels) == 4
+        assert "TOTAL à annoncer : 22 mail" in r and "les 3 plus" in r and len(appels) == 4
         try:
             g.calendar_delete("x")
         except RuntimeError:
@@ -484,6 +484,35 @@ def test_archive_drive():
         assert list(envois.values())[0].startswith("ancienne\nl0\n") and reste[0] == "l10" and reste[-1] == "nouveau" and len(reste) == 301 and not m.ETAT["erreur"]
     finally:
         m.DATA, m.ready, m._h, m._find, m._put, m.httpx.get = garde
+
+
+def test_arret_net():
+    """24/12 : l'ancien Jarvis restait bloqué après une mise à jour, port occupé."""
+    import subprocess, updater
+    base = str(pathlib.Path(updater.__file__).parent)
+    r = subprocess.run([sys.executable, "-c", "import updater; updater._quit(); print('raté')"], cwd=base, capture_output=True, timeout=60)
+    assert r.returncode == 0 and b"rat" not in r.stdout
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        ne = updater._born(p.pid)
+        assert ne and not updater._finish_off(p.pid, ne - 100) and p.poll() is None      # autre programme : intact
+        assert updater._finish_off(p.pid, ne) and p.wait(10) is not None
+    finally:
+        p.poll() is None and p.kill()
+
+
+def test_reponse_perimee():
+    """24/12 : même question deux fois, l'IA recopiait son ancienne réponse au lieu du nouveau résultat."""
+    import brain
+    u = lambda t: {"role": "user", "content": t}
+    a = lambda t: {"role": "assistant", "content": t}
+    h = [u("[jeudi 24/12/2026 12:00] Combien de mails non lus depuis hier ?"), a("10 mails."), u("[jeudi 24/12/2026 12:01] Résume le premier mail"), a("Netflix."),
+         u("[jeudi 24/12/2026 12:40] Combien de mails non lus ai-je depuis hier ?")]
+    r = brain.fresh([dict(m) for m in h], h[-1]["content"])
+    assert "10 mails" not in r[1]["content"] and r[3]["content"] == "Netflix." and r[-1] == h[-1]
+    h2 = [u("Explique la clé de bras"), a("Voilà."), u("Explique la clé de bras")]
+    assert brain.fresh([dict(m) for m in h2], h2[-1]["content"]) == h2
+    assert not brain.same_live("Résume ce mail", "Combien de mails non lus ?") and brain.same_live("Quelle météo demain ?", "quelle meteo demain")
 
 
 def test_modele_retire():

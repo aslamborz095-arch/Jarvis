@@ -127,7 +127,7 @@ def gmail_search(query: str = "is:unread", max_results: int = 8):
         return "Aucun mail."
     ids = found[:max(1, min(int(max_results or 8), 20))]
     total = f"Plus de {len(found)}" if r.get("nextPageToken") else str(len(found))
-    out = [f"TOTAL : {total} mail(s) correspondent, {len(ids)} affiché(s), du plus récent au plus ancien."]
+    out = [f"TOTAL à annoncer : {total} mail(s). Ci-dessous seulement les {len(ids)} plus récents."]
     for m in ids:
         d = _api("GET", f"{G}/messages/{m['id']}", params={"format": "metadata", "metadataHeaders": ["From", "Subject", "Date"]})
         h = {x["name"]: x["value"] for x in d.get("payload", {}).get("headers", [])}

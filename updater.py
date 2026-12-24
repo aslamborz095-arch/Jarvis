@@ -172,10 +172,41 @@ def _check(restart, auto):
 def _restart():
     """Relance le serveur dans un nouveau processus puis quitte celui-ci."""
     exe = sys.executable
-    code = ("import time,subprocess,sys;time.sleep(4);"
+    code = ("import sys,time,subprocess;sys.path.insert(0,sys.argv[2]);time.sleep(4)\n"
+            "try:\n import updater;updater._finish_off(int(sys.argv[3]),float(sys.argv[4]))\nexcept Exception:pass\n"
             "subprocess.Popen([sys.argv[1],'server.py'],cwd=sys.argv[2])")
     flags = 0x00000008 | 0x00000200 if os.name == "nt" else 0  # DETACHED | NEW_GROUP
-    subprocess.Popen([exe, "-c", code, exe, str(BASE)], cwd=str(BASE), creationflags=flags)
+    subprocess.Popen([exe, "-c", code, exe, str(BASE), str(os.getpid()), str(_born(os.getpid()))], cwd=str(BASE), creationflags=flags)
+    _quit()
+
+
+def _born(pid):
+    try:
+        import psutil
+        return psutil.Process(pid).create_time()
+    except Exception:
+        return 0.0
+
+
+def _finish_off(pid, born):
+    """L'ancien Jarvis, et lui seul (même numéro ET même heure de naissance), s'il n'a pas réussi à s'arrêter."""
+    if born and abs(_born(pid) - born) < 1:
+        import psutil
+        p = psutil.Process(pid)
+        p.kill(); p.wait(10)
+        return True
+    return False
+
+
+def _quit():
+    """Arrêt immédiat. Sous Windows, os._exit attend les bibliothèques natives (micro, moteurs vocaux) et peut rester
+    bloqué avec le port occupé (vu le 24/12 : ~10 min de coupure) ; TerminateProcess ne les attend pas."""
+    if os.name == "nt":
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        k.TerminateProcess(k.GetCurrentProcess(), 0)
     os._exit(0)
 
 

@@ -216,8 +216,8 @@ def _guarded_restart(name):
     exe = sys.executable
     flags = 0x00000008 | 0x00000200 if sys.platform == "win32" else 0
     subprocess.Popen([exe, str(BASE / "repair.py"), "--guard", name], cwd=str(BASE), creationflags=flags)
-    import os
-    os._exit(0)
+    import updater
+    updater._quit()
 
 
 def guard(name):

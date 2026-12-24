@@ -647,6 +647,28 @@ def _finish(st, text):
     return {"reply": text, "log": st["log"], "backend": st["backend"]}
 
 
+LIVE = re.compile(r"\b(mails?|gmail|agenda|rendez|evenements?|meteo|temps|colis|batterie|prix|cours|solde|budget|rappels?|taches?|routines?|heure)\b")
+
+
+def _words(s):
+    import toolbox
+    return set(re.findall(r"[a-z0-9]{3,}", toolbox.plain(re.sub(r"^\[[^\]]*\] ?", "", s or ""))))
+
+
+def same_live(a, b):
+    """Même question sur une donnée qui change (mails, agenda, météo…) : l'ancienne réponse ne vaut plus."""
+    a, b = _words(a), _words(b)
+    return bool(a and b and LIVE.search(" ".join(a)) and LIVE.search(" ".join(b)) and len(a & b) / len(a | b) >= 0.6)
+
+
+def fresh(msgs, message):
+    """Retire de l'historique envoyé les anciennes réponses à la même question : l'IA les recopiait."""
+    for q, r in zip(msgs[:-1], msgs[1:]):
+        if q["role"] == "user" and r["role"] == "assistant" and same_live(q["content"], message):
+            r["content"] = "(ancienne réponse périmée : vérifie à nouveau avec l'outil)"
+    return msgs
+
+
 def ask(message):
     try:
         import fastpath
@@ -694,7 +716,7 @@ def ask(message):
             log.append("cerveau local indisponible")
             continue
         keep = 30 if backend in ("claude", "ollama") else 12
-        msgs = [dict(m) for m in HISTORY[-keep:]]
+        msgs = fresh([dict(m) for m in HISTORY[-keep:]], message)
         done = [l for l in log if "→" in l and "IA suivante" not in l]
         if done:   # une IA précédente a déjà agi avant de tomber en panne : ne pas refaire ses actions
             msgs[-1]["content"] = ("[Déjà fait pour cette demande ; ces résultats sont exacts, réponds avec, sans refaire ni recalculer : "
