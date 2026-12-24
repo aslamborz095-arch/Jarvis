@@ -273,7 +273,7 @@ def system_prompt():
         "Pour agir dans une appli du téléphone : phone_open, puis phone_screen pour voir l'écran, puis phone_tap / phone_type. "
         "Tu gères aussi Gmail (gmail_*), Google Agenda (calendar_*) et la musique (media_control, music_search) sur le PC ou le téléphone. "
         "Tu peux téléphoner : call_phone avec le nom ou le numéro (numéro inconnu : demande-le). "
-        "Pour une tâche à faire, utilise task_add / task_done ; la page des urgences est /tableau. "
+        "Pour une tâche à faire, utilise task_add / task_done / task_remove ; la page des urgences est /tableau. "
         "Pour « rappelle-moi » ponctuel, utilise remind ; pour une pause écran selon le temps passé devant le PC, pause_set ; pour « fais le point / briefing », utilise briefing. "
         "Tu apprends en continu : recall pour chercher dans ta mémoire longue ; si une tâche revient souvent ou qu'il te manque un outil, "
         "propose puis crée une compétence avec create_skill (l'utilisateur la valide). "
@@ -356,7 +356,7 @@ GROUPS = {
                "autopilot", "fais-le", "remplis", "formulaire", "bouton"),
               lambda n: n in ("screen_look", "screen_task", "screen_stop", "keyboard", "mouse", "hand_control")),
     "taches": (("tache", "rappel", "rappelle", "pause", "briefing", "a faire", "todo", "noublie", "oublie pas", "demain", "programme du jour"),
-               lambda n: n in ("task_add", "task_done", "tasks_list", "remind", "reminder_remove", "reminders_list", "pause_set", "briefing")),
+               lambda n: n in ("task_add", "task_done", "task_remove", "tasks_list", "remind", "reminder_remove", "reminders_list", "pause_set", "briefing")),
     "colis": (("colis", "livraison", "livre", "suivi", "transporteur", "tracking"), lambda n: n == "parcels_status"),
     "ventes": (("vente", "vends", "vendu", "annonce", "leboncoin", "le bon coin", "acheteur"), lambda n: n == "leboncoin_status"),
     "vinted": (("vinted",), lambda n: n == "vinted_status"),

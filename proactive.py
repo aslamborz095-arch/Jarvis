@@ -101,8 +101,7 @@ def briefing():
         if google_apps.TOKEN.exists():
             cal = google_apps.calendar_list(1)
             parts.append("Agenda — " + ("rien de prévu" if cal.startswith("Aucun") else cal.replace("\n", " ; ")))
-            mails = google_apps.gmail_search("is:unread newer_than:2d", 5)
-            parts.append("Mails non lus — " + ("aucun" if mails.startswith("Aucun") else mails))
+            parts.append("Mails — " + google_apps.unread_summary("hier"))      # vrai total et objets, sans identifiants techniques
     except Exception:
         pass
     try:
@@ -305,6 +304,22 @@ def task_done(text: str):
     return "Tâche introuvable."
 
 
+def task_remove(text: str):
+    """Supprime une tâche (texte partiel). Plusieurs possibles : demande laquelle, rien n'est supprimé."""
+    q = _cle({"text": text})[0]
+    t = _tl()
+    if not q:
+        return "Précise la tâche à supprimer."
+    ouvertes = [x for x in t if not x["done"]]
+    trouve = [x for x in ouvertes if _cle(x)[0] == q] or [x for x in ouvertes if f" {q} " in f" {_cle(x)[0]} "]
+    if not trouve:
+        return "Tâche introuvable."
+    if len({_cle(x)[0] for x in trouve}) > 1:
+        return "Plusieurs tâches correspondent, laquelle ? " + " ; ".join(x["text"] for x in trouve)
+    TASKS.write_text(json.dumps([x for x in t if not any(x is y for y in trouve)], ensure_ascii=False, indent=1), encoding="utf-8")
+    return f"Tâche supprimée : {trouve[0]['text']}"
+
+
 def tasks_list():
     return "\n".join(f"- {x['text']}" + (f" (pour le {x['due']})" if x['due'] else "") for x in _tl() if not x["done"]) or "Aucune tâche."
 
@@ -333,7 +348,7 @@ def dashboard():
     if not items:   # pas d'IA : liste brute
         for k, v in raw.items():
             for l in (v or "").splitlines():
-                if l.strip() and not l.startswith(("Aucun", "(")):
+                if l.strip() and not l.startswith(("Aucun", "(", "TOTAL", "   ")):
                     items.append({"type": k.rstrip("s"), "titre": l.strip()[:140], "detail": "", "urgence": 2, "pourquoi": ""})
     return {"items": sorted(items, key=lambda x: x.get("urgence", 3)), "at": datetime.datetime.now().strftime("%d/%m %H:%M")}
 
@@ -349,7 +364,8 @@ SPECS = [
     ("reminder_remove", "Supprime un ou des rappels à venir (texte partiel ou heure « AAAA-MM-JJ HH:MM »).",
      {"type": "object", "properties": {"match": S, "all": {"type": "boolean"}}}),
     ("task_add", "Ajoute une tâche à la liste (due = AAAA-MM-JJ facultatif).", {"type": "object", "properties": {"text": S, "due": S}, "required": ["text"]}),
+    ("task_remove", "Supprime une tâche de la liste, sans la compter comme faite (texte partiel).", {"type": "object", "properties": {"text": S}, "required": ["text"]}),
     ("task_done", "Coche une tâche (texte partiel).", {"type": "object", "properties": {"text": S}, "required": ["text"]}),
     ("tasks_list", "Liste les tâches en cours.", {"type": "object", "properties": {}, "required": []}),
 ]
-FUNCS = {"briefing": briefing, "weather_forecast": weather_forecast, "remind": remind, "reminder_remove": reminder_remove, "reminders_list": reminders_list, "task_add": task_add, "task_done": task_done, "tasks_list": tasks_list}
+FUNCS = {"briefing": briefing, "weather_forecast": weather_forecast, "remind": remind, "reminder_remove": reminder_remove, "reminders_list": reminders_list, "task_add": task_add, "task_done": task_done, "task_remove": task_remove, "tasks_list": tasks_list}

@@ -570,6 +570,25 @@ def test_taches_sans_doublon():
     assert brain.invented(st, {"name": "task_add", "args": {"text": "Réunion avec l'équipe de développement"}})
 
 
+def test_supprimer_tache_et_colis():
+    import proactive as p, parcels as c, instant
+    garde = (p.TASKS, c._read, c.enabled)
+    p.TASKS = TMP / "t2" / "tasks.json"; p.TASKS.parent.mkdir()
+    try:
+        for x in ("Réviser la voiture", "Réviser la moto", "Rendez-vous à 7h", "Écrire une lettre"):
+            p.task_add(x)
+        assert "laquelle" in p.task_remove("Réviser") and len(p._tl()) == 4
+        assert instant.answer("Supprime la tâche Rendez-vous à 7h") == "Tâche supprimée : Rendez-vous à 7h" and "Écrire" in p.task_remove("lettre")
+        assert len(p._tl()) == 2 and "introuvable" in p.task_remove("mot") and instant.answer("Supprime la tâche inconnue") is None
+        j = lambda n: (datetime.datetime.now() - datetime.timedelta(days=n)).isoformat(timespec="minutes")
+        c.enabled = lambda: True
+        c._read = lambda: {"parcels": {str(i): {"carrier": a, "status": s, "date": j(n), "title": "", "tracking": ""} for i, (a, s, n) in enumerate([("DPD", "en livraison", 15), ("UPS", "en livraison", 0), ("Amazon", "expédié", 8)])}}
+        r = c.summary()
+        assert r.startswith("2 colis en cours") and "sans doute livré : DPD" in r
+    finally:
+        p.TASKS, c._read, c.enabled = garde
+
+
 def test_modele_retire():
     import providers as P
     g = (P._post, P.discover, P.DEAD, dict(P.MODEL_COOL), P.ALTS)

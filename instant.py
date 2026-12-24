@@ -245,6 +245,12 @@ def _agenda(m):
     return _google(lambda g: g.agenda_say(d, d, {0: "aujourd'hui", 1: "demain", 2: "après-demain"}[n]))
 
 
+def _task_del(m):
+    import proactive
+    r = proactive.task_remove(m.group("t"))
+    return None if r == "Tâche introuvable." else r
+
+
 def _tasks(m):
     import proactive
     r = proactive.tasks_list()
@@ -288,6 +294,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (rf"rappelle[- ]?moi (?:{WHEN}) (?:de |d'|que )?(?P<t1>.{{3,120}}?)", _remind),
     (r"(?:mes|les) rappels|(?:(?:quels|quelles) sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) (?:moi )?(?:mes|les) rappels(?: en cours| a venir| prevus)?", _reminders),
     (r"(?:(?:quelles sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?(?:mes|les) taches(?: en cours| a faire| du jour)?", _tasks),
+    (r"(?:supprime|efface|enleve|retire) (?:la|ma) tache (?P<t>.{3,120}?)", _task_del),
     (rf"combien (?:de mails non lus (?:ai-je|ai je|j'ai|est-ce que j'ai)|(?:ai-je|ai je|j'ai|est-ce que j'ai) de mails non lus)(?: recus?)?(?P<d1> {RECENT})?|(?:j'ai |ai-je |est-ce que j'ai )?(?:des )?(?:nouveaux mails|mails non lus)(?P<d2> {RECENT})?", _mails),
     (rf"(?:(?:quel est|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?mon agenda(?: (?:d'|de |pour )?(?P<q1>{JOUR}))?|(?:qu'est-ce que j'ai|qu'ai-je|j'ai quoi)(?: de prevu)? (?P<q2>{JOUR})", _agenda),
     (r"(?:(?:combien|ca) (?:font|fait|vaut)|calcule|c'est combien) (?P<e>[\d(][^a-wyz]*(?:(?:fois|plus|moins|multiplie par|divise par|de|sur)[^a-wyz]+)*)", _calc),

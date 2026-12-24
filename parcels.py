@@ -209,7 +209,10 @@ def listing(delivered_days=7):
     cur.sort(key=lambda p: p["date"], reverse=True)
     cur.sort(key=lambda p: -RANK[p["status"]])   # tri stable : plus avancé d'abord, puis plus récent
     done = sorted([p for p in ps if p["status"] == "livré" and p["date"] >= cut], key=lambda p: p["date"], reverse=True)
-    return {"en_cours": cur, "livres": done, "active": enabled()}
+    # « en livraison » sans suite depuis 3 jours : le mail de livraison n'est jamais venu, ne plus l'annoncer comme en cours
+    vieux = (datetime.datetime.now() - datetime.timedelta(days=3)).isoformat(timespec="minutes")
+    muets = [p for p in cur if p["status"] == "en livraison" and p["date"] < vieux]
+    return {"en_cours": [p for p in cur if p not in muets], "sans_suite": muets, "livres": done, "active": enabled()}
 
 
 def _when(iso):
@@ -222,11 +225,15 @@ def summary():
     if not enabled():
         return "Gmail n'est pas connecté, monsieur : je ne peux pas suivre vos colis."
     l = listing()
-    if not l["en_cours"] and not l["livres"]:
+    if not l["en_cours"] and not l["livres"] and not l["sans_suite"]:
         return "Aucun colis en cours, monsieur."
     out = []
     for p in l["en_cours"][:6]:
         out.append(f"{p['carrier']} : {p['status']} (mail {_when(p['date'])})")
+    if len(l["en_cours"]) > 6:
+        out.append(f"et {len(l['en_cours']) - 6} autre(s)")
+    if l["sans_suite"]:
+        out.append("sans nouvelles, sans doute livré : " + ", ".join(f"{p['carrier']} (en livraison {_when(p['date'])})" for p in l["sans_suite"][:4]))
     if l["livres"]:
         out.append(f"{len(l['livres'])} livré(s) récemment : " + ", ".join(p["carrier"] for p in l["livres"][:4]))
     n = len(l["en_cours"])
