@@ -199,11 +199,25 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), LOW ? 0.7 : 0.85,
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
+// ---------- Qualité : baisse toute seule si les images arrivent en retard ----------
+let level = LOW && !MOBILE ? 1 : 0;       // 0 = pleine, 1 = 3D à 75 %, 2 = 60 % sans lueur, 3 = pareil à 20 images/s
+const ratio = () => Math.min(devicePixelRatio, LOW ? 1 : 1.5) * [1, 0.75, 0.6, 0.6][level];
+let late = 0, seen = 0, span = 0, bad = 0;
+function watchLag(gap, goal) {
+  if (gap > 2000 || performance.now() - t0 < 12000) return;                 // onglet qui revient au premier plan
+  seen++; span += gap; if (gap > goal * 1.6) late++;
+  if (span < 4000) return;
+  bad = late > seen / 3 ? bad + 1 : 0;    // deux fois 4 s de suite : un ralentissement passager ne compte pas
+  if (bad > 1 && level < 3) { bad = 0; level++; bloom.enabled = level < 2; place(); }
+  seen = late = span = 0;
+}
+
 // ---------- Placement : le réacteur 3D suit le bouton #reactor de l'interface ----------
 function place() {
   const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(ratio()); composer.setPixelRatio(ratio());
   renderer.setSize(w, h); composer.setSize(w, h);
-  bloom.resolution.set(w / (LOW ? 3 : 2), h / (LOW ? 3 : 2));
+  if (LOW) bloom.setSize(w / 3, h / 3);   // après composer.setSize, qui remet la lueur en pleine taille
   camera.aspect = w / h; camera.updateProjectionMatrix();
   const el = document.getElementById("reactor");
   if (!el) return;
@@ -230,7 +244,9 @@ let last = 0, t0 = performance.now(), touched = performance.now();
 for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = performance.now(); }, { passive: true });
 function frame(now) {
   requestAnimationFrame(frame);
-  if (document.hidden || now - last < (window.FX_SLEEP && (FX.state || "idle") === "idle" ? 250 : LOW ? (now - touched > 10000 && (FX.state || "idle") === "idle" ? 80 : 33) : 22)) return;   // PC modeste, rien ne se passe : 12 images/s
+  const idle = (FX.state || "idle") === "idle", goal = level > 2 ? 50 : LOW ? 33 : 22;
+  if (document.hidden || now - last < (window.FX_SLEEP && (FX.state || "idle") === "idle" ? 250 : LOW && idle && now - touched > 60000 ? 50 : goal) - 4) return;   // - 4 : sinon une image arrivée à 32,9 ms est sautée (saccade)
+  if (!window.FX_SLEEP && !(LOW && idle && now - touched > 59000)) watchLag(now - last, goal + 8);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const t = (now - t0) / 1000, st = FX.state || "idle", lvl = FX.level || 0;
   const sp = st === "thinking" ? 3.5 : st === "listening" ? 1.6 : 1;
@@ -285,4 +301,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place };
+window.FX3D = { place, get level() { return level; } };

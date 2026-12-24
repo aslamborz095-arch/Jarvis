@@ -107,8 +107,11 @@ def _token(force=False):
     return t["access_token"]
 
 
+_HTTP = httpx.Client(timeout=30, limits=httpx.Limits(max_keepalive_connections=8))   # connexion réutilisée : ~1 s de gagnée par appel
+
+
 def _api(method, url, **kw):
-    r = httpx.request(method, url, headers={"Authorization": f"Bearer {_token()}"}, timeout=30, **kw)
+    r = _HTTP.request(method, url, headers={"Authorization": f"Bearer {_token()}"}, timeout=30, **kw)
     if r.status_code >= 400:
         raise RuntimeError(f"Google {r.status_code} : {r.text[:200]}")
     return r.json() if r.text else {}
@@ -128,8 +131,10 @@ def gmail_search(query: str = "is:unread", max_results: int = 8):
     ids = found[:max(1, min(int(max_results or 8), 20))]
     total = f"Plus de {len(found)}" if r.get("nextPageToken") else str(len(found))
     out = [f"TOTAL à annoncer : {total} mail(s). Ci-dessous seulement les {len(ids)} plus récents."]
-    for m in ids:
-        d = _api("GET", f"{G}/messages/{m['id']}", params={"format": "metadata", "metadataHeaders": ["From", "Subject", "Date"]})
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(6) as ex:                          # 20 mails l'un après l'autre : 21 s mesurées le 24/12
+        details = list(ex.map(lambda m: _api("GET", f"{G}/messages/{m['id']}", params={"format": "metadata", "metadataHeaders": ["From", "Subject", "Date"]}), ids))
+    for m, d in zip(ids, details):
         h = {x["name"]: x["value"] for x in d.get("payload", {}).get("headers", [])}
         out.append(f"[{m['id']}] {h.get('Date', '')[:22]} — {h.get('From', '')} — {h.get('Subject', '(sans objet)')}\n   {d.get('snippet', '')[:160]}")
     return "\n".join(out)

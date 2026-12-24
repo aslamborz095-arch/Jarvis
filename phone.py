@@ -128,6 +128,20 @@ def connect(host_port):
     return out
 
 
+_VU = {"t": 0.0, "s": None}
+_VU_LOCK = __import__("threading").Lock()
+
+
+def status_cached():
+    """Pour l'affichage : téléphone absent = une seule recherche toutes les 3 min (chaque recherche ADB prend 3 à 8 s)."""
+    import time
+    with _VU_LOCK:
+        if _VU["s"] is None or time.time() - _VU["t"] > (15 if _VU["s"].get("connected") else 180):
+            _VU["s"] = status()
+            _VU["t"] = time.time()
+        return _VU["s"]
+
+
 def status():
     try:
         d = device()

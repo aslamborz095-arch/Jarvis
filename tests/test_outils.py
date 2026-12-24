@@ -515,6 +515,19 @@ def test_reponse_perimee():
     assert not brain.same_live("Résume ce mail", "Combien de mails non lus ?") and brain.same_live("Quelle météo demain ?", "quelle meteo demain")
 
 
+def test_telephone_absent():
+    """24/12 : téléphone absent, l'accueil relançait une recherche ADB de 3 à 8 s toutes les 20 s."""
+    import phone
+    vrai, n = phone.status, []
+    phone.status = lambda: n.append(1) or {"connected": False}
+    try:
+        phone._VU.update(t=0.0, s=None)
+        assert [phone.status_cached() for _ in range(5)][-1] == {"connected": False} and len(n) == 1
+        phone._VU["t"] = 0.0; phone.status_cached(); assert len(n) == 2
+    finally:
+        phone.status = vrai; phone._VU.update(t=0.0, s=None)
+
+
 def test_modele_retire():
     import providers as P
     g = (P._post, P.discover, P.DEAD, dict(P.MODEL_COOL), P.ALTS)

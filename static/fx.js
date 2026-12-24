@@ -4,6 +4,8 @@
   const COLORS = { idle: [53, 224, 255], listening: [168, 244, 255], thinking: [255, 154, 60], speaking: [77, 255, 200] };
   let col = COLORS.idle.slice();
   const rgba = (a, c = col) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  // PC modeste ou téléphone : effets coûteux coupés (flou derrière les panneaux, animations de fond permanentes)
+  if (matchMedia("(max-width:820px)").matches || (navigator.hardwareConcurrency || 4) <= 4) document.body.classList.add("eco");
   const DPR = Math.min(devicePixelRatio || 1, 2);
   const FPS = 40, STEP = 1000 / FPS;
 

@@ -147,6 +147,7 @@ def prepare():
         import numpy as np, onnxruntime as ort
         o = ort.SessionOptions()
         o.intra_op_num_threads, o.inter_op_num_threads = 2, 1
+        o.add_session_config_entry("session.intra_op.allow_spinning", "0")   # sinon les fils tournent à vide après chaque écoute
         m = onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v3", quantization="int8", sess_options=o, providers=["CPUExecutionProvider"])
         m.recognize(np.zeros(16000, np.float32), sample_rate=16000)
         with _lock:

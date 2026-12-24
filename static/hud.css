@@ -205,3 +205,9 @@ body.wallpaper .clock{grid-column:1/-1!important;grid-row:1!important;text-align
 
 .evo-btn{margin:4px 6px 0 0;padding:3px 10px;background:transparent;border:1px solid #39f3ff;color:#39f3ff;border-radius:4px;font:inherit;font-size:.8em;letter-spacing:.1em;cursor:pointer}
 .evo-btn:hover{background:#39f3ff22;box-shadow:0 0 8px #39f3ff}
+
+/* ---------- PC modeste (fx.js pose « eco ») : rien ne se redessine en permanence hors du réacteur ---------- */
+body.eco .panel,body.eco.fx3d .panel,body.eco #hand-ui,body.eco .modal{backdrop-filter:none;-webkit-backdrop-filter:none}
+body.eco.fx3d .panel{background:linear-gradient(160deg,rgba(6,30,44,.72),rgba(2,10,18,.6))}
+body.eco .scan{animation:none;mix-blend-mode:normal}
+body.eco #form{animation:none}
