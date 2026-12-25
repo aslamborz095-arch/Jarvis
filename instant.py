@@ -383,7 +383,7 @@ def _naissance(m):
     mois = [toolbox.plain(x) for x in MOIS]
     an = re.search(r"\b(20\d\d)\b", s)
     an = int(an.group(1)) if an else t.year
-    a = re.search(r"(?:anniversaire|ne|fete)\b.{0,25}?\b(" + "|".join(mois) + r")\b", s)
+    a = re.search(r"\banniversaire\b.{0,25}?\b(" + "|".join(mois) + r")\b", s) or re.search(r"\bne en (" + "|".join(mois) + r")\b", s)
     if not a:
         return f"Vous êtes né en {an - age} si votre anniversaire est déjà passé cette année, sinon en {an - age - 1}, monsieur."
     c = re.search(r"\b(?:on est|nous sommes|date|en ce)\b.{0,15}?\b(" + "|".join(mois) + r")\b", s)

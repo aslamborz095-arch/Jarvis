@@ -1341,7 +1341,7 @@ def test_attend_au_lieu_de_refuser():
 
 def test_age_et_moto():
     import instant as i, verif as v, trains, brain
-    assert "2000" in i.answer("J'ai 26 ans, en quelle année suis-je né si on est en décembre 2026 et mon anniversaire est en janvier ?")
+    assert "en 2000," in i.answer("J'ai 26 ans, en quelle année suis-je né si on est en décembre 2026 et mon anniversaire est en janvier ?")
     assert "1999" in i.answer("J'ai 26 ans, en quelle année suis-je né si on est en mars 2026 et mon anniversaire est en juin ?")
     assert v.concerne("Peut-on conduire une CFMOTO 450SR avec un permis A2 ?")
     assert any("35 kW" in x[2] and v.re.search(x[0], "quelle est la puissance de la cfmoto 450sr") for x in v.FICHES)
