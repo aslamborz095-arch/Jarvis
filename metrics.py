@@ -91,7 +91,9 @@ def lente(backend):
     """Durée récente moyenne (ms) d'une IA essayée il y a moins de 30 min ; 0 si inconnue."""
     x = M["brains"].get(backend, {})
     ms = x.get("ms_recent", [])[-3:]
-    return sum(ms) / len(ms) if ms and time.time() - x.get("quand", 0) < OUBLI else 0
+    if ms and time.time() - x.get("quand", 0) < OUBLI:
+        return sum(ms) / len(ms)
+    return x["ms"] / x["n"] if x.get("n", 0) >= 5 else 0      # sinon, sa moyenne de toujours
 
 
 def weak_tools(limit=6):

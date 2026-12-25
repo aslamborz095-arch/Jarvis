@@ -1056,6 +1056,25 @@ def test_droit_verifie_et_actions_vraies():
     x = d.date.today() + d.timedelta(days=45); assert f"{x.day} " in instant.answer("Quel jour serons-nous dans 45 jours ?")
 
 
+def test_demandes_legeres_et_en_francais():
+    import brain, tools, json as j
+    st = lambda q: {"messages": [{"role": "user", "content": q}]}
+    vrai = tools.load_notes
+    tools.load_notes = lambda: [{"note": f"note numéro {i} sur un sujet quelconque"} for i in range(40)] + [{"note": "Sa moto est une CFMOTO 450SR"}] + [{"note": f"fait récent {i}"} for i in range(8)]
+    try:
+        q = "Comment entretenir la chaîne de ma moto ?"
+        sp = brain.select_tools([{"role": "user", "content": q}]); p = brain.system_prompt(sp, q)
+        assert "CFMOTO" in p and "note numéro 3 " not in p and "evolve_now" not in p and len(p) < 2800, len(p)
+        assert "note numéro 3 " in brain.system_prompt([], "Que sais-tu de moi ?") and "plus_d_outils" not in brain.system_prompt([], "x")
+        assert "create_document" in brain.system_prompt() and all(n in {s[0] for s in tools.SPECS} for noms, _ in brain.REGLES for n in noms)
+    finally:
+        tools.load_notes = vrai
+    m = brain.alleger([{"role": "assistant", "content": "x" * 900}] * 6); assert [len(x["content"]) for x in m] == [384, 384, 900, 900, 900, 900], [len(x["content"]) for x in m]
+    assert brain.pas_francais(st("Quels documents pour un entretien ?"), "une pièce d'identité (certidão de antecedentes)")
+    for q, r in (("Traduis en portugais : bonjour", "Você"), ("Quels documents ?", "Votre CV et une pièce d'identité.")):
+        assert not brain.pas_francais(st(q), r)
+
+
 def test_attente_courte():
     """25/12 : Groq saturé 6 s, l'IA suivante mettait 47 s : mieux vaut patienter."""
     import brain, providers, metrics as m, fastpath, learning, time, toolbox, tools
