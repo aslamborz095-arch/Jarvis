@@ -1158,7 +1158,7 @@ def test_securite_et_unites():
     assert v.concerne("Quand dois-je faire la vidange de ma moto ?") and v.concerne("Quel est le numéro de la CPAM ?") and not v.concerne("Quel est le numéro de maman ?")
     g = v._cherche; v._cherche = lambda q: []; v.CACHE.clear()
     try:
-        s = v.sources("Quand dois-je faire la vidange de ma moto ?"); assert "5 000 km ou tous les 6 mois" in s[0][2], s
+        s = v.sources("Quand dois-je faire la vidange de ma moto ?"); assert "tous les 5 000 km ou une fois par an" in s[0][2] and v.VEHICULES, s
     finally:
         v._cherche = g; v.CACHE.clear()
     assert "sprawls" in v.memo("Donne-moi 3 exercices de lutte sans matériel") and not v.memo("Quelle heure est-il ?")

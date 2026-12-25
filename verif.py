@@ -51,8 +51,8 @@ FICHES = [
      "Genève et les autres cantons : impôt payé en Suisse, à la source ; l'attestation 2041-AS ne s'y applique pas. "
      "Le salaire se déclare quand même en France, avec un crédit d'impôt contre la double imposition. "
      "Réponds en distinguant toujours ces deux groupes de cantons."),
-    (r"(?=.*(?:vidange|pneu|revision|liquide de|soupape|huile|chaine))(?=.*(?:cfmoto|cf moto|450 ?sr|\bmoto\b))", "https://maintenanceschedule.com/?p=23270",
-     "CFMOTO 450SR, programme d'entretien tiré du manuel, relu le 25/12/2026. Vidange avec filtre à huile : première à 1 000 km (rodage), puis tous les 5 000 km ou tous les 6 mois, au premier des deux. "
+    (r"(?=.*(?:vidange|pneu|revision|liquide de|soupape|huile|chaine))(?=.*(?:cfmoto|cf moto|450 ?sr|\bmoto\b))", "https://www.cf-moto.fr/moto/conseils-entretien/",
+     "CFMOTO 450SR, relu le 25/12/2026. CFMOTO France : première révision à 1 000 km, puis tous les 5 000 km ou une fois par an. Vidange avec filtre à huile : tous les 5 000 km ; en temps, le programme américain du manuel dit 6 mois, CFMOTO France dit un an : donne les deux si on demande quand. "
      "Huile moteur 10W-40, norme JASO MA2. Chaîne : nettoyer et graisser tous les 600 km, et après la pluie ou un lavage ; tension à contrôler tous les 1 000 km. "
      "Pression des pneus à froid : avant 2,25 bar, arrière 2,45 bar. Liquide de frein DOT 4 et liquide de refroidissement : tous les 2 ans. Jeu aux soupapes : tous les 40 000 km. "
      "Ne donne que ce qui est demandé ; le carnet d'entretien de la moto fait foi."),
@@ -62,7 +62,7 @@ FICHES = [
 # Sujets où l'IA inventait des noms : repères relus, joints à la demande
 MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|programme)\b)(?=.*\b(?:lutte|lutteurs?|grappling)\b)"),
           "Repères sûrs, sans matériel : lutte à vide (shadow), déplacements en garde, pénétrations à vide (simple et double jambe), sprawls, relevés techniques, sorties de hanche, "
-          "pont de lutteur (cou échauffé, progressif), pompes, squats, fentes, gainage. N'invente aucun nom d'exercice. L'utilisateur est un lutteur confirmé : donne séries, durées et récupération.")]
+          "pont de lutteur (cou échauffé, progressif), pompes, squats, fentes, gainage. N'invente aucun nom d'exercice. L'utilisateur est un lutteur confirmé : donne séries, durées et récupération. Donne exactement le nombre d'exercices demandé.")]
 
 
 def memo(message):
