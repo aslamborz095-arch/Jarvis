@@ -975,6 +975,36 @@ def test_questions_du_quotidien_2():
     assert tools.PUB.search("https://www.bing.com/aclick?ld=1") and not tools.PUB.search("https://www.fnac.com/a")
 
 
+def test_derniers_mails_et_ia_bavarde():
+    import google_apps as g, instant, providers, httpx, time
+    vrai, v2 = g._api, instant._google
+    try:
+        g._api = lambda m, u, params=None, **k: {"messages": [{"id": str(i)} for i in range(params["maxResults"])]} if u.endswith("/messages") else {
+            "snippet": "Bonjour &amp; merci", "payload": {"headers": [{"name": "From", "value": "Colis <a@b.fr>"}, {"name": "Subject", "value": "Livré"}]}}
+        instant._google = lambda f: f(g)
+        r = instant.answer("Que disent mes trois derniers mails ?"); assert r.count("« Livré ». Bonjour & merci") == 3, r
+        assert instant.answer("Résume mes 5 derniers mails").startswith("Vos 5 derniers")
+    finally:
+        g._api, instant._google = vrai, v2
+
+    class R:                          # OpenRouter : signes de vie sans réponse
+        status_code, headers = 200, {}
+        def __enter__(s): return s
+        def __exit__(s, *a): pass
+        def iter_lines(s):
+            for _ in range(50):
+                time.sleep(0.01); yield ": OPENROUTER PROCESSING"
+    c, p = providers._client, providers.patience
+    providers._client, providers.patience = lambda: type("C", (), {"stream": lambda *a, **k: R()})(), lambda x: 0.05
+    try:
+        providers._post({"id": "openrouter", "key": "x", "base": "https://x"}, "m", [], None, 5, on_delta=lambda t: None)
+        assert False, "aurait dû abandonner"
+    except providers.ProviderError as e:
+        assert e.status == 503
+    finally:
+        providers._client, providers.patience = c, p
+
+
 def test_bouclier():
     """25/12 : un mail ou une page ne donne pas d'ordres à Jarvis (idée et motifs d'OpenJarvis)."""
     import bouclier as b, brain, providers, fastpath, learning, tools, json as j

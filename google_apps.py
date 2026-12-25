@@ -173,6 +173,23 @@ def last_mail_say(n=700):
     return f"Dernier mail, de {qui} : « {h.get('subject') or '(sans objet)'} ». " + (t[:n].rsplit(" ", 1)[0] + "…" if len(t) > n else t)
 
 
+def last_mails_say(k=3):
+    """Les k derniers mails reçus : expéditeur, objet, début. Sans IA."""
+    ids = _api("GET", f"{G}/messages", params={"q": "in:inbox", "maxResults": k}).get("messages", [])
+    if not ids:
+        return "Votre boîte de réception est vide, monsieur."
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(min(6, len(ids))) as ex:
+        ds = list(ex.map(lambda x: _api("GET", f"{G}/messages/{x['id']}", params={"format": "metadata", "metadataHeaders": ["From", "Subject"]}), ids))
+    out = []
+    for d in ds:
+        h = {x["name"].lower(): x["value"] for x in d["payload"].get("headers", [])}
+        qui = re.sub(r'\s*<[^>]*>|"', "", h.get("from", "")).strip() or h.get("from", "inconnu")
+        t = " ".join(re.sub(r"[\u200b-\u200f\u034f\ufeff\xad]", "", _html.unescape(d.get("snippet", ""))).split())
+        out.append(f"- {qui} : « {h.get('subject') or '(sans objet)'} ». {t[:160]}{'…' if len(t) > 160 else ''}")
+    return f"Vos {len(out)} derniers mails :\n" + "\n".join(out)
+
+
 def _raw(to, subject, body):
     m = MIMEText(body, "plain", "utf-8"); m["To"] = to; m["Subject"] = subject
     return base64.urlsafe_b64encode(m.as_bytes()).decode()

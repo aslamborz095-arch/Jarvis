@@ -167,6 +167,17 @@ def doc_file(sub: str, name: str, request: Request, t: str = "", x_jarvis_token:
     return FileResponse(p)
 
 
+@app.delete("/api/recus/{name}")
+def recus_del(name: str, request: Request, x_jarvis_token: str = Header("")):
+    """Document envoyé avec 📎 : à la corbeille (récupérable)."""
+    auth(x_jarvis_token, request)
+    root = (pathlib.Path.home() / "Documents" / "Jarvis" / "Recus").resolve()
+    p = (root / name).resolve()
+    if p.parent != root or not p.is_file():
+        raise HTTPException(404, "introuvable")
+    return {"ok": __import__("tools").corbeille(p)}
+
+
 async def _document(data, nom, q, live):
     """Document envoyé avec 📎 : rangé dans Documents\\Jarvis\\Recus, lu, puis traité comme une demande. Jamais exécuté."""
     import docs

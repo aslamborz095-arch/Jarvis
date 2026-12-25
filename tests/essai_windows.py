@@ -220,8 +220,15 @@ def reparation_micro():
     return wake.STATE["mic_fix"]
 
 
+def corbeille():
+    import tools
+    p = pathlib.Path.home() / "Documents" / "essai à jeter (é).txt"; p.parent.mkdir(exist_ok=True); p.write_text("x")
+    assert tools.corbeille(p) and not p.exists()
+    return "fichier mis à la corbeille"
+
+
 ko = 0
-for f in (reparation_micro, mot_eveil, commandes, python_run, documents, modele_3d, voix, video, livre_audio, ecran, mains, ecoute):
+for f in (corbeille, reparation_micro, mot_eveil, commandes, python_run, documents, modele_3d, voix, video, livre_audio, ecran, mains, ecoute):
     t = time.time()
     try:
         print("✓", f.__name__, "—", str(f())[:700], f"({time.time() - t:.0f} s)", flush=True)

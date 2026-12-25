@@ -68,6 +68,20 @@ def dossier_windows(nom, defaut):
         return HOME / defaut
 
 
+def corbeille(p):
+    """Met un fichier à la corbeille de Windows (récupérable). Jamais de suppression définitive."""
+    if not IS_WIN:
+        return False
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Op(ctypes.Structure):
+        _fields_ = [("hwnd", w.HWND), ("wFunc", w.UINT), ("pFrom", w.LPCWSTR), ("pTo", w.LPCWSTR), ("fFlags", ctypes.c_ushort),
+                    ("fAnyOperationsAborted", w.BOOL), ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", w.LPCWSTR)]
+    op = Op(None, 3, str(pathlib.Path(p).resolve()) + "\0", None, 0x0040 | 0x0010 | 0x0004 | 0x0400, False, None, None)      # annulable, sans fenêtre
+    return ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op)) == 0 and not pathlib.Path(p).exists()
+
+
 def raccourci_jarvis():
     """Si « Documents » est ailleurs (OneDrive), y pose un raccourci vers les fichiers créés par Jarvis, sinon introuvables pour l'utilisateur."""
     vrai, ici = dossier_windows("Personal", "Documents"), HOME / "Documents"

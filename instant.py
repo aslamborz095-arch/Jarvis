@@ -308,6 +308,11 @@ def _news(m):
     return None if r.startswith("Je n'ai") else r
 
 
+def _last_mails(m):
+    k = m.group("k") or "3"
+    return _google(lambda g: g.last_mails_say(max(2, min(10, int(UN.get(k, k))))))
+
+
 def _last_mail(m):
     return _google(lambda g: g.last_mail_say())
 
@@ -462,6 +467,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree))(?: (?P<m2>en voiture|en moto|a moto|en velo|a velo|a pied))? (?:pour (?:aller|rejoindre)|jusqu')(?: a| en| au)? (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route_ici),
     (rf"(?:quel est )?(?:le )?(?:cours|taux(?: de change)?) (?:de |du |de l')(?P<d1>{DEV})(?: (?:en|contre(?: le)?|par rapport au|/) (?P<d2>{DEV}))?", _taux),
     (r"(?:(?:donne|dis|lis|resume|montre)(?:-moi| moi)? )?(?:les |l'|mes )?(?:actualites?|actus?|infos?|informations|nouvelles|titres)(?: du jour| d'aujourd'hui| du matin)(?: en (?P<n>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) (?:points?|titres?|lignes?|phrases?))?|(?:donne|dis|lis)(?:-moi| moi)? (?:les actualites|les actus|les infos|les nouvelles)|quoi de (?:neuf|9) dans (?:le monde|l'actualite)", _news),
+    (r"(?:(?:resume|lis|montre|donne)(?:-moi| moi)?|que disent|quels sont|qu'est-ce que disent) (?:mes |les )(?:(?P<k>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) )?derniers (?:e-?mails|mails|courriels)(?: recus)?", _last_mails),
     (r"(?:(?:resume|lis|montre|donne)(?:-moi| moi)?|(?:quel|c'est quoi|qu'y a-t-il dans)(?: est)?) (?:mon|le) dernier (?:e-?mail|mail|courriel)(?: recu)?", _last_mail),
     (r"(?:combien (?:coute|vaut)|(?:(?:quel est|trouve(?:-moi| moi)?|donne(?:-moi| moi)?|cherche(?:-moi| moi)?) )?le (?:meilleur )?prix (?:de |du |d'))(?: ?(?:un |une |le |la |l'))?"
      r"(?P<x>(?=[a-z' -]*\d)(?!.*(?:chf|franc|dollar|litre|heure|euros))[a-z0-9][a-z0-9' +-]{4,45})", _prix),   # un modèle précis a un chiffre

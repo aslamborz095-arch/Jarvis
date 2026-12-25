@@ -194,6 +194,11 @@ def _slim(tools_spec):
 _HTTP = [None]
 
 
+def _httpx():
+    import httpx
+    return httpx
+
+
 def httpx_t(s):
     import httpx
     return httpx.Timeout(s, connect=10)
@@ -254,10 +259,13 @@ def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
         if r.status_code != 200:
             r.read()
             return r.status_code, r.text, r.headers, None
-        content, calls = [], {}
+        content, calls, vu, limite = [], {}, time.time(), patience(p)
         for line in r.iter_lines():
-            if not line.startswith("data:"):
+            if not line.startswith("data:"):      # OpenRouter envoie « : PROCESSING » en boucle : ce n'est pas une réponse (169 s le 25/12)
+                if time.time() - vu > limite:
+                    raise _httpx().ReadTimeout(f"aucune réponse en {limite} s")
                 continue
+            vu = time.time()
             line = line[5:].strip()
             if line == "[DONE]":
                 break
