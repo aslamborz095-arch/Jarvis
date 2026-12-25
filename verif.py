@@ -54,6 +54,8 @@ FICHES = [
      "Genève et les autres cantons : impôt payé en Suisse, à la source ; l'attestation 2041-AS ne s'y applique pas. "
      "Le salaire se déclare quand même en France, avec un crédit d'impôt contre la double imposition. "
      "Réponds en distinguant toujours ces deux groupes de cantons."),
+    (r"(?=.*ssiap)(?=.*(?:valable|validite|recycl|expir|perime|renouvel|combien de temps|remise))", "https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf",
+     "Règle relue le 25/12/2026. SSIAP 1 : recyclage de 14 heures tous les 3 ans. Délai dépassé, ou pas 1 607 heures d'activité sur 36 mois : remise à niveau de 21 heures. La formation initiale n'est pas à refaire. Ne parle de ces règles que si la question porte sur la validité ou le recyclage."),
     (r"(?=.*conges?)(?=.*(?:pay|annuel|combien|jours|droit))(?!.*(?:parental|paternite|maternite))", "https://www.service-public.gouv.fr/particuliers/vosdroits/F488",
      "Règle relue le 25/12/2026. Secteur privé : 2,5 jours ouvrables par mois, 30 jours ouvrables par an (5 semaines). "
      "Fonction publique, hôpital public compris, titulaires et contractuels : 5 fois le nombre de jours travaillés par semaine, soit 25 jours ouvrés à temps plein sur 5 jours. "

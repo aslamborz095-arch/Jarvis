@@ -1090,6 +1090,17 @@ def ask(message):
         return _brut(log, faits[-1][1][:1200])
     print(f"[brain] aucune IA : {' '.join(err.split())[:200]}", flush=True)
     near = providers.soon(3600)
+    if _NET[1] and near and near[1] <= 60 and not _TLS.__dict__.get("seconde"):      # une minute d'attente vaut mieux qu'un refus
+        emit({"t": "tool", "name": "attente_ia"})
+        __import__("time").sleep(near[1] + 0.5)
+        providers.COOL.pop(near[0], None)
+        _TLS.seconde = True
+        try:
+            if HISTORY and HISTORY[-1] is mine:
+                HISTORY.pop()
+            return ask(message)
+        finally:
+            _TLS.seconde = False
     if _NET[1] and near:
         n = int(near[1]) + 1
         dans = f"{n} secondes" if n < 90 else f"{n // 60 + 1} minutes"

@@ -1316,6 +1316,29 @@ def test_cerveau_fort_et_faits():
     r = instant.answer("Combien de jours de congés payés par an en France ?"); assert r and "25 jours ouvrés" in r, r
 
 
+def test_attend_au_lieu_de_refuser():
+    """25/12 : 11 questions sur 20 refusées (« réessayez dans 53 secondes »)."""
+    import brain, providers, fastpath, learning, metrics, time as tm
+    noms = ("chain", "learn", "HISTORY", "save_history", "_NET", "_room"); gb = {n: getattr(brain, n) for n in noms}
+    g = fastpath.answer, learning.relevant_lessons, providers.call, providers.soon, tm.sleep
+    fastpath.answer, learning.relevant_lessons = lambda m: None, lambda m: []
+    brain.learn, brain.save_history, brain._NET, brain._room, brain.HISTORY = lambda *a: None, lambda: None, [0, True], lambda: False, []
+    brain.chain = lambda l="": ["oa:groq"]; dodo = []; tm.sleep = dodo.append; providers.soon = lambda limit=45: ("groq", 53)
+    n = []
+    def appel(*a, **k):
+        n.append(1)
+        if len(n) == 1: raise providers.ProviderError("groq", 429, "quota", 53)
+        return {"content": "Bien reçu."}
+    providers.call = appel
+    try:
+        r = brain.ask("Raconte une histoire courte"); assert r["reply"] == "Bien reçu." and 53.5 in dodo and len([m for m in brain.HISTORY if m["role"] == "user"]) == 1, (r, dodo)
+        providers.call = lambda *a, **k: (_ for _ in ()).throw(providers.ProviderError("groq", 429, "quota", 53))
+        assert "limite gratuite" in brain.ask("Raconte une histoire courte")["reply"]
+    finally:
+        for k, x in gb.items(): setattr(brain, k, x)
+        fastpath.answer, learning.relevant_lessons, providers.call, providers.soon, tm.sleep = g; providers.COOL.clear()
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)
