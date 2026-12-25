@@ -516,7 +516,7 @@ CLAIM = re.compile(r"\b(?:a|ont|est|sont) (?:bien |maintenant |désormais |donc 
 
 # Données que seule une lecture peut donner : mails et agenda de l'utilisateur
 A_LIRE = re.compile(r"\b(?:mon|mes|le|les|du|des)\b (?:(?:deux|trois|cinq|dix|\d+) )?(?:(?:tout |tous )?(?:derniers?|nouveaux?|prochains?|premiers?) )?"
-                    r"(?:(?:e-?)?mails?|courriels?|messages? gmail|agenda|calendrier|rendez-vous|rdv)\b", re.I)
+                    r"(?:(?:e-?)?mails?|courriels?|messages? gmail|agenda|calendrier|rendez-vous|rdv|rappels?|colis|echeances?)\b", re.I)
 SANS_LIRE = re.compile(r"\b(?:adresse|ecri[st]\w*|redige\w*|comment|conseil\w*|idees?|modele|organis\w*|corrige\w*|traduis|difference|definition|c'est quoi)\b")
 
 
@@ -531,6 +531,20 @@ def sans_lire(st):
         return False
     q = [m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str) and not m["content"].startswith("Tu n'as ")]
     return bool(q) and a_lire(q[-1])
+
+
+ORDRE = re.compile(r"^(?:jarvis )?(?:s'il te plait |stp )?(?:ajoute|supprime|enleve|retire|annule|efface|mets?|programme|envoie|lance|ouvre|ferme|note|enregistre|active|desactive|regle|coupe|"
+                   r"eteins|allume|cree|coche|retiens|memorise|deplace|range|telecharge|installe|arrete|demarre)\b")
+FAIT = re.compile(r"^\W*(?:c.est (?:fait|noté|enregistré|supprimé|ajouté)|fait|voilà|bien noté|supprimé|ajouté|terminé)\b", re.I)
+
+
+def pretend(st, text):
+    """25/12 : « Supprime le rappel… » → « C'est fait. », sans aucun outil. L'IA annonce une action qu'elle n'a pas faite."""
+    if st.get("sub") or st.get("faits") or set(st.get("ran", [])) - {"recall", "web_search", "plus_d_outils"}:
+        return False
+    q = [m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str) and not m["content"].startswith("Tu n'as ")]
+    q = _plain(re.sub(r"\[[^\]]*\]\s*", "", q[-1])).strip() if q else ""
+    return bool(ORDRE.search(q)) and bool(CLAIM.search(text) or FAIT.search(text))
 
 
 def _call_model(st):
@@ -610,6 +624,16 @@ def _call_model(st):
             if st.pop("streamed", False):
                 emit({"t": "reset"})
             text = "Je n'ai pas réussi à le faire avec mon cerveau local, monsieur. Reformulez, ou réessayez quand les IA en ligne seront disponibles."
+    if not calls and text and pretend(st, text):
+        if st.pop("streamed", False):
+            emit({"t": "reset"})
+        if st.get("refait"):
+            text = "Je ne l'ai pas fait, monsieur : l'action n'a pas abouti. Reformulez, ou réessayez dans un instant."
+        else:
+            st["refait"] = True
+            st["messages"].append({"role": "user", "content": "Tu n'as rien fait : aucun outil n'a été appelé. Appelle maintenant l'outil qui réalise la demande (ou plus_d_outils avec le besoin). "
+                                   "Si c'est impossible, dis-le."})
+            return _call_model(st)
     if not calls and text and sans_lire(st):      # 24/12 : un faux mail de tribunal raconté sans avoir ouvert Gmail
         if st.pop("streamed", False):
             emit({"t": "reset"})
@@ -827,6 +851,18 @@ def ask(message):
         lessons = awareness.context(message) + lessons   # fenêtre active si « ça / cette page / l'écran »
     except Exception:
         pass
+    src = None
+    if _NET[1]:
+        try:
+            import verif
+            if verif.concerne(message):
+                emit({"t": "tool", "name": "web_search"})
+                src = verif.sources(message)
+                log.append("sources lues : " + (", ".join(x[0] for x in src) or "aucune"))
+                if bouclier.scan(" ".join(x[2] for x in src)):
+                    src = []
+        except Exception as e:
+            print(f"[verif] {type(e).__name__} : {e}", flush=True)
     waited, faits = False, []      # faits : outils déjà exécutés par une IA tombée en panne ensuite
     for backend in order:
         if backend == "ollama" and not waited and _NET[1]:
@@ -852,6 +888,8 @@ def ask(message):
         msgs = fresh([dict(m) for m in (HISTORY[:fin][-keep:] if fin else [mine])], message)
         if lessons:
             msgs[-1]["content"] = "[Leçons apprises lors de tâches similaires : " + " | ".join(lessons) + "]\n" + msgs[-1]["content"]
+        if src is not None:
+            msgs[-1]["content"] += verif.contexte(src)
         relais(msgs, faits, backend)
         st = {"backend": backend, "messages": msgs, "queue": [], "results": [], "steps": 0, "log": log, "faits": faits}
         if backend == "ollama" and _NET[1]:
@@ -868,6 +906,8 @@ def ask(message):
             if res.get("reply") and not re.search(r"chinois|japonais|cor[ée]en|mandarin", message, re.I):
                 import voice
                 res["reply"] = voice.tidy(res["reply"])
+            if src is not None and not res.get("confirm"):
+                res["reply"] = verif.signe(res.get("reply"), src)
             res["backend"] = backend
             _measure(backend, True, t0)
             if not res.get("confirm"):

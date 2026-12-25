@@ -103,6 +103,7 @@ def _calc(m):
 
 
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 WHEN = (r"(?:dans (?P<n>\d{1,3}) ?(?P<u>minutes?|min|mn|heures?|h)(?: ?(?P<x>\d{1,2}|et demie)(?: ?(?:minutes?|min))?)?"
         r"|(?P<dem>demain (?:matin |soir )?|ce soir |(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: matin| soir| prochain)? )?a (?P<hh>\d{1,2}) ?(?:h|:|heures?) ?(?P<mm>\d{2})?(?P<dem2> demain)?)")
 # un mot de date ou de répétition en plus : trop subtil, l'IA s'en charge
@@ -423,6 +424,31 @@ def _tasks(m):
     return "Aucune tâche en cours, monsieur." if r.startswith("Aucune") else "Vos tâches :\n" + r
 
 
+def _rappel_suivant(m):
+    import datetime, proactive
+    r = sorted(proactive.pending(), key=lambda x: x["when"])
+    if not r:
+        return "Aucun rappel prévu, monsieur."
+    d = datetime.datetime.fromisoformat(r[0]["when"])
+    mn = max(0, int((d - datetime.datetime.now()).total_seconds() // 60))
+    dans = f"{mn} min" if mn < 60 else f"{mn // 60} h {mn % 60:02d}" if mn < 2880 else f"{mn // 1440} jours"
+    return f"Prochain rappel : « {r[0]['text']} », le {d:%d/%m à %H:%M}, dans {dans}."
+
+
+def _rappel_sup(m):
+    import proactive
+    x = toolbox.plain(m.group("x")).strip()
+    r = [y for y in proactive.pending() if x in toolbox.plain(y["text"])]
+    return proactive.reminder_remove(r[0]["text"]) if len(r) == 1 else None
+
+
+def _jour_dans(m):
+    import datetime
+    n = int(m.group("n")) * (7 if m.group("u").startswith("sem") else 1)
+    d = datetime.date.today() + datetime.timedelta(days=n)
+    return f"Dans {m.group('n')} {m.group('u')} : {JOURS[d.weekday()]} {d.day} {MOIS[d.month - 1]} {d.year}, monsieur."
+
+
 def _reminders(m):
     import proactive
     return proactive.reminders_list()
@@ -457,6 +483,10 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:retiens|memorise|souviens-toi|souviens toi) (?:bien )?que (?P<note>.{5,200}?)", _remember),
     (r"coche (?:ma |mon |mes |la |le |l'habitude )(?:seance de |habitude )?(?P<h>[a-z' -]{3,30})", _habit),
     (r"mets (?:la )?(?:musique|spotify) (?:en|sur) pause|(?:remets|relance) la musique", _media("pause", "C'est fait, monsieur.")),
+    (r"quel(?:le)? (?:jour|date) (?:serons[- ]nous|sera-t-on|on sera|ce sera|sera-ce|est-ce) dans (?P<n>\d{1,4}) (?P<u>jours?|semaines?)", _jour_dans),
+    (r"(?:quel est |c'est quoi |c'est quand |quand est |dans combien de temps(?: est)? )?(?:mon|le) prochain rappel", _rappel_suivant),
+    (r"(?:supprime|annule|enleve|efface|retire)(?:-moi| moi)? (?:le |mon )rappel (?:de |d'|pour |intitule )?(?P<x>.{3,80})", _rappel_sup),
+    (rf"(?:mets|met|ajoute|cree|programme|pose)(?:-moi| moi)? un rappel (?:pour )?(?:{WHEN}) (?:pour |de |d'|: ?)(?P<t1>.{{3,120}}?)", _remind),
     (rf"rappelle[- ]?moi (?:{WHEN}) (?:de |d'|que )?(?P<t1>.{{3,120}}?)", _remind),
     (r"(?:mes|les) rappels|(?:(?:quels|quelles) sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) (?:moi )?(?:mes|les) rappels(?: en cours| a venir| prevus)?", _reminders),
     (r"(?:(?:quelles sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?(?:mes|les) taches(?: en cours| a faire| du jour)?", _tasks),

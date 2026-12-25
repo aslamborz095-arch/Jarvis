@@ -1005,6 +1005,53 @@ def test_derniers_mails_et_ia_bavarde():
         providers._client, providers.patience = c, p
 
 
+def test_droit_verifie_et_actions_vraies():
+    """25/12 : règles suisses inventées ; « C'est fait » sans rien faire ; « prochain rappel » inventé."""
+    import verif as v, brain, providers, fastpath, learning, instant, proactive, research, json as j, datetime as d
+    for q in ("Faut-il une carte professionnelle pour être agent de sécurité à Genève ?", "Tous les combien faut-il recycler le SSIAP 1 ? recyclage", "Est-ce que je paie des impôts en Suisse avec un permis G ?",
+              "Quelle est la durée du préavis de démission d'un CDI ?", "différence entre permis B et permis G ?"):
+        assert v.concerne(q), q
+    for q in ("Rappelle-moi de payer mes impôts demain à 9h", "Quelle est la capitale du Canada ?", "Écris une lettre de démission", "Quelles sont mes échéances ?", "Ajoute déclaration d'impôts à mes tâches"):
+        assert not v.concerne(q), q
+    g = research._search, research._clean_page
+    research._search = lambda q: [{"href": "https://blog.fr/a", "title": "Blog", "body": "x"}, {"href": "https://www.sem.admin.ch/g", "title": "Permis G", "body": "retour hebdomadaire"}, {"href": "https://facebook.com/a", "title": "f", "body": ""}]
+    research._clean_page = lambda u: ""
+    v.CACHE.clear()
+    try:
+        s = v.sources("Permis G en Suisse ?")
+        assert [x[0] for x in s] == ["sem.admin.ch", "blog.fr"] and v.signe("Une fois par semaine.", s).endswith("Source : https://www.sem.admin.ch/g")
+        assert "À vérifier" in v.signe("Oui.", []) and "Aucune source" in v.contexte([])
+        noms = ("chain", "learn", "HISTORY", "save_history", "_NET"); gb = {n: getattr(brain, n) for n in noms}
+        g2 = fastpath.answer, learning.relevant_lessons, providers.call
+        fastpath.answer, learning.relevant_lessons = lambda m: None, lambda m: []
+        brain.learn, brain.save_history, brain._NET, brain.chain = lambda *a: None, lambda: None, [0, True], lambda l="": ["oa:groq"]
+        try:
+            vus = []
+            providers.call = lambda p, msgs, *a, **k: vus.append(msgs[-1]["content"]) or {"content": "Une fois par semaine."}
+            brain.HISTORY = []; r = brain.ask("Permis G en Suisse ?")
+            assert "retour hebdomadaire" in vus[0] and "sem.admin.ch/g" in r["reply"] and "retour hebdomadaire" not in j.dumps(brain.HISTORY), r
+            vus.clear(); brain.HISTORY = []; providers.call = lambda p, msgs, *a, **k: vus.append(1) or {"content": "C’est fait."}
+            r = brain.ask("Supprime le dossier brouillon"); assert len(vus) == 2 and "pas fait" in r["reply"], r
+            vus.clear(); r = brain.ask("Corrige : c'est fais"); assert len(vus) == 1, r
+        finally:
+            for n, x in gb.items():
+                setattr(brain, n, x)
+            fastpath.answer, learning.relevant_lessons, providers.call = g2
+    finally:
+        research._search, research._clean_page = g; v.CACHE.clear()
+    vrai = proactive._load, proactive._save
+    boite = []
+    proactive._load, proactive._save = lambda: list(boite), lambda r: boite.__setitem__(slice(None), r)
+    try:
+        assert "Aucun rappel" in instant.answer("Dans combien de temps mon prochain rappel ?")
+        r = instant.answer("Mets un rappel demain à 18h pour appeler maman"); assert r and len(boite) == 1 and boite[0]["when"][11:16] == "18:00", (r, boite)
+        assert "appeler maman" in instant.answer("Quel est mon prochain rappel ?").lower()
+        assert "supprimé" in instant.answer("Supprime le rappel appeler maman") and not boite
+    finally:
+        proactive._load, proactive._save = vrai
+    x = d.date.today() + d.timedelta(days=45); assert f"{x.day} " in instant.answer("Quel jour serons-nous dans 45 jours ?")
+
+
 def test_bouclier():
     """25/12 : un mail ou une page ne donne pas d'ordres à Jarvis (idée et motifs d'OpenJarvis)."""
     import bouclier as b, brain, providers, fastpath, learning, tools, json as j
