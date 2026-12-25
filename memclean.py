@@ -178,16 +178,17 @@ def banni(texte):
     """Le texte parle-t-il d'un sujet que l'utilisateur a fait oublier ?"""
     l = noms_oublies()
     t = toolbox.plain(str(texte or "")) if l else ""
-    return any(n in t for n in l)
+    return any(re.search(rf"\b{re.escape(n)}\b", t) for n in l)
 
 
 def oublier_nom(nom):
     """Retire partout (notes, leçons, projets, conversations, journal, index) ce qui cite `nom`, et l'ignore ensuite. Copie gardée."""
     import brain, tools
     n = " ".join(toolbox.plain(nom).split()).strip(" .\"'")
-    if len(n) < 5 or n in ("jarvis", "aslambek", "maman", "telephone", "moto", "suisse"):
+    if len(n) < 4 or n in ("jarvis", "aslambek", "maman", "telephone", "moto", "suisse", "mail", "mails", "lutte", "travail", "papa", "livre"):
         return "Trop court ou trop général pour tout effacer, monsieur. Donnez le nom complet."
-    cite = lambda x: n in toolbox.plain(x if isinstance(x, str) else json.dumps(x, ensure_ascii=False))
+    mot = re.compile(rf"\b{re.escape(n)}\b")
+    cite = lambda x: bool(mot.search(toolbox.plain(x if isinstance(x, str) else json.dumps(x, ensure_ascii=False))))
     ote, total = {}, 0
     for f in ("notes.json", "lessons.json"):
         p = DATA / f

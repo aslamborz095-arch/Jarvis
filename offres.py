@@ -26,7 +26,7 @@ def lire(page):
     for m in re.finditer(r'<a\b[^>]*href="(/fr/emplois/detail/[0-9a-f-]{36}/)"[^>]*>(.*?)</a>', page, re.S):
         t = re.sub(r"(?s)<(svg|button)\b.*?</\1>", "\n", m.group(2))
         ls = [" ".join(html.unescape(x).split()) for x in re.sub(r"<[^>]+>", "\n", t).split("\n")]
-        ls = [x for x in ls if x]
+        ls = [x for x in ls if x.strip(" :")]          # « Lieu de travail » et « : » sont dans deux balises
         lab = {k: next((i for i, x in enumerate(ls) if x.startswith(k)), -1) for k in ("Lieu de travail", "Taux d'activité", "Type de contrat")}
         if lab["Lieu de travail"] < 1:
             continue

@@ -1079,7 +1079,7 @@ def test_demandes_legeres_et_en_francais():
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'
-        f'<span>{titre}</span><span><svg><path/></svg></span><span>Lieu de travail:</span><p>{lieu}</p><span>Taux d&#x27;activité:</span><p>80 – 100%</p><span>Type de contrat:</span><p>Durée indéterminée</p><p>{soc}</p><p>Candidature simplifiée</p></div></a>')
+        f'<span>{titre}</span><span><svg><path/></svg></span><span>Lieu de travail<!-- -->:</span><p>{lieu}</p><span>Taux d&#x27;activité<!-- -->:</span><p>80 – 100%</p><span>Type de contrat:</span><p>Durée indéterminée</p><p>{soc}</p><p>Candidature simplifiée</p></div></a>')
     page = a("a", "10 agent(e)s de sécurité confirmé(e)s", "Lausanne, Montreux", "SPS SA") + a("b", "Chef de projet sécurité incendie", "Renens", "Siemens") + a("c", "Agent de Propreté", "Lausanne", "One") + a("d", "Assistant·e de sécurité publique", "Lausanne", "Canton de Vaud")
     vrai, vu = o._page, []
     o._page = lambda m, v: vu.append((m, v)) or ("https://x", page)
