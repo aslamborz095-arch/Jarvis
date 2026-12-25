@@ -1164,6 +1164,18 @@ def test_securite_et_unites():
     assert "sprawls" in v.memo("Donne-moi 3 exercices de lutte sans matériel") and not v.memo("Quelle heure est-il ?")
 
 
+def test_liste_jamais_coupee():
+    """25/12 : points de liste et phrases parallèles supprimés parce qu'ils se ressemblaient."""
+    from brain import _dedupe as d
+    l = "1. Sprawls : 4 séries de 8 répétitions, repos 20 secondes.\n2. Sorties de hanche : 4 séries de 8 répétitions, repos 20 secondes.\n3. Pompes : 4 séries de 8 répétitions, repos 20 secondes."
+    assert d(l) == l and d(l + "\n" + l).count("Pompes") in (1, 2)
+    x = "À Genève, l'impôt est payé en Suisse. À Lausanne, l'impôt est payé en France."
+    assert d(x) == x, d(x)
+    x = "Le train de 8 h coûte 20 euros. Le train de 9 h coûte 20 euros."; assert d(x) == x
+    assert d("Il est midi. Il est midi.") == "Il est midi." and d("Votre rappel est posé pour demain matin à 9 h, monsieur. Votre rappel est bien posé pour demain matin à 9 h, monsieur.").count("rappel") == 1
+    assert d("Ligne une.\nLigne deux.") == "Ligne une.\nLigne deux."
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)

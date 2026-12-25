@@ -830,14 +830,30 @@ def _loop(st):
 
 
 def _dedupe(text):
-    """Supprime les phrases répétées (certaines IA renvoient deux fois la même réponse)."""
+    """Retire ce qu'une IA a dit deux fois. 25/12 : à 60 % de ressemblance, le 3e point d'une liste disparaissait
+    (« 4 séries de 8, repos 20 s ») ; une liste n'est plus touchée, une phrase n'est retirée que si elle dit la même chose."""
     import difflib
-    parts = re.split(r"(?<=[.!?])\s*(?=[A-ZÀ-Ý])", text.strip())
-    out = []
-    for p in parts:
-        if not any(difflib.SequenceMatcher(None, _plain(p), _plain(o)).ratio() > 0.6 for o in out):
-            out.append(p)
-    return " ".join(out)
+    text = text.strip()
+    if re.search(r"(?m)^\s*(?:\d{1,2}[.)]|[-*•–])\s", text):
+        ls = text.split("\n")
+        nus = [re.sub(r"^\s*(?:\d{1,2}[.)]|[-*•–])\s*", "", _plain(x)).strip() for x in ls]
+        n = len(ls) // 2                                          # liste entière renvoyée deux fois
+        return "\n".join(ls[:n]).strip() if len(ls) % 2 == 0 and n > 1 and nus[:n] == nus[n:] else text
+    parts = re.split(r"(?<=[.!?])(\s*)(?=[A-ZÀ-Ý])", text)
+    ph, sep = parts[::2], parts[1::2] + [""]
+    mots = lambda x: re.findall(r"[a-z0-9]+", _plain(x))
+    n = len(ph) // 2
+    if len(ph) % 2 == 0 and n and len(mots(text)) > 8:            # réponse entière redite avec d'autres mots, mêmes chiffres
+        x, y = " ".join(ph[:n]), " ".join(ph[n:])
+        if re.findall(r"\d+", x) == re.findall(r"\d+", y) and difflib.SequenceMatcher(None, _plain(x), _plain(y)).ratio() > 0.8 and len(set(mots(x)) ^ set(mots(y))) <= 3:
+            return x
+    out, vus = "", []
+    for p, s in zip(ph, sep):
+        if mots(p) and mots(p) in vus:
+            continue
+        vus.append(mots(p))
+        out += p + s
+    return out.strip()
 
 
 def _finish(st, text):
