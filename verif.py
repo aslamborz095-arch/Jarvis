@@ -54,6 +54,11 @@ FICHES = [
      "Genève et les autres cantons : impôt payé en Suisse, à la source ; l'attestation 2041-AS ne s'y applique pas. "
      "Le salaire se déclare quand même en France, avec un crédit d'impôt contre la double imposition. "
      "Réponds en distinguant toujours ces deux groupes de cantons."),
+    (r"(?=.*conges?)(?=.*(?:pay|annuel|combien|jours|droit))(?!.*(?:parental|paternite|maternite))", "https://www.service-public.gouv.fr/particuliers/vosdroits/F488",
+     "Règle relue le 25/12/2026. Secteur privé : 2,5 jours ouvrables par mois, 30 jours ouvrables par an (5 semaines). "
+     "Fonction publique, hôpital public compris, titulaires et contractuels : 5 fois le nombre de jours travaillés par semaine, soit 25 jours ouvrés à temps plein sur 5 jours. "
+     "À l'hôpital public, des jours en plus si une partie est prise hors du 1er mai au 31 octobre : 1 jour pour 3 à 5 jours pris, 2 jours à partir de 6. "
+     "Un salarié d'une société privée de sécurité relève du privé, même s'il travaille dans un hôpital."),
     (r"(?=.*travailler)(?=.*(?:suisse|geneve|vaud|valais|fribourg|lausanne|sion))(?=.*(?:papiers|documents|demarches|permis|visa|autorisation|faut))", "https://www.sem.admin.ch/fr/travailler-en-suisse",
      "Règle relue le 25/12/2026. Tout dépend de la NATIONALITÉ, pas du pays où l'on habite ; donne toujours les deux cas, sans supposer celle de l'utilisateur. "
      "CITOYEN UE/AELE : pas de visa. Moins de 3 mois par an : pas de permis, l'employeur suisse fait l'annonce en ligne. Au-delà : pièce d'identité ou passeport valable, contrat de travail ou déclaration d'engagement signée, "
@@ -175,6 +180,7 @@ def signe(reply, src):
     reste = [p for p in re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", reply) if not re.search(r"extraits?\b.{0,25}(?:fournis?|joints?|lus?|ci-dessus|donn[ée]s?|transmis)|(?:les|ces|des) extraits", p, re.I)]
     reply = " ".join(reste) if reste and len(reste) < len(re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", reply)) else reply
     reply = re.sub(r"\b([LlDdCc])es extraits\b(?: (?:fournis|lus|joints))?", r"\1es sources lues", reply)
+    reply = re.sub(r"\s*\(\s*[Ss]ources? ?:[^()\n]*(?:\)|$)", "", reply, flags=re.M)
     if not src:
         return reply if re.search(r"v[ée]rifi", reply, re.I) else reply.rstrip() + " À vérifier : je n'ai trouvé aucune source."
     from toolbox import plain

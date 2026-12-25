@@ -190,6 +190,19 @@ def last_mails_say(k=3, non_lus=False):
     return f"Vos {len(out)} derniers mails{' non lus' if non_lus else ''} :\n" + "\n".join(out)
 
 
+def last_from_say(qui):
+    """Dernier mail venant de quelqu'un (nom ou site). Sans IA."""
+    r = _api("GET", f"{G}/messages", params={"q": f"from:({qui})", "maxResults": 1}).get("messages", [])
+    if not r:
+        return f"Aucun mail venant de « {qui} », monsieur."
+    d = _api("GET", f"{G}/messages/{r[0]['id']}", params={"format": "metadata", "metadataHeaders": ["From", "Subject"]})
+    h = {x["name"].lower(): x["value"] for x in d["payload"].get("headers", [])}
+    nom = re.sub(r'\s*<[^>]*>|"', "", h.get("from", "")).strip() or h.get("from", "inconnu")
+    t = datetime.datetime.fromtimestamp(int(d.get("internalDate") or 0) / 1000)
+    s = " ".join(re.sub(r"[\u200b-\u200f\u034f\ufeff\xad]", "", _html.unescape(d.get("snippet", ""))).split())
+    return f"Le plus récent, de {nom}, le {t:%d/%m à %H:%M} : « {h.get('subject') or '(sans objet)'} ». {s}"
+
+
 def _raw(to, subject, body):
     m = MIMEText(body, "plain", "utf-8"); m["To"] = to; m["Subject"] = subject
     return base64.urlsafe_b64encode(m.as_bytes()).decode()

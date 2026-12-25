@@ -1250,6 +1250,30 @@ def test_reprendre_ia_rapide():
         providers.COOL.clear(); providers.COOL.update(g)
 
 
+def test_mails_agenda_mdp():
+    import instant as i, google_apps as g, phone, verif as v, datetime as dt, brain
+    s = g.TOKEN, g.agenda_say, g.last_from_say, phone.status_cached
+    g.TOKEN = TMP / "jeton3"; g.TOKEN.write_text("{}"); vu = []
+    g.agenda_say = lambda a, b, q: vu.append((a, b)) or "A"; g.last_from_say = lambda q: "M" + q
+    try:
+        assert i.answer("Quels sont mes rendez-vous de la semaine prochaine ?") == "A" and vu[0][0].weekday() == 0 and 0 < (vu[0][0] - dt.date.today()).days <= 7 and (vu[0][1] - vu[0][0]).days == 6
+        assert i.answer("Trouve le mail de jobup le plus récent") == "Mjobup" and i.answer("Montre le dernier mail de LinkedIn") == "Mlinkedin"
+        phone.status_cached = lambda: {"connected": False}; assert "pas relié" in i.answer("Quelle est la batterie de mon téléphone ?")
+        phone.status_cached = lambda: {"connected": True, "model": "Redmi", "battery": 61}; assert "Redmi : 61 %" in i.answer("Quelle est la batterie de mon téléphone ?")
+    finally:
+        g.TOKEN, g.agenda_say, g.last_from_say, phone.status_cached = s
+    a, b = i.answer("Donne-moi un mot de passe solide"), i.answer("Génère un mot de passe"); assert len(a.split(" (")[0]) == 16 and a != b, a
+    h = brain.HISTORY[:]
+    try:
+        r = brain.ask("Donne-moi un mot de passe solide"); assert r["backend"] == "instant" and r["reply"].split(" (")[0] not in str(brain.HISTORY[-1]) and "non gardé" in brain.HISTORY[-1]["content"]
+    finally:
+        brain.HISTORY[:] = h
+    st = {"steps": 0, "results": [({"name": "calendar_list"}, "[koh3192sqgp7tj82] 2026-12-28 18:00 — Rdv")], "messages": [{"role": "user", "content": "Mes rendez-vous de janvier"}]}
+    assert brain.lisible(st) == "2026-12-28 18:00 — Rdv"
+    r = v.signe("Il faut un contrat. (Sources : sites officiels du Secrétariat – et", [("a.fr", "https://a.fr/x", "contrat")]); assert r.startswith("Il faut un contrat.\nSource"), r
+    assert any("25 jours ouvrés" in x[2] and v.re.search(x[0], "combien de jours de conges payes par an en france") for x in v.FICHES)
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)

@@ -708,7 +708,7 @@ def _call_model(st):
 
 # Résultats qui sont déjà une réponse lisible
 DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
-          "place_search", "train_search", "team_matches", "book_read", "job_search", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
+          "place_search", "train_search", "team_matches", "book_read", "job_search", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
 AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|puis-je|peux|laquelle|lequel|lesquel\w*|compar\w*|resume|meilleur\w*|"
@@ -727,6 +727,7 @@ def lisible(st):
     q = _plain(q.rsplit("] ", 1)[-1])
     if TALK.search(q):      # « bonjour, quoi de neuf ? » : la météo seule n'est pas une réponse
         return None
+    out = re.sub(r"(?m)^\[[a-z0-9_-]{8,}\] (?=\d{4}-)", "", out)        # identifiants d'agenda : utiles à l'IA, pas à l'utilisateur
     if len(q.split()) > 14 or AVIS.search(q) or not out.strip() or len(out) > 2500 or re.match(r"\s*(erreur|refus|\{|\[)", out, re.I):
         return None
     return out
@@ -759,9 +760,14 @@ def reprendre(order, backend, repris):
 LOCAL_MAX = 75         # s : en ligne, le cerveau local ne bloque plus le PC pendant des minutes (7 min en moyenne avant le 24/12)
 
 
+def discret(t):
+    """Un mot de passe créé ici n'entre ni dans l'historique (renvoyé aux IA en ligne), ni dans la mémoire."""
+    return "(mot de passe créé et affiché, non gardé)" if re.search(r"non enregistrée?\b", t or "") else t
+
+
 def _brut(log, text):
     """Résultat d'outil rendu tel quel (sans le tri des phrases répétées, qui abîmerait une liste)."""
-    HISTORY.append({"role": "assistant", "content": text})
+    HISTORY.append({"role": "assistant", "content": discret(text)})
     del HISTORY[:-60]
     save_history()
     return {"reply": text, "log": log, "backend": "instant"}
@@ -926,7 +932,7 @@ def ask(message):
         quick = None
     if quick:   # réponse instantanée, sans IA
         HISTORY.append({"role": "user", "content": message})
-        HISTORY.append({"role": "assistant", "content": quick})
+        HISTORY.append({"role": "assistant", "content": discret(quick)})
         del HISTORY[:-60]
         save_history()
         return {"reply": quick, "log": ["réponse instantanée"], "backend": "instant"}

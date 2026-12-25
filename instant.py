@@ -374,6 +374,32 @@ def _projets(m):
     return "Vos projets en cours, monsieur :\n" + r if r else None
 
 
+def _mail_de(m):
+    return _google(lambda g: g.last_from_say(m.group("x").strip()))
+
+
+def _batterie_tel(m):
+    import phone
+    s = phone.status_cached()
+    if not s.get("connected"):
+        return "Votre téléphone n'est pas relié à Jarvis en ce moment, monsieur : je ne peux pas lire sa batterie."
+    b = s.get("battery")
+    return f"Batterie du téléphone {s.get('model') or ''} : {b} %, monsieur.".replace("  ", " ") if b is not None else None
+
+
+def _mdp(m):
+    """Créé et affiché sur place : il ne passe par aucune IA en ligne."""
+    import pctools
+    return pctools.password_generate(16, "phrase" if "phrase" in m.group(0) else "mot de passe")
+
+
+def _agenda_prochaine(m):
+    import datetime
+    t = datetime.date.today()
+    l = t + datetime.timedelta(days=7 - t.weekday())
+    return _google(lambda g: g.agenda_say(l, l + datetime.timedelta(days=6), "la semaine prochaine"))
+
+
 def _ou_en_est(m):
     import projects
     return projects.etat(m.group("p"))
@@ -619,6 +645,10 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
      r"(?P<c>(?:(?:sans[- ]plomb|sp) ?9[58](?:[- ]?e10)?|e10|e85|gazole|gasoil|diesel|gpl|essence|carburants?))(?: (?:le |la )?moins chere?)?(?: (?:a|vers|pres de|autour de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: aujourd'hui| en ce moment| actuellement)?", _carburant),
     (r"(?:(?:quels?|qu'est-ce qui)(?: sont)?(?: les)? ?(?:films?|seances?)?|(?:les |des )?films?|(?:les )?seances|(?:quel est )?(?:le )?programme)(?: (?:passent?|qui passent|il y a|y a-t-il|a voir|sont diffuses))? (?:du |au |de )(?:cinemas?|cine)(?: a tours)?(?: ce soir| aujourd'hui)?(?: a tours)?", _cine),
     (r"(?:quels? (?:est|sont) )?(?:les? )?prochains? jours? feries?(?: en france)?|c'est quand le prochain jour ferie", _feries),
+    (r"(?:(?:trouve|cherche|montre|lis|donne)(?:-moi| moi)?|quel est) (?:le |mon )?(?:dernier (?:e-?mail|mail|courriel) (?:de |du |d')(?:la |l')?(?P<x>[a-z0-9][a-z0-9 .@-]{2,40})|(?:e-?mail|mail|courriel) (?:de |du |d')(?:la |l')?(?P<x2>[a-z0-9][a-z0-9 .@-]{2,40}?) le plus recent)", lambda m: _mail_de(m) if m.group("x") else _google(lambda g: g.last_from_say(m.group("x2").strip()))),
+    (r"(?:(?:quelle est|quel est|combien)(?: il reste de| reste-t-il de| de)? )?(?:la |le niveau de )?batterie (?:de |du |sur |de la |sur le )(?:mon |le )?(?:telephone|portable|xiaomi|redmi)|(?:mon |le )?telephone est charge a combien", _batterie_tel),
+    (r"(?:(?:donne|genere|cree|propose|fais)(?:-moi| moi)?|il me faut|je veux) (?:un |une )?(?:nouveau |nouvelle )?(?:mot|phrase) de passe(?: (?:solide|fort|forte|securise|securisee|complexe|aleatoire))?", _mdp),
+    (r"(?:(?:quels? sont|montre(?:-moi| moi)?|donne(?:-moi| moi)?|affiche) )?(?:mes rendez-vous|mon agenda|mon planning) (?:de |pour )?la semaine prochaine|(?:qu'est-ce que j'ai|j'ai quoi|qu'ai-je)(?: de prevu)? la semaine prochaine", _agenda_prochaine),
     (r"ou en (?:est|sont|suis-je (?:de|avec|dans)) (?P<p>(?:mon |ma |mes |le |la |l'|les )?.{3,50})", _ou_en_est),
     (r"(?=.*\b(?:micro|auto)-?(?: ?entreprise|entrepreneur)\b)(?=.*\b(?:charges|cotisations?|urssaf)\b)(?=.*\d ?(?:€|euros?))[^?]{15,140}", _micro),
     (r"(?:(?:quels? (?:est|sont)|montre(?:-moi| moi)?|trouve(?:-moi| moi)?) )?(?:les? )?plus (?:gros|grands?|lourds?|volumineux) fichiers?(?: (?:sur|de|du) (?:mon |le )?(?:pc|ordinateur|ordi|disque))?|quels? fichiers? prend(?:nent)? le plus de place", _gros_fichiers),
