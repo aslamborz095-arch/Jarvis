@@ -30,6 +30,7 @@ def concerne(message):
 
 # Pages officielles toujours lues pour les sujets fréquents : la recherche gratuite ne renvoie parfois rien
 SUREMENT = [
+    (r"(?=.*\b(?:impot|impos|fiscal|taxe))(?=.*(?:suisse|geneve|vaud|valais|lausanne|frontalier|permis g))", "https://www.impots.gouv.fr/particulier/questions/suis-je-bien-un-travailleur-frontalier", "Impôts, travailleur frontalier"),
     (r"\bpermis g\b|frontalier", "https://www.sem.admin.ch/sem/fr/home/themen/aufenthalt/eu_efta/ausweis_g_eu_efta.html", "SEM, permis G UE/AELE"),
     (r"\bpermis [bcgl]\b|travailler en suisse", "https://www.sem.admin.ch/fr/faq-libre-circulation-des-personnes", "SEM, questions sur la libre circulation"),
     (r"preavis de demission|demission", "https://www.service-public.gouv.fr/particuliers/vosdroits/R63883", "Service-public, préavis de démission"),
@@ -112,5 +113,13 @@ def signe(reply, src):
         return reply
     if not src:
         return reply if re.search(r"v[ée]rifi", reply, re.I) else reply.rstrip() + " À vérifier : je n'ai trouvé aucune source."
-    tete = next((x for x in src if OFFICIEL.search(x[0])), src[0])
-    return reply if tete[1] in reply else reply.rstrip() + f"\nSource : {tete[1]}"
+    from toolbox import plain
+    mots = set(re.findall(r"[a-z]{5,}|\d+", plain(reply)))
+    # la source affichée est celle dont le texte recoupe vraiment la réponse, pas la plus officielle par principe
+    note = lambda x: len(mots & set(re.findall(r"[a-z]{5,}|\d+", plain(x[2])))) * (1.25 if OFFICIEL.search(x[0]) else 1)
+    top = []
+    for x in sorted(src, key=note, reverse=True):
+        if x[0] not in [y[0] for y in top]:
+            top.append(x)
+    top = [x for x in top[:2] if x[1] not in reply]
+    return reply.rstrip() + "".join(f"\nSource : {x[1]}" for x in top)

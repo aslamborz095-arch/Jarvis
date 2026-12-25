@@ -245,6 +245,8 @@ def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
     Renvoie (statut, texte_erreur, en-têtes, message)."""
     body = {k: v for k, v in {"model": model, "messages": signed(p["id"], messages), "tools": tools_spec,
                               "max_tokens": max_tokens}.items() if v is not None}
+    if p["id"] == "gemini" and 600 <= (max_tokens or 0) < 4000:
+        body["max_tokens"] = 4000          # sa réflexion compte dans la limite : phrases coupées en plein milieu
     hdr = {"Authorization": f"Bearer {p['key']}", "HTTP-Referer": "http://127.0.0.1:8765", "X-Title": "Jarvis"}
     url = p["base"].rstrip("/") + "/chat/completions"
     if not on_delta:
