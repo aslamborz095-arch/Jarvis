@@ -1173,6 +1173,8 @@ def test_liste_jamais_coupee():
     assert d(x) == x, d(x)
     x = "Le train de 8 h coûte 20 euros. Le train de 9 h coûte 20 euros."; assert d(x) == x
     assert d("Il est midi. Il est midi.") == "Il est midi." and d("Votre rappel est posé pour demain matin à 9 h, monsieur. Votre rappel est bien posé pour demain matin à 9 h, monsieur.").count("rappel") == 1
+    x = "Le bus de nuit passe bien par la gare de Tours. Le bus de nuit passe bien par la gare de Blois."; assert d(x) == x
+    x = "Ce permis est valable dans toute la Suisse. Ce permis n'est pas valable dans toute la Suisse."; assert d(x) == x
     assert d("Ligne une.\nLigne deux.") == "Ligne une.\nLigne deux."
 
 
