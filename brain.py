@@ -499,7 +499,8 @@ def _exec(st, c):
     st.setdefault("ran", []).append(c["name"])
     if c["name"] == "plus_d_outils":
         return toolbox.more(str((c["args"] or {}).get("besoin", "")), tools.SPECS, st)
-    return bouclier.filtre(c["name"], tools.execute(c["name"], c["args"]), st["log"])
+    st["dernier_outil"] = out = bouclier.filtre(c["name"], tools.execute(c["name"], c["args"]), st["log"])
+    return out
 
 
 def _claude_tools():
@@ -800,6 +801,9 @@ def _sensible(st, c):
     return c["name"] in tools.DANGEROUS or bouclier.a_valider(c["name"], st.get("log"))
 
 
+ECHEC = re.compile(r"Jour non compris|Horaires de train indisponibles|Aucun train|Service météo injoignable|Prix des carburants indisponibles|Horaires du soleil indisponibles|jobup\.ch ne répond pas")
+
+
 def _loop(st):
     while True:
         safe = [c for c in st["queue"] if not (CONFIRM and _sensible(st, c) and not c.get("approved"))]
@@ -833,6 +837,11 @@ def _loop(st):
             return _finish(st, "J'ai atteint la limite d'étapes. Dites-moi si je continue.")
         text = _call_model(st)
         if text is not None:
+            r = st.get("dernier_outil") or ""
+            if st.get("ran") and len(st["ran"]) == 1 and ECHEC.match(r) and re.search(r"\d", text) and not re.search(r"\d", r[:60]):
+                if st.pop("streamed", False):      # l'outil a échoué : tout chiffre dans la réponse est inventé
+                    emit({"t": "reset"})
+                text = r
             return _finish(st, text)
 
 

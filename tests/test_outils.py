@@ -1208,6 +1208,33 @@ def test_soir_du_25():
         news.news_headlines = h
 
 
+def test_projets_micro_trains():
+    """25/12 au soir : train inventé après un échec, lien publicitaire cité comme source, projet ignoré."""
+    import instant as i, projects as pj, pratique as p, trains, verif as v, brain, datetime as dt
+    f = pj.FILE; pj.FILE = TMP / "projets2.json"; pj.FILE.unlink(missing_ok=True)
+    try:
+        pj.project_note("Micro-entreprise", "Création en cours sur le guichet unique."); pj.project_note("Vide", " ")
+        assert "guichet unique" in i.answer("Où en est ma micro-entreprise ?") and "Vide" not in pj.overview() and i.answer("Où en est mon voisin ?") is None
+    finally:
+        pj.FILE = f
+    r = i.answer("Combien je paie de charges en micro-entreprise pour 1000 euros de ventes ?"); assert "123 € (12,3 %)" in r and "21,2" not in r, r
+    r = i.answer("Combien de cotisations en micro-entreprise pour 1500 euros ?"); assert "318 € (21,2 %)" in r and "384 €" in r, r
+    vu, g = [], (trains._gare, trains._get)
+    trains._gare = lambda x: ("1,1", x); trains._get = lambda u, **k: vu.append(k) or {"itineraries": []}
+    try:
+        for q in ("dès que possible", "prochain", "le plus rapide", ""):
+            assert "Aucun train" in trains.train_search("Tours", "Sion", q), q
+        assert trains.train_search("Tours", "Sion", "le 45 du mois").startswith("Jour non")
+        assert "Aucun train trouvé Tours → Sion" in i.answer("Combien de temps pour aller à Sion en train depuis Tours ?")
+    finally:
+        trains._gare, trains._get = g
+    assert brain.ECHEC.match("Aucun train trouvé") and v.PUB.search("https://www.bing.com/aclick?ld=x")
+    assert v.concerne("Quels papiers faut-il pour travailler en Suisse ?") and v.concerne("C'est quoi le salaire d'un agent de détention à Fribourg ?") and not v.concerne("Où en est ma micro-entreprise, urssaf ?")
+    assert not v.concerne("Aide-moi à répondre à une question d'entretien : pourquoi voulez-vous travailler en Suisse ?")
+    assert "extraits" not in v.signe("Les extraits que vous avez fournis ne précisent rien. Le taux est de 12,3 %.", [("a.fr", "https://a.fr/x", "taux")])
+    assert "jambes en arrière" in v.memo("Écris une légende Instagram pour une vidéo sur le sprawl")
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)

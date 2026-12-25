@@ -203,6 +203,22 @@ def secours(texte):
     return "Urgences : Samu 15, police 17, pompiers 18, numéro européen 112, par SMS 114. Antipoison (Angers) : 02 41 48 21 21."
 
 
+# ---------- Micro-entreprise ----------
+MICRO = (("vente", "vente de marchandises", 12.3, 1.0), ("service", "prestations de services commerciales ou artisanales", 21.2, 1.7), ("liberal", "activité libérale", 25.6, 2.2))
+
+
+def charges_micro(ca, activite=""):
+    """Taux 2026 : entreprendre.service-public.gouv.fr (F37398), relus le 25/12/2026."""
+    from toolbox import plain
+    t = plain(activite)
+    k = "vente" if re.search(r"vente|vendu|revente|marchandise|boutique|etsy", t) else "liberal" if re.search(r"liberal|coach|conseil|formation|cours", t) else "service" if re.search(r"service|prestation|artisan", t) else ""
+    f = lambda v: f"{v:,.2f}".replace(",", " ").replace(".", ",").removesuffix(",00")
+    ls = [f"- {nom} : {f(ca * x / 100)} € ({str(x).replace('.', ',')} %)" for c, nom, x, _ in MICRO if not k or c == k]
+    vieux = " Ces taux datent de 2026 : à vérifier sur autoentrepreneur.urssaf.fr." if datetime.date.today().year > 2026 else ""
+    return (f"Cotisations sociales pour {f(ca)} € encaissés, taux 2026 :\n" + "\n".join(ls) + "\nS'y ajoutent une petite contribution à la formation et l'impôt sur le revenu. "
+            "Un fichier ou un ebook vendu en ligne peut relever d'une autre catégorie que la vente de marchandises : à confirmer avec l'Urssaf." + vieux)
+
+
 # ---------- Salaire suisse ----------
 def salaire_suisse(brut: float, age: int = 26, canton: str = ""):
     """Taux 2026 : OFAS (AVS/AI/APG 5,3 %, chômage 1,1 % jusqu'à 148 200 CHF/an), LPP minimum légal (déduction de coordination 26 460 CHF)."""

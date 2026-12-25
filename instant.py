@@ -374,6 +374,29 @@ def _projets(m):
     return "Vos projets en cours, monsieur :\n" + r if r else None
 
 
+def _ou_en_est(m):
+    import projects
+    return projects.etat(m.group("p"))
+
+
+def _micro(m):
+    import pratique
+    t = m.group(0)
+    x = re.search(r"(\d[\d ]*(?:[.,]\d+)?) ?(?:€|euros?|e\b)", t)
+    return pratique.charges_micro(float(x.group(1).replace(" ", "").replace(",", ".")), t) if x else None
+
+
+def _gros_fichiers(m):
+    import diskscan
+    return diskscan.plus_gros_fichiers()
+
+
+def _duree_train(m):
+    import trains, proactive
+    r = trains.train_search((m.group("a") or m.group("a2") or proactive.CITY).strip().title(), m.group("b").strip().title())
+    return None if r.startswith("Jour non") else r
+
+
 def _avale(m):
     import pratique
     return pratique.secours("antipoison") + " Ne faites pas vomir, ne donnez rien à boire sans leur avis. Gardez l'emballage."
@@ -596,6 +619,10 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
      r"(?P<c>(?:(?:sans[- ]plomb|sp) ?9[58](?:[- ]?e10)?|e10|e85|gazole|gasoil|diesel|gpl|essence|carburants?))(?: (?:le |la )?moins chere?)?(?: (?:a|vers|pres de|autour de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: aujourd'hui| en ce moment| actuellement)?", _carburant),
     (r"(?:(?:quels?|qu'est-ce qui)(?: sont)?(?: les)? ?(?:films?|seances?)?|(?:les |des )?films?|(?:les )?seances|(?:quel est )?(?:le )?programme)(?: (?:passent?|qui passent|il y a|y a-t-il|a voir|sont diffuses))? (?:du |au |de )(?:cinemas?|cine)(?: a tours)?(?: ce soir| aujourd'hui)?(?: a tours)?", _cine),
     (r"(?:quels? (?:est|sont) )?(?:les? )?prochains? jours? feries?(?: en france)?|c'est quand le prochain jour ferie", _feries),
+    (r"ou en (?:est|sont|suis-je (?:de|avec|dans)) (?P<p>(?:mon |ma |mes |le |la |l'|les )?.{3,50})", _ou_en_est),
+    (r"(?=.*\b(?:micro|auto)-?(?: ?entreprise|entrepreneur)\b)(?=.*\b(?:charges|cotisations?|urssaf)\b)(?=.*\d ?(?:€|euros?))[^?]{15,140}", _micro),
+    (r"(?:(?:quels? (?:est|sont)|montre(?:-moi| moi)?|trouve(?:-moi| moi)?) )?(?:les? )?plus (?:gros|grands?|lourds?|volumineux) fichiers?(?: (?:sur|de|du) (?:mon |le )?(?:pc|ordinateur|ordi|disque))?|quels? fichiers? prend(?:nent)? le plus de place", _gros_fichiers),
+    (r"(?:combien de temps|quelle duree|combien d'heures)(?: (?:pour|faut-il pour|il faut pour))?(?: aller| rejoindre)?(?: de (?P<a2>[a-z][a-z' -]{1,25}?))? (?:a|jusqu'a) (?P<b>[a-z][a-z' -]{1,25}?) en train(?: (?:depuis|de) (?P<a>[a-z][a-z' -]{1,25}))?", _duree_train),
     (r"(?=.*\bnet\b)(?=.*\bbrut\b)(?=.*(?:chf|francs?))(?!.*(?:france|euros?))[^?]{12,120}", _salaire),
     (r"(?:(?:quels? sont|ou en sont|liste(?:-moi| moi)?|montre(?:-moi| moi)?|donne(?:-moi| moi)?|rappelle(?:-moi| moi)?) )?(?:tous )?mes projets(?: en cours| actuels)?", _projets),
     (r"(?:.{0,60} )?(?:avale|bu|ingere|mange) (?:.{0,30} )?(?:javel|deboucheur|detergent|lessive|produit (?:menager|toxique|chimique)|(?:des |trop de |mes |ses |les )medicaments|pile bouton|une pile|antigel|essence|white[- ]spirit|champignon toxique)(?: .{0,60})?", _avale),

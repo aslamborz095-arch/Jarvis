@@ -69,8 +69,20 @@ def project_recall(project: str = ""):
 
 
 def overview():
-    p = {k: v for k, v in _read().items() if k != "missions"}      # rangement interne des missions, pas un projet
+    p = {k: v for k, v in _read().items() if k != "missions" and any(n["note"].strip() for n in v["notes"])}      # rangement interne des missions, pas un projet
     return "\n".join(f"- {v['name']} : {v['notes'][-1]['note'][:120] if v['notes'] else '(vide)'}" for v in p.values())
+
+
+def etat(sujet):
+    """« où en est ma micro-entreprise ? » → dernières notes du projet cité, sinon None."""
+    m = " " + re.sub(r"[^a-z0-9]+", " ", _plain(sujet)).strip() + " "
+    for k, v in _read().items():
+        if k == "missions" or not any(n["note"].strip() for n in v["notes"]):
+            continue
+        if any(len(n) >= 3 and " " + re.sub(r"[^a-z0-9]+", " ", _plain(n)).strip() + " " in m for n in [v["name"]] + v.get("aliases", [])):
+            d = [n for n in v["notes"] if n["note"].strip()][-3:]
+            return f"{v['name']}, d'après mes notes :\n" + "\n".join(f"- {n['t'][8:]}/{n['t'][5:7]} : {n['note'][:300]}" for n in d) + "\nDites-moi les avancées, je les noterai."
+    return None
 
 
 def context_for(message, k=8):

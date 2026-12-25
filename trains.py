@@ -56,10 +56,16 @@ def _t(s):
 
 
 def train_search(depart: str, arrivee: str, quand: str = ""):
-    f = fenetre(quand)
-    if not f:
-        return "Jour non compris : aujourd'hui, demain matin, samedi après 14h, AAAA-MM-JJ (14 jours au plus)."
+    from toolbox import plain
+    libre = not (quand or "").strip() or bool(re.search(r"prochain|maintenant|tout de suite|n'importe|des que", plain(quand)))
+    f = fenetre("" if libre else quand)
+    if not f:                       # 25/12 : l'IA avait inventé un train après « Jour non compris »
+        if re.search(r"\d|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine|mois", plain(quand)):
+            return "Jour non compris : aujourd'hui, demain matin, samedi après 14h, AAAA-MM-JJ (14 jours au plus)."
+        libre, f = True, fenetre("")
     deb, fin = f
+    if libre:
+        fin = deb + datetime.timedelta(hours=24)      # le soir, le prochain train est souvent demain matin
     fini = "Prix et places : https://www.sncf-connect.com"
     try:
         (a, na), (b, nb) = _gare(depart), _gare(arrivee)
@@ -77,7 +83,8 @@ def train_search(depart: str, arrivee: str, quand: str = ""):
         vus.add((d, z))
         mn = int((z - d).total_seconds() // 60)
         ch = len(legs) - 1
-        lignes.append((d, f"- {d:%H:%M} {legs[0]['from']['name']} → {z:%H:%M} {legs[-1]['to']['name']}, {mn // 60} h {mn % 60:02d}, "
+        jour = f"{JOURS[d.weekday()]} " if d.date() != deb.date() else ""
+        lignes.append((d, f"- {jour}{d:%H:%M} {legs[0]['from']['name']} → {z:%H:%M} {legs[-1]['to']['name']}, {mn // 60} h {mn % 60:02d}, "
                        + ("direct" if not ch else f"{ch} changement{'s' if ch > 1 else ''} ({', '.join(l['to']['name'] for l in legs[:-1])})")
                        + f", {' puis '.join(str(l.get('displayName') or 'train') for l in legs)}"))
     if not lignes:

@@ -16,7 +16,7 @@ SUJET = re.compile(
     r"casier judiciaire|autorisation d'exercer|homologu\w+|bail|preavis de logement|caution|"
     # entretien d'un véhicule, numéro de téléphone d'un service : l'IA inventait (« vidange tous les 5 000 km, jamais d'huile moteur »)
     r"vidange|pressions? (?:de |des |pour )?(?:mes |les )?pneus?|revision (?:de|pour) (?:ma|la) (?:moto|voiture|polo)|liquide de (?:frein|refroidissement)|couple de serrage|jeu (?:aux|des) soupapes|"
-    r"bougies? (?:d'allumage|de (?:ma|mon)|sur (?:ma|mon))|(?:changer|remplacer|demonter|purger|regler) .{3,40}(?:ma moto|mon coupe|ma polo|ma voiture|ma hyundai|hyundai coupe)|quelle huile|(?:graisser|tendre|lubrifier) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
+    r"(?:papiers|documents|demarches|autorisation|contrat).{0,40}travailler|travailler en suisse|salaires? (?:d'|de |des |du |moyen|median)|combien gagne (?:un|une)|bougies? (?:d'allumage|de (?:ma|mon)|sur (?:ma|mon))|(?:changer|remplacer|demonter|purger|regler) .{3,40}(?:ma moto|mon coupe|ma polo|ma voiture|ma hyundai|hyundai coupe)|quelle huile|(?:graisser|tendre|lubrifier) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
 MECA = re.compile(r"bougie|(?:changer|remplacer|demonter|purger|regler) |vidange|pneus?|revision|liquide de|couple de serrage|soupapes|quelle huile|chaine|courroie")
 VEHICULES = ((r"\bma moto\b|\bla moto\b", "CFMOTO 450SR"), (r"\bmon (?:hyundai |coupe)|\bma hyundai\b|\bhyundai coupe\b", "Hyundai Coupé GK 2.7 V6 2004"), (r"\bma (?:vw |volkswagen )?polo\b", "Volkswagen Polo 1.4 2007"))
 QUESTION = re.compile(r"\?|^(?:quel|quelle|quels|quelles|combien|comment|est-ce|faut-il|dois-je|puis-je|peut-on|ai-je|a-t-on|qu'est-ce|c'est quoi|quand|pourquoi|explique|qui)\b")
@@ -24,12 +24,15 @@ ACTION = re.compile(r"^(?:ajoute|supprime|mets|envoie|ecris|redige|cree|note|rap
 MIEN = re.compile(r"\b(?:mes|mon|ma) (?:mails?|agenda|taches?|rappels?|fichiers?|documents?|echeances?|colis)\b")
 OFFICIEL = re.compile(r"(?:^|\.)(?:admin\.ch|ch\.ch|ge\.ch|vd\.ch|vs\.ch|fr\.ch|ne\.ch|gouv\.fr|service-public\.fr|urssaf\.fr|ameli\.fr|francetravail\.fr|caf\.fr|inrs\.fr|europa\.eu)$")
 FAIBLE = re.compile(r"facebook|instagram|tiktok|youtube|pinterest|linkedin|reddit|quora|twitter|x\.com|jooble|indeed")
+PUB = re.compile(r"bing\.com|/aclk\?|googleadservices|doubleclick|duckduckgo\.com/y\.js", re.I)      # liens publicitaires
 CACHE = {}
 
 
 def concerne(message):
     from toolbox import plain
     q = plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", message or "")).strip()
+    if re.match(r"(?:ou en (?:est|sont)|aide-moi|pourquoi (?:voulez|veux))", q) or "entretien :" in q:
+        return False
     return len(q) < 300 and "[document envoye" not in q and bool(SUJET.search(q)) and bool(QUESTION.search(q)) and not ACTION.search(q) and not MIEN.search(q)
 
 
@@ -66,6 +69,9 @@ MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|pro
 
 
 MEMOS += [
+    (re.compile(r"\b(?:sprawls?|single leg|double leg|takedown|amenee au sol|pont de lutteur|clinch)\b"),
+     "Vocabulaire sûr. Sprawl : défense contre une saisie de jambes, on jette les jambes en arrière et on écrase les hanches sur l'adversaire. Single leg / double leg : saisie d'une ou deux jambes pour amener au sol. "
+     "Clinch : corps à corps debout. Le texte doit être techniquement juste et concret."),
     (re.compile(r"(?=.*\b(?:cadeau|offrir)\b)(?=.*(?:idee|quel|pour (?:ma|mon)|trouve|propose))"),
      "Donne trois idées concrètes et différentes, avec une fourchette de prix large. Aucun nom de boutique, aucune adresse, aucun prix exact : tu n'as rien vérifié. Propose de chercher les prix ensuite."),
     (re.compile(r"entretien (?:d'embauche|de recrutement)|question d'entretien|lettre de motivation|(?:recruteur|entretien).{0,60}(?:repondre|reponse|dire)"),
@@ -87,7 +93,7 @@ def _cherche(q):
         return []
     for region, moteur in (("fr-fr", "auto"), ("fr-fr", "brave, mojeek, yahoo"), ("wt-wt", "auto")):
         try:
-            r = list(DDGS().text(q, max_results=6, region=region, backend=moteur) or [])
+            r = [x for x in DDGS().text(q, max_results=6, region=region, backend=moteur) or [] if not PUB.search(x.get("href", ""))]
             if r:
                 return r
         except Exception:
@@ -161,7 +167,7 @@ def signe(reply, src):
     for h in {x[0] for x in src or ()}:                 # « … pmprotect.fr . » collé au milieu d'une phrase
         reply = re.sub(rf"\s*[(\[]?(?<![/\w.]){re.escape(h)}(?![/\w])[)\]]?(?=\s|[.,;)]|$)", "", reply)
     reply = re.sub(r"\s+([.,])", r"\1", reply)
-    reste = [p for p in re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", reply) if not re.search(r"extraits? (?:fournis?|joints?|lus?|ci-dessus)", p, re.I)]
+    reste = [p for p in re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", reply) if not re.search(r"extraits?\b.{0,25}(?:fournis?|joints?|lus?|ci-dessus|donn[ée]s?|transmis)|(?:les|ces|des) extraits", p, re.I)]
     reply = " ".join(reste) if reste and len(reste) < len(re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", reply)) else reply
     if not src:
         return reply if re.search(r"v[ée]rifi", reply, re.I) else reply.rstrip() + " À vérifier : je n'ai trouvé aucune source."

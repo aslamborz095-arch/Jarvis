@@ -121,6 +121,13 @@ def read():
         return None
 
 
+def plus_gros_fichiers(n=5):
+    r = read()
+    if not r or not r.get("fichiers"):
+        return disk_report()
+    return f"Les plus gros fichiers, analyse du {r['date'][8:10]}/{r['date'][5:7]} :\n" + "\n".join(f"- {go(x['taille'])} : {x['chemin']}" for x in r["fichiers"][:n]) + "\npagefile.sys et hiberfil.sys appartiennent à Windows : ne pas les supprimer."
+
+
 def disk_report(refaire: bool = False):
     """Place occupée sur le disque : plus gros dossiers et fichiers. Lecture seule."""
     r = read()
