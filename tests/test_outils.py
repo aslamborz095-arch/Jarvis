@@ -1024,6 +1024,7 @@ def test_droit_verifie_et_actions_vraies():
         v.CACHE.clear(); v._cherche = lambda q: []; research._clean_page = lambda u: "Validité de cinq ans si le contrat dépasse un an. " * 20
         s = v.sources("Permis G en Suisse ?"); assert len(s) == 2 and "cinq ans" in s[0][2], s
         research._clean_page = lambda u: ""; v._cherche = lambda q: [{"href": "https://www.sem.admin.ch/g/x", "title": "Permis G", "body": "retour hebdomadaire"}]; v.CACHE.clear()
+        s = v.sources("Est-ce que je paie des impôts en Suisse avec un permis G ?"); assert "CANTON DE TRAVAIL" in s[0][2] and v.OFFICIEL.search(s[0][0]), s[0]
         noms = ("chain", "learn", "HISTORY", "save_history", "_NET"); gb = {n: getattr(brain, n) for n in noms}
         g2 = fastpath.answer, learning.relevant_lessons, providers.call
         fastpath.answer, learning.relevant_lessons = lambda m: None, lambda m: []

@@ -37,6 +37,18 @@ SUREMENT = [
 ]
 
 
+# Règles relues sur le site officiel, pour les sujets où l'IA mélangeait deux régimes (« l'attestation évite l'impôt à Genève » : faux)
+FICHES = [
+    (SUREMENT[0][0], SUREMENT[0][1],
+     "Règle relue le 25/12/2026 pour un salarié du privé qui habite en France. Tout dépend du CANTON DE TRAVAIL, pas du permis G. "
+     "Vaud, Valais, Neuchâtel, Jura, Berne, Bâle-Ville, Bâle-Campagne, Soleure : impôt payé en France, si le statut fiscal de frontalier est rempli ; "
+     "l'attestation de résidence fiscale 2041-AS, remise à l'employeur, évite alors l'impôt suisse à la source. "
+     "Genève et les autres cantons : impôt payé en Suisse, à la source ; l'attestation 2041-AS ne s'y applique pas. "
+     "Le salaire se déclare quand même en France, avec un crédit d'impôt contre la double imposition. "
+     "Réponds en distinguant toujours ces deux groupes de cantons."),
+]
+
+
 def _cherche(q):
     """Recherche avec 2e essai sur d'autres moteurs."""
     try:
@@ -92,6 +104,7 @@ def sources(message, budget=14):
         ext = research._excerpt(t, q, 1500) if len(t) > 400 else ""
         if corps or ext:
             out.append((_hote(u), u, f"{titre}. {corps} {ext}".strip()))
+    out = [(_hote(u), u, t) for rx, u, t in FICHES if re.search(rx, cle)] + out
     if out:
         CACHE[cle] = (time.time(), out)
         if len(CACHE) > 60:
