@@ -1013,14 +1013,17 @@ def test_droit_verifie_et_actions_vraies():
         assert v.concerne(q), q
     for q in ("Rappelle-moi de payer mes impôts demain à 9h", "Quelle est la capitale du Canada ?", "Écris une lettre de démission", "Quelles sont mes échéances ?", "Ajoute déclaration d'impôts à mes tâches"):
         assert not v.concerne(q), q
-    g = research._search, research._clean_page
-    research._search = lambda q: [{"href": "https://blog.fr/a", "title": "Blog", "body": "x"}, {"href": "https://www.sem.admin.ch/g", "title": "Permis G", "body": "retour hebdomadaire"}, {"href": "https://facebook.com/a", "title": "f", "body": ""}]
+    g = v._cherche, research._clean_page
+    v._cherche = lambda q: [{"href": "https://www.ge.ch/", "title": "accueil", "body": "x"}, {"href": "https://blog.fr/abc", "title": "Blog", "body": "x"}, {"href": "https://www.sem.admin.ch/g/x", "title": "Permis G", "body": "retour hebdomadaire"}, {"href": "https://facebook.com/a", "title": "f", "body": ""}]
     research._clean_page = lambda u: ""
     v.CACHE.clear()
     try:
         s = v.sources("Permis G en Suisse ?")
-        assert [x[0] for x in s] == ["sem.admin.ch", "blog.fr"] and v.signe("Une fois par semaine.", s).endswith("Source : https://www.sem.admin.ch/g")
+        assert [x[0] for x in s] == ["sem.admin.ch", "blog.fr"] and v.signe("Une fois par semaine.", s).endswith("Source : https://www.sem.admin.ch/g/x")
         assert "À vérifier" in v.signe("Oui.", []) and "Aucune source" in v.contexte([])
+        v.CACHE.clear(); v._cherche = lambda q: []; research._clean_page = lambda u: "Validité de cinq ans si le contrat dépasse un an. " * 20
+        s = v.sources("Permis G en Suisse ?"); assert len(s) == 2 and "cinq ans" in s[0][2], s
+        research._clean_page = lambda u: ""; v._cherche = lambda q: [{"href": "https://www.sem.admin.ch/g/x", "title": "Permis G", "body": "retour hebdomadaire"}]; v.CACHE.clear()
         noms = ("chain", "learn", "HISTORY", "save_history", "_NET"); gb = {n: getattr(brain, n) for n in noms}
         g2 = fastpath.answer, learning.relevant_lessons, providers.call
         fastpath.answer, learning.relevant_lessons = lambda m: None, lambda m: []
@@ -1038,7 +1041,7 @@ def test_droit_verifie_et_actions_vraies():
                 setattr(brain, n, x)
             fastpath.answer, learning.relevant_lessons, providers.call = g2
     finally:
-        research._search, research._clean_page = g; v.CACHE.clear()
+        v._cherche, research._clean_page = g; v.CACHE.clear()
     vrai = proactive._load, proactive._save
     boite = []
     proactive._load, proactive._save = lambda: list(boite), lambda r: boite.__setitem__(slice(None), r)
