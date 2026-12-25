@@ -16,7 +16,7 @@ except Exception:
 
 class ProviderError(Exception):
     def __init__(self, pid, status, msg, retry_after=None):
-        super().__init__(f"{pid} {status} : {msg[:160]}")
+        super().__init__(f"{pid} {status} : {msg if len(msg) < 420 else msg[:120] + ' … ' + msg[-290:]}")
         self.pid, self.status, self.retry_after = pid, status, retry_after
 
 

@@ -676,6 +676,18 @@ def lisible(st):
     return out
 
 
+def mieux_attendre(backend, order, pause):
+    """Vaut-il mieux patienter que passer à l'IA suivante ? Oui si elle est en pause, inconnue de lenteur (> pause + 8 s) ou locale."""
+    import metrics, time
+    reste = [b for b in order[order.index(backend) + 1:] if b != backend]
+    if not reste:
+        return True
+    b = reste[0]
+    if b == "ollama" or providers.COOL.get(b.replace("oa:", ""), (0,))[0] > time.time():
+        return True
+    return metrics.lente(b) > (pause + 8) * 1000
+
+
 LOCAL_MAX = 75         # s : en ligne, le cerveau local ne bloque plus le PC pendant des minutes (7 min en moyenne avant le 24/12)
 
 
@@ -863,6 +875,18 @@ def ask(message):
                     src = []
         except Exception as e:
             print(f"[verif] {type(e).__name__} : {e}", flush=True)
+    patient = False
+    if _NET[1] and order and order[0].startswith("oa:"):
+        import metrics
+        proche = [(providers.COOL[p["id"]][0] - __import__("time").time(), p["id"]) for p in providers.load()
+                  if providers.COOL.get(p["id"], (0, ""))[1] == "quota atteint" and "oa:" + p["id"] not in order]
+        proche = min((x for x in proche if x[0] <= 20), default=None)
+        if proche and metrics.lente(order[0]) > (max(0, proche[0]) + 8) * 1000 and metrics.lente("oa:" + proche[1]) < 8000:
+            patient = True             # IA rapide encore en pause quelques secondes : on l'attend au lieu de prendre une IA lente
+            emit({"t": "tool", "name": "attente_ia"})
+            log.append(f"attente de {proche[1]}, {max(0, proche[0]):.0f} s")
+            __import__("time").sleep(max(0, proche[0]) + 0.3)
+            order = ["oa:" + proche[1]] + order
     waited, faits = False, []      # faits : outils déjà exécutés par une IA tombée en panne ensuite
     for backend in order:
         if backend == "ollama" and not waited and _NET[1]:
@@ -917,8 +941,17 @@ def ask(message):
             providers.cool(e)
             err = str(e)
             _measure(backend, False, t0, err)
+            pause = float(e.retry_after or 0)
+            if e.status == 429 and 0 < pause <= 20 and not patient and mieux_attendre(backend, order, pause):
+                patient = True         # Groq libre dans quelques secondes : plus rapide qu'une IA lente (25 à 120 s le 25/12)
+                emit({"t": "tool", "name": "attente_ia"})
+                log.append(f"{backend.replace('oa:', '')} saturé, {pause:.0f} s d'attente")
+                __import__("time").sleep(pause + 0.3)
+                providers.COOL.pop(e.pid, None)
+                order.insert(order.index(backend) + 1, backend)
+                continue
             log.append(f"{backend.replace('oa:', '')} indisponible ({e.status}) → IA suivante")
-            print(f"[providers] {backend} {e.status} : {' '.join(err.split())[:300]}", flush=True)
+            print(f"[providers] {backend} {e.status} ({e.retry_after or 0:.0f} s) : {' '.join(err.split())[:300]}", flush=True)
         except Exception as e:
             err = str(e)
             _measure(backend, False, t0, err)

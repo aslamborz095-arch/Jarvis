@@ -87,6 +87,13 @@ def rank_brains(order):
     return [b for b in head if b not in bad + lent] + lent + bad + [b for b in order if b == "ollama"]
 
 
+def lente(backend):
+    """Durée récente moyenne (ms) d'une IA essayée il y a moins de 30 min ; 0 si inconnue."""
+    x = M["brains"].get(backend, {})
+    ms = x.get("ms_recent", [])[-3:]
+    return sum(ms) / len(ms) if ms and time.time() - x.get("quand", 0) < OUBLI else 0
+
+
 def weak_tools(limit=6):
     out = []
     for n, x in M["tools"].items():

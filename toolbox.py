@@ -70,10 +70,16 @@ def _clean(m):
     return re.sub(r"^(\s*\[[^\]]*\]\s*)+", "", m)
 
 
+TEXTE = re.compile(r"(?:(?:donne|propose|trouve|fais)(?:-moi| moi)? (?:une|la) recette|recette d|corrige|reformule|traduis|raconte(?:-moi| moi)? (?:une|un) |ameliore (?:cette|ma|ce)|synonymes?|conjugue)\b")
+RARES = {"performance_report", "selftest_run", "team_task"}      # hors groupe : seulement si la demande en parle
+
+
 def select(messages, specs, groups, extra=(), local=False):
     users = [m["content"] for m in messages if m.get("role") == "user" and isinstance(m.get("content"), str)]
     last = _clean(users[-1]) if users else ""
     recent = plain(" ".join(_clean(u) for u in users[-3:]))[-1500:]
+    if not local and not extra and TEXTE.match(plain(last).strip()) and not re.search(r"fichier|document|mail|sms|message|telephone|pdf", plain(last)):
+        return []             # simple travail de texte : aucun outil à lire, quota gratuit économisé
     names = [s[0] for s in specs]
     wanted = [f for kw, f in groups.values() if _hit(kw, recent)]
     now = [f for kw, f in groups.values() if _hit(kw, plain(last))]
@@ -83,7 +89,7 @@ def select(messages, specs, groups, extra=(), local=False):
     order = list(extra) + [n for n in names if n in (LOCAL_CORE if local else ALWAYS)] + found
     order += [n for n in names if any(f(n) for f in now)] + [n for n in names if any(f(n) for f in wanted)]
     if not local:
-        order += [n for n in names if n not in grouped and not n.startswith("mcp_")]
+        order += [n for n in names if n not in grouped and n not in RARES and not n.startswith("mcp_")]
     keep, limit = [], (MAX_LOCAL if local else MAX_CLOUD) + len(extra)
     for n in order:
         if n not in keep:

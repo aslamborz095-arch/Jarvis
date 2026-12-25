@@ -1056,6 +1056,40 @@ def test_droit_verifie_et_actions_vraies():
     x = d.date.today() + d.timedelta(days=45); assert f"{x.day} " in instant.answer("Quel jour serons-nous dans 45 jours ?")
 
 
+def test_attente_courte():
+    """25/12 : Groq saturé 6 s, l'IA suivante mettait 47 s : mieux vaut patienter."""
+    import brain, providers, metrics as m, fastpath, learning, time, toolbox, tools
+    noms = ("chain", "learn", "HISTORY", "save_history", "_NET"); g = {n: getattr(brain, n) for n in noms}
+    g2 = fastpath.answer, learning.relevant_lessons, providers.call, m.M["brains"]; cool = dict(providers.COOL)
+    fastpath.answer, learning.relevant_lessons = lambda x: None, lambda x: []
+    brain.learn, brain.save_history, brain._NET = lambda *a: None, lambda: None, [0, True]
+    vus = []
+    def call(p, *a, **k):
+        vus.append(p["id"])
+        if p["id"] == "groq" and vus.count("groq") == 1:
+            raise providers.ProviderError("groq", 429, "Rate limit", 1)
+        return {"content": "Voilà la réponse de " + p["id"]}
+    vrai = providers.load
+    try:
+        providers.load = lambda: [{"id": "groq"}, {"id": "gemini"}]; providers.call = call
+        for lent, attendu in ((40000, ["groq", "groq"]), (2000, ["groq", "gemini"])):
+            vus.clear(); providers.COOL.clear(); brain.HISTORY = []; brain.chain = lambda l="": ["oa:groq", "oa:gemini"]
+            m.M["brains"] = {"oa:gemini": {"n": 3, "ok": 3, "ms": 1, "recent": [1] * 3, "ms_recent": [lent] * 3, "last_err": "", "quand": time.time()}}
+            r = brain.ask("Parle-moi des volcans"); assert vus == attendu, (vus, r)
+        vus[:] = ["groq"]; providers.COOL["groq"] = (time.time() + 1, "quota atteint"); brain.HISTORY = []; brain.chain = lambda l="": ["oa:gemini"]
+        m.M["brains"]["oa:gemini"]["ms_recent"] = [40000] * 3
+        r = brain.ask("Parle-moi des volcans"); assert vus == ["groq", "groq"], (vus, r)
+    finally:
+        providers.load = vrai; providers.COOL.clear(); providers.COOL.update(cool)
+        for n, x in g.items():
+            setattr(brain, n, x)
+        fastpath.answer, learning.relevant_lessons, providers.call, m.M["brains"] = g2
+    sel = lambda q: [s[0] for s in toolbox.select([{"role": "user", "content": q}], tools.SPECS, brain.GROUPS)]
+    assert sel("Donne-moi une recette avec du poulet") == [] and sel("Corrige cette phrase : je voudrai") == []
+    assert "summarize_file" in sel("Traduis ce document pdf") or sel("Traduis ce document pdf")
+    assert "performance_report" not in sel("Quelle est la capitale du Canada ?") and "performance_report" in sel("Quel est ton taux de réussite ?")
+
+
 def test_bouclier():
     """25/12 : un mail ou une page ne donne pas d'ordres à Jarvis (idée et motifs d'OpenJarvis)."""
     import bouclier as b, brain, providers, fastpath, learning, tools, json as j
