@@ -283,6 +283,7 @@ def web_search(query: str):
 
 def fetch_url(url: str):
     import httpx
+    url = re.sub(r"^(?:https?:?/{0,2})+(?=https?://)", "", url.strip())      # « httpshttps:// » écrit par une IA
     try:
         html = httpx.get(url, timeout=20, follow_redirects=True,
                          headers={"User-Agent": "Mozilla/5.0 Jarvis"}).text

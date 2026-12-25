@@ -337,6 +337,32 @@ def _feries(m):
     return pratique.jours_feries(4 if "jours" in m.group(0) else 1)
 
 
+def _pluie(m):
+    import proactive
+    r = proactive.weather_forecast(m.group("q") or "aujourd'hui", (m.group("v") or m.group("v2") or "").strip().title())
+    return None if r.startswith(("Jour non", "Ville intr")) else r
+
+
+def _quel_jour(m):
+    import pratique
+    return pratique.quel_jour(m.group("j"), m.group("mo"), m.group("an") or "")
+
+
+def _unites(m):
+    import pratique
+    return pratique.convertir(m.group("n"), m.group("de"), m.group("vers") or "")
+
+
+def _secours(m):
+    import pratique
+    return pratique.secours(m.group(0))
+
+
+def _avale(m):
+    import pratique
+    return pratique.secours("antipoison") + " Ne faites pas vomir, ne donnez rien à boire sans leur avis. Gardez l'emballage."
+
+
 def _rebours(m):
     import pratique
     return pratique.compte_a_rebours((m.group("d") or m.group("d2")).strip())
@@ -510,7 +536,8 @@ EACH = (rf"(?:(?:tous les (?:jours|matins|midis|soirs|{DAYS}s?(?: et {DAYS}s?)?)
 DEV = r"(?:euros?|francs? suisses?|chf|dollars?|livres?)"
 RECENT = r"(?:aujourd'hui|depuis (?:hier|ce matin|aujourd'hui))"
 JOUR = r"(?:aujourd'hui|demain|apres[- ]demain|(?:de )?(?:la|cette) semaine|(?:les |ces )?prochains jours de la semaine)"
-QUAND = rf"(?:aujourd'hui|du jour|demain|apres[- ]demain|{DAYS}(?: prochain)?|(?:ce |le )?week[- ]?end|(?:de )?(?:la|cette) semaine|les prochains jours)"
+MOMENT = rf"(?:ce soir|cette nuit|ce matin|cet apres[- ]midi|(?:demain|apres[- ]demain|{DAYS}) (?:matin|soir|apres[- ]midi))"
+QUAND = rf"(?:{MOMENT}|aujourd'hui|du jour|demain|apres[- ]demain|{DAYS}(?: prochain)?|(?:ce |le )?week[- ]?end|(?:de )?(?:la|cette) semaine|les prochains jours)"
 SON = r"(?:le |du )?(?:son|volume)"
 RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f in [
     (rf"(?:(?:mets|met|regle|baisse|monte|passe) )?{SON}(?: du pc)? (?:a |sur )?(?P<n>\d{{1,3}}) ?%?", _pc("volume", "n")),
@@ -553,6 +580,11 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
      r"(?P<c>(?:(?:sans[- ]plomb|sp) ?9[58](?:[- ]?e10)?|e10|e85|gazole|gasoil|diesel|gpl|essence|carburants?))(?: (?:le |la )?moins chere?)?(?: (?:a|vers|pres de|autour de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: aujourd'hui| en ce moment| actuellement)?", _carburant),
     (r"(?:(?:quels?|qu'est-ce qui)(?: sont)?(?: les)? ?(?:films?|seances?)?|(?:les |des )?films?|(?:les )?seances|(?:quel est )?(?:le )?programme)(?: (?:passent?|qui passent|il y a|y a-t-il|a voir|sont diffuses))? (?:du |au |de )(?:cinemas?|cine)(?: a tours)?(?: ce soir| aujourd'hui)?(?: a tours)?", _cine),
     (r"(?:quels? (?:est|sont) )?(?:les? )?prochains? jours? feries?(?: en france)?|c'est quand le prochain jour ferie", _feries),
+    (r"(?:.{0,60} )?(?:avale|bu|ingere|mange) (?:.{0,30} )?(?:javel|deboucheur|detergent|lessive|produit (?:menager|toxique|chimique)|(?:des |trop de |mes |ses |les )medicaments|pile bouton|une pile|antigel|essence|white[- ]spirit|champignon toxique)(?: .{0,60})?", _avale),
+    (rf"(?:est-ce qu'il |il |va-t-il |est-ce que ca |ca )?(?:va |risque de )?(?:pleuvoir|pleuvra(?:-t-il)?)(?: a (?P<v>(?!ce |cet)[a-z][a-z' -]{{2,30}}?))?(?: (?P<q>{QUAND}))?(?: a (?P<v2>[a-z][a-z' -]{{2,30}}?))?", _pluie),
+    (r"(?:quel jour (?:de la semaine )?)(?:tombe|sera|est|etait|on sera|c'etait|ce sera) (?:le )?(?P<j>\d{1,2})(?:er)? (?P<mo>[a-z]{3,9})(?: (?P<an>(?:19|20)\d\d))?", _quel_jour),
+    (r"(?:(?:convertis|combien (?:font|fait)|ca fait combien|c'est combien) )?(?P<n>\d[\d ]*(?:[.,]\d+)?) ?(?P<de>[a-z]{2,11}) (?:en|vers) (?P<vers>[a-z]{1,11}(?:/h)?)", _unites),
+    (r"(?:(?:quel(?:s)? (?:est|sont)|c'est quoi|donne(?:-moi| moi)?) )?(?:le |les |un )?numeros? (?:de telephone )?(?:d'urgence|de secours|(?:du |de la |des |de l'|pour (?:le |la |les )?|d')?(?:centre )?(?:anti-?poison|samu(?: social)?|pompiers?|police|gendarmerie|ambulances?|violences? conjugales?|enfance en danger|prevention du suicide))s?(?: .{2,30})?", _secours),
     (r"(?:il reste )?combien de jours (?:reste-t-il |il reste |y a-t-il |encore )?(?:avant|jusqu'a|jusqu'au)(?: le| la| l')? ?(?P<d>[a-z0-9' -]{2,30})|dans combien de jours (?:est |on est |c'est |sommes-nous )?(?:le |la |l')?(?P<d2>[a-z0-9' -]{2,30})", _rebours),
     (r"(?:(?:resume|lis|montre|donne)(?:-moi| moi)?|(?:quel|c'est quoi|qu'y a-t-il dans)(?: est)?) (?:mon|le) dernier (?:e-?mail|mail|courriel)(?: recu)?", _last_mail),
     (r"(?:combien (?:coute|vaut)|(?:(?:quel est|trouve(?:-moi| moi)?|donne(?:-moi| moi)?|cherche(?:-moi| moi)?) )?le (?:meilleur )?prix (?:de |du |d'))(?: ?(?:un |une |le |la |l'))?"

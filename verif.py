@@ -13,7 +13,12 @@ SUJET = re.compile(
     r"preavis|demission\w*|licenci\w+|rupture conventionnelle|abandon de poste|periode d'essai|conges? (?:payes?|parental|paternite)|arret maladie|smic|salaire minimum|"
     r"heures? supplementaires?|majoration|travail de nuit|convention collective|amendes?|contravention|la loi|legal\w*|illegal\w*|obligatoire|ai-je le droit|a-t-on le droit|"
     r"droits? (?:au|aux|a la|du)|controle technique|micro-entreprise|auto-?entrepreneur|urssaf|tva|visa|passeport|carte d'identite|naturalisation|retraite|succession|"
-    r"casier judiciaire|autorisation d'exercer|homologu\w+|bail|preavis de logement|caution)\b")
+    r"casier judiciaire|autorisation d'exercer|homologu\w+|bail|preavis de logement|caution|"
+    # entretien d'un véhicule, numéro de téléphone d'un service : l'IA inventait (« vidange tous les 5 000 km, jamais d'huile moteur »)
+    r"vidange|pressions? (?:de |des |pour )?(?:mes |les )?pneus?|revision (?:de|pour) (?:ma|la) (?:moto|voiture|polo)|liquide de (?:frein|refroidissement)|couple de serrage|jeu (?:aux|des) soupapes|"
+    r"quelle huile|(?:graisser|tendre|lubrifier) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
+MECA = re.compile(r"vidange|pneus?|revision|liquide de|couple de serrage|soupapes|quelle huile|chaine|courroie")
+VEHICULES = ((r"\bma moto\b|\bla moto\b", "CFMOTO 450SR"), (r"\bmon (?:hyundai |coupe)|\bma hyundai\b", "Hyundai Coupé GK 2.7 V6 2004"), (r"\bma (?:vw |volkswagen )?polo\b", "Volkswagen Polo 1.4 2007"))
 QUESTION = re.compile(r"\?|^(?:quel|quelle|quels|quelles|combien|comment|est-ce|faut-il|dois-je|puis-je|peut-on|ai-je|a-t-on|qu'est-ce|c'est quoi|quand|pourquoi|explique|qui)\b")
 ACTION = re.compile(r"^(?:ajoute|supprime|mets|envoie|ecris|redige|cree|note|rappelle|ouvre|lance|cherche dans mes|trouve le fichier|corrige|traduis|resume)\b")
 MIEN = re.compile(r"\b(?:mes|mon|ma) (?:mails?|agenda|taches?|rappels?|fichiers?|documents?|echeances?|colis)\b")
@@ -46,7 +51,24 @@ FICHES = [
      "Genève et les autres cantons : impôt payé en Suisse, à la source ; l'attestation 2041-AS ne s'y applique pas. "
      "Le salaire se déclare quand même en France, avec un crédit d'impôt contre la double imposition. "
      "Réponds en distinguant toujours ces deux groupes de cantons."),
+    (r"(?=.*(?:vidange|pneu|revision|liquide de|soupape|huile|chaine))(?=.*(?:cfmoto|cf moto|450 ?sr|\bmoto\b))", "https://maintenanceschedule.com/?p=23270",
+     "CFMOTO 450SR, programme d'entretien tiré du manuel, relu le 25/12/2026. Vidange avec filtre à huile : première à 1 000 km (rodage), puis tous les 5 000 km ou tous les 6 mois, au premier des deux. "
+     "Huile moteur 10W-40, norme JASO MA2. Chaîne : nettoyer et graisser tous les 600 km, et après la pluie ou un lavage ; tension à contrôler tous les 1 000 km. "
+     "Pression des pneus à froid : avant 2,25 bar, arrière 2,45 bar. Liquide de frein DOT 4 et liquide de refroidissement : tous les 2 ans. Jeu aux soupapes : tous les 40 000 km. "
+     "Ne donne que ce qui est demandé ; le carnet d'entretien de la moto fait foi."),
 ]
+
+
+# Sujets où l'IA inventait des noms : repères relus, joints à la demande
+MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|programme)\b)(?=.*\b(?:lutte|lutteurs?|grappling)\b)"),
+          "Repères sûrs, sans matériel : lutte à vide (shadow), déplacements en garde, pénétrations à vide (simple et double jambe), sprawls, relevés techniques, sorties de hanche, "
+          "pont de lutteur (cou échauffé, progressif), pompes, squats, fentes, gainage. N'invente aucun nom d'exercice. L'utilisateur est un lutteur confirmé : donne séries, durées et récupération.")]
+
+
+def memo(message):
+    from toolbox import plain
+    q = plain(message or "")
+    return "".join(f"\n[{t}]" for rx, t in MEMOS if rx.search(q)) if len(q) < 400 else ""
 
 
 def _cherche(q):
@@ -74,6 +96,10 @@ def sources(message, budget=14):
     import research
     from toolbox import plain
     q = re.sub(r"^\s*\[[^\]]*\]\s*", "", message).strip(" ?")
+    for rx, nom in VEHICULES:
+        if re.search(rx, plain(q)):
+            q += " " + nom
+            break
     cle = plain(q)
     if cle in CACHE and time.time() - CACHE[cle][0] < 86400:
         return CACHE[cle][1]
@@ -81,7 +107,7 @@ def sources(message, budget=14):
     suisse = re.search(r"suisse|geneve|lausanne|vaud|valais|sion|fribourg|neuchatel|frontalier|permis [bcgl]\b|lamal|\bavs\b", cle)
     ex = ThreadPoolExecutor(6)
     try:
-        fs = [ex.submit(_cherche, x) for x in (q, q + (" admin.ch ch.ch site officiel" if suisse else " service-public.gouv.fr site officiel"))]
+        fs = [ex.submit(_cherche, x) for x in (q, q + (" manuel entretien constructeur" if MECA.search(cle) else " admin.ch ch.ch site officiel" if suisse else " site officiel" if cle.find("numero") >= 0 else " service-public.gouv.fr site officiel"))]
         wait(fs, timeout=max(1, fin - time.time() - 5))
         vus, res = set(), []
         for rx, u, titre in SUREMENT:

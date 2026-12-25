@@ -152,8 +152,60 @@ def compte_a_rebours(texte):
     return f"{n} jour{'s' if n > 1 else ''} avant le {JOURS[d.weekday()]} {'1er' if d.day == 1 else d.day} {MOIS[d.month - 1]}{f' {d.year}' if d.year != t.year else ''}, monsieur."
 
 
+def quel_jour(j, mois, an=""):
+    from toolbox import plain
+    noms = [plain(x) for x in MOIS]
+    t = datetime.date.today()
+    try:
+        d = datetime.date(int(an or t.year), noms.index(mois) + 1, int(j))
+        if d < t and not an:
+            d = d.replace(year=t.year + 1)
+    except ValueError:
+        return None
+    return f"Le {'1er' if d.day == 1 else d.day} {MOIS[d.month - 1]} {d.year} {'tombe' if d >= t else 'tombait'} un {JOURS[d.weekday()]}, monsieur."
+
+
+# ---------- Unités ----------
+UNITES = {"miles": ("miles", "km", 1.609344), "milles": ("miles", "km", 1.609344), "kilometres": ("km", "miles", 1 / 1.609344), "km": ("km", "miles", 1 / 1.609344),
+          "pouces": ("pouces", "cm", 2.54), "pieds": ("pieds", "m", 0.3048), "cm": ("cm", "pouces", 1 / 2.54), "centimetres": ("cm", "pouces", 1 / 2.54),
+          "livres": ("livres", "kg", 0.45359237), "lbs": ("livres", "kg", 0.45359237), "kg": ("kg", "livres", 1 / 0.45359237), "kilos": ("kg", "livres", 1 / 0.45359237),
+          "psi": ("psi", "bar", 0.0689476), "bar": ("bar", "psi", 14.5038), "bars": ("bar", "psi", 14.5038), "mph": ("mph", "km/h", 1.609344)}
+VERS = {"kilometres": "km", "centimetres": "cm", "metres": "m", "kilos": "kg", "kilogrammes": "kg", "lbs": "livres", "bars": "bar", "milles": "miles"}
+
+
+def convertir(n, de, vers=""):
+    """None si la paire demandée n'est pas dans la table : l'IA calculera."""
+    a = UNITES.get(de)
+    if not a or (vers and VERS.get(vers, vers) != a[1]):
+        return None
+    x = float(n.replace(" ", "").replace(",", "."))
+    f = lambda v: f"{v:,.2f}".replace(",", " ").replace(".", ",").removesuffix(",00")
+    return f"{f(x)} {a[0]} font {f(x * a[2])} {a[1]}, monsieur."
+
+
+# ---------- Numéros d'urgence ----------
+# Relus le 25/12/2026 : service-public.gouv.fr, HAS (centres antipoison), Tox Info Suisse. Jamais de mémoire par une IA : elle avait donné un faux numéro antipoison.
+SECOURS = [(r"anti-?poison|intoxication|empoisonn", "Centre antipoison d'Angers, compétent pour Tours : 02 41 48 21 21, 24 h/24. Malaise, perte de connaissance, gêne pour respirer : appelez le 15."),
+           (r"samu social", "Samu social : le 115."), (r"samu|urgences? medicale|ambulance", "Samu : le 15."), (r"pompier", "Pompiers : le 18."), (r"police|gendarmerie", "Police ou gendarmerie : le 17."),
+           (r"violences?|femmes? battue", "Violences conjugales : le 3919. Danger immédiat : le 17, ou le 114 par SMS."), (r"enfance|enfants? en danger", "Enfance en danger : le 119."),
+           (r"suicid", "Prévention du suicide : le 3114, 24 h/24. Danger immédiat : le 15."), (r"sourd|par sms", "Urgence par SMS : le 114.")]
+SUISSE = [(r"anti-?poison|intoxication|empoisonn", "En Suisse, Tox Info : le 145, 24 h/24. Danger immédiat : le 144."), (r"samu|ambulance|medicale", "En Suisse, ambulance : le 144."), (r"pompier", "En Suisse, pompiers : le 118."),
+          (r"police|gendarmerie", "En Suisse, police : le 117."), (r".", "En Suisse : ambulance 144, police 117, pompiers 118, intoxication 145, urgence européenne 112.")]
+
+
+def secours(texte):
+    from toolbox import plain
+    t = plain(texte)
+    ch = re.search(r"\b(?:suisse|geneve|lausanne|vaud|valais|sion)\b", t)
+    for rx, r in SUISSE if ch else SECOURS:
+        if re.search(rx, t):
+            return r
+    return "Urgences : Samu 15, police 17, pompiers 18, numéro européen 112, par SMS 114. Antipoison (Angers) : 02 41 48 21 21."
+
+
 S = {"type": "string"}
 SPECS = [("fuel_prices", "Prix des carburants autour d'une ville française (données officielles du jour) : sp98, e10, sp95, gazole, e85, gpl.", {"type": "object", "properties": {"carburant_voulu": S, "ville": S}}),
+         ("numero_urgence", "Numéros de secours vérifiés (Samu, police, pompiers, antipoison, violences…), France ou Suisse. Toujours l'utiliser, ne jamais donner un tel numéro de mémoire.", {"type": "object", "properties": {"texte": S}, "required": ["texte"]}),
          ("cinema_today", "Films et horaires du jour dans les cinémas de Tours (CGR Centre et Studio). soir=true : à partir de 18 h.", {"type": "object", "properties": {"soir": {"type": "boolean"}}})]
-FUNCS = {"fuel_prices": fuel_prices, "cinema_today": cinema_today}
+FUNCS = {"fuel_prices": fuel_prices, "numero_urgence": secours, "cinema_today": cinema_today}
 DANGEROUS = set()

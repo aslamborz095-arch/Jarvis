@@ -1132,6 +1132,38 @@ def test_pratique():
         assert "Tours" not in (instant.answer(q) or ""), q
 
 
+def test_securite_et_unites():
+    """25/12 : faux numéro antipoison (« 311 »), vidange inventée, « ce soir » incompris."""
+    import instant, pratique as p, proactive as pr, verif as v, datetime as dt
+    i = instant.answer
+    assert "02 41 48 21 21" in i("Quel est le numéro du centre antipoison ?") and "145" in i("Quel est le numéro du centre antipoison en Suisse ?") and "le 15" in i("Quel est le numéro du SAMU ?")
+    assert "02 41 48 21 21" in i("Mon neveu a avalé de la javel") and i("Quel est le numéro de maman ?") is None and "17" in i("Quel est le numéro de la police ?")
+    assert "lundi" in i("Quel jour tombe le 29 mars 2027 ?") and i("Convertis 25 miles en kilomètres").startswith("25 miles font 40,23 km") and "2,48 bar" in i("36 psi en bar") and "81,65 kg" in i("180 livres en kilos")
+    assert "miles" not in (p.convertir("25", "miles", "kg") or "")
+    vrai = pr._WEB
+    class W:
+        def get(s, u, **k):
+            n = k["params"]["forecast_days"] * 24
+            class R:
+                def raise_for_status(s): pass
+                def json(s): return {"hourly": {"temperature_2m": [8.0] * n, "precipitation_probability": [10] * (n - 6) + [70] * 6, "weather_code": [61] * n}}
+            return R()
+    pr._WEB = W()
+    try:
+        r = i("Il va pleuvoir ce soir à Tours ?"); assert r and "pas de pluie attendue (10 %" in r and "ce soir" in r, r
+        r = pr.weather_forecast("demain matin"); assert "demain matin : pas de pluie" in r, r
+        assert pr._moment("demain", "") is None and pr._moment("semaine", "") is None and "Tours" in pr._moment("après-demain après-midi", "")
+    finally:
+        pr._WEB = vrai
+    assert v.concerne("Quand dois-je faire la vidange de ma moto ?") and v.concerne("Quel est le numéro de la CPAM ?") and not v.concerne("Quel est le numéro de maman ?")
+    g = v._cherche; v._cherche = lambda q: []; v.CACHE.clear()
+    try:
+        s = v.sources("Quand dois-je faire la vidange de ma moto ?"); assert "5 000 km ou tous les 6 mois" in s[0][2], s
+    finally:
+        v._cherche = g; v.CACHE.clear()
+    assert "sprawls" in v.memo("Donne-moi 3 exercices de lutte sans matériel") and not v.memo("Quelle heure est-il ?")
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)

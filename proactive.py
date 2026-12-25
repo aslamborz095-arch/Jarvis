@@ -79,8 +79,51 @@ def sun(quand="", ville=""):
         return f"Horaires du soleil indisponibles ({type(e).__name__})."
 
 
+MOMENTS = (("nuit", 22, 30), ("matin", 6, 12), ("apres midi", 12, 18), ("soir", 18, 24))
+
+
+def _moment(quand, ville):
+    """« ce soir », « demain matin », « cette nuit » : prévisions heure par heure. None si ce n'est pas un moment de la journée."""
+    q = unicodedata.normalize("NFKD", quand or "").encode("ascii", "ignore").decode().lower().replace("-", " ").strip()
+    mo = next((m for m in MOMENTS if re.search(rf"\b{m[0]}\b", q.replace("apres demain", "")))   , None)
+    if not mo:
+        return None
+    reste = re.sub(r"\b(?:ce|cet|cette|nuit|matin|midi|soir|dans la|en)\b|apres(?! demain)", " ", q).strip()
+    days = _jours(reste)
+    if len(days) != 1:
+        return None
+    lat, lon, nom = LAT, LON, CITY
+    if ville and ville.strip().lower() != CITY.lower():
+        r = _WEB.get("https://geocoding-api.open-meteo.com/v1/search", timeout=10, params={"name": ville.strip(), "count": 1, "language": "fr"}).json().get("results")
+        if not r:
+            return f"Ville introuvable : {ville}."
+        lat, lon, nom = r[0]["latitude"], r[0]["longitude"], r[0]["name"]
+    d = _WEB.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={"latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": days[0] + 2,
+                                                                             "hourly": "temperature_2m,precipitation_probability,weather_code"})
+    d.raise_for_status()
+    h, base = d.json()["hourly"], days[0] * 24
+    a, b = base + mo[1], base + mo[2]
+    if days[0] == 0:
+        a = max(a, datetime.datetime.now().hour)
+    if a >= b:
+        return f"C'est déjà passé, monsieur : {q}."
+    t, p, c = (h[k][a:b] for k in ("temperature_2m", "precipitation_probability", "weather_code"))
+    pm = max((x for x in p if x is not None), default=0)
+    pire = max(c)
+    pluie = [a % 24 + i for i, x in enumerate(p) if (x or 0) >= 50]
+    dit = "pluie probable" if pm >= 60 else "pluie possible" if pm >= 30 else "pas de pluie attendue"
+    ciel = WMO.get(pire if pire < 51 or pm >= 30 else 3, "temps variable")
+    return (f"{nom}, {quand.strip()} : {dit} ({pm} % de risque" + (f", surtout vers {pluie[0] % 24} h" if pluie and len(pluie) < len(p) else "") + f"), {ciel}, entre {round(min(t))} et {round(max(t))} °C")
+
+
 def weather_forecast(quand: str = "", ville: str = ""):
     """Prévisions Open-Meteo (sans clé), jusqu'à 14 jours, n'importe quelle ville."""
+    try:
+        r = _moment(quand, ville)
+        if r:
+            return r
+    except Exception as e:
+        return f"Service météo injoignable ({type(e).__name__})."
     days = _jours(quand)
     if not days:
         return "Jour non compris : aujourd'hui, demain, samedi, week-end, semaine ou AAAA-MM-JJ (14 jours au plus)."
