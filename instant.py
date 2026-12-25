@@ -388,6 +388,12 @@ def _chapitre(m):
     return None if r.startswith(("Aucun", "Lecture")) else r
 
 
+def _oublie(m):
+    import tools
+    r = tools.forget(m.group("x").strip())
+    return None if r.startswith("Je n'ai aucune") else r
+
+
 def _ouvert(m):
     import urllib.parse, proactive
     v = (m.group("v") or proactive.CITY).strip().title()
@@ -506,6 +512,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:qu'est-ce que j'ai|qu'ai-je|j'ai quoi|qu'est-ce qu'il y a)(?: de prevu)? a faire(?: (?P<j>[a-z' -]{3,20}))?", _journee),
     (r"(?:est-ce que )?(?:tu as|t'as|as-tu)(?: bien)? fait (?:une|la|ta|ma) sauvegarde.{0,25}|(?:(?:de )?quand (?:date|est|remonte)|quelle est)? ?(?:la |ta |ma )?derniere sauvegarde", _sauvegarde),
     (r"(?:(?:quels?|montre(?:-moi| moi)?|liste|c'est quoi)(?: sont)? )?(?:mes |les )?derniers (?:telechargements|fichiers telecharges)|quels? fichiers? (?:est-ce que )?(?:j'ai|ai-je) telecharges?(?: recemment| aujourd'hui| dernierement)?|qu'est-ce que j'ai telecharge(?: recemment)?", _telecharge),
+    (r"oublie (?:que |ce que je t'ai dit sur |la note )(?P<x>.{4,160})", _oublie),
     (r"ou en (?:est|suis-je (?:dans|de)) (?:mon |le |ma )?(?:livre|roman|manuscrit|bouquin) (?P<t>.{3,60})", _livre),
     (r"(?:resume|raconte)(?:-moi| moi)? (?:le |l')?(?P<c>chapitre \d{1,3}|prologue|epilogue) (?:de |du |d')(?:mon |ma )?(?:livre |roman |manuscrit )?(?P<t>.{3,60})", _chapitre),
     (r"(?:quels? (?:est le |sont les )?|(?:un |des |les )|trouve(?:-moi| moi)? (?:un |des )?)?(?P<x>restaurants?|bars?|supermarches?|boulangeries?|garages?|magasins?|cafes?|snacks?|kebabs?) (?:qui (?:est|sont) |(?:est|sont) )?(?:encore )?ouverte?s?"

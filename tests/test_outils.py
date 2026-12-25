@@ -1071,8 +1071,23 @@ def test_demandes_legeres_et_en_francais():
         tools.load_notes = vrai
     m = brain.alleger([{"role": "assistant", "content": "x" * 900}] * 6); assert [len(x["content"]) for x in m] == [384, 384, 900, 900, 900, 900], [len(x["content"]) for x in m]
     assert brain.pas_francais(st("Quels documents pour un entretien ?"), "une pièce d'identité (certidão de antecedentes)")
-    for q, r in (("Traduis en portugais : bonjour", "Você"), ("Quels documents ?", "Votre CV et une pièce d'identité.")):
+    assert brain.pas_francais(st("Entretenir la chaîne ?"), "appliquez un lubrifiant (never use plain water for cleaning)")
+    for q, r in (("Trois titres ?", "Le défi du speed-bag ; KO en 10 secondes ; use ton jab"), ("Traduis en portugais : bonjour", "Você"), ("Quels documents ?", "Votre CV et une pièce d'identité.")):
         assert not brain.pas_francais(st(q), r)
+
+
+def test_oublie():
+    import tools, instant
+    g = tools.NOTES; tools.NOTES = TMP / "notes.json"
+    try:
+        for n in ("La mère a son anniversaire le 28 décembre", "L'anniversaire de ma mère est le 29 décembre", "Il aime la musique douce"):
+            tools.remember(n)
+        assert "laquelle" in instant.answer("Oublie que anniversaire mère décembre") and len(tools.load_notes()) == 3
+        assert instant.answer("Oublie que il aime la musique douce").startswith("Oublié") and len(tools.load_notes()) == 2
+        assert tools.forget("La mère a son anniversaire le 28 décembre.").startswith("Oublié") and "29" in tools.load_notes()[0]["note"]
+        assert instant.answer("Oublie que je déteste le café") is None
+    finally:
+        tools.NOTES = g; (tools.BASE / "data" / "notes_oubliees.json").unlink(missing_ok=True)
 
 
 def test_attente_courte():

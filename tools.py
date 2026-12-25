@@ -332,6 +332,27 @@ def remember(note: str):
     return "Mémorisé."
 
 
+def forget(quoi: str):
+    """Retire une note de la mémoire (copie gardée dans data/notes_oubliees.json)."""
+    import toolbox
+    notes, q = load_notes(), set(toolbox._stems(quoi))
+    exact = [n for n in notes if toolbox.plain(n["note"]).strip(" .") == toolbox.plain(quoi).strip(" .")]
+    score = lambda n: len(q & set(toolbox._stems(n["note"]))) / max(1, len(q))
+    prox = exact or [n for n in notes if q and score(n) >= 0.75]
+    if not prox:
+        return "Je n'ai aucune note à ce sujet."
+    if len(prox) > 1:
+        return "Plusieurs notes correspondent, laquelle ? " + " ; ".join(n["note"] for n in prox[:6])
+    f = BASE / "data" / "notes_oubliees.json"
+    try:
+        old = json.loads(f.read_text(encoding="utf-8"))
+    except Exception:
+        old = []
+    f.write_text(json.dumps(old + prox, ensure_ascii=False, indent=1), encoding="utf-8")
+    NOTES.write_text(json.dumps([n for n in notes if n not in prox], ensure_ascii=False, indent=1), encoding="utf-8")
+    return f"Oublié : {prox[0]['note']}"
+
+
 def load_notes():
     try:
         return json.loads(NOTES.read_text(encoding="utf-8"))
@@ -356,6 +377,7 @@ SPECS = [
     ("fetch_url", "Lit le texte d'une page web.", _p({"url": S})),
     ("keyboard", "Tape du texte et/ou un raccourci clavier dans la fenêtre active.", _p({"text": S, "hotkey": S}, [])),
     ("mouse", "Déplace la souris et clique à des coordonnées écran.", _p({"x": {"type": "integer"}, "y": {"type": "integer"}, "click": {"type": "boolean"}}, ["x", "y"])),
+    ("forget", "Oublie une information mémorisée sur l'utilisateur (quoi = ce qu'il faut oublier, avec ses mots).", {"type": "object", "properties": {"quoi": {"type": "string"}}, "required": ["quoi"]}),
     ("remember", "Mémorise durablement une info sur l'utilisateur ou une préférence.", _p({"note": S})),
 ]
 FUNCS = {n: globals()[n] for n, _, _ in SPECS}

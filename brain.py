@@ -566,15 +566,17 @@ def demande(st):
     return re.sub(r"\[(?:Extraits|Leçons|Aucune source)[^\]]*\]?", "", q[-1])[:600] if q else ""
 
 
-ETRANGER = re.compile(r"[ãõñßøåłęśżğşčěřžůőűțșđ]|\b(?:você|não|obrigado|usted|también|gracias|bitte|danke|nicht|with|your|please|however|therefore)\b", re.I)
+ANGLAIS = re.compile(r"\b(?:the|and|never|use|for|of|is|are|to|this|that|you|should|when)\b", re.I)
+ETRANGER = re.compile(r"[ãõñßøåłęśżğşčěřžůőűțșđáíóú]|\b(?:você|não|obrigado|usted|también|gracias|bitte|danke|nicht|with|your|please|however|therefore)\b", re.I)
 
 
 def pas_francais(st, text):
     """Les petits modèles gratuits glissent du portugais ou de l'anglais (« certidão de antecedentes », entretien d'embauche du 25/12)."""
-    if st.get("sub") or st.get("redit") or not ETRANGER.search(text):
+    sus = lambda t: bool(ETRANGER.search(t)) or len(set(x.lower() for x in ANGLAIS.findall(t))) >= 2
+    if st.get("sub") or st.get("redit") or not sus(text):
         return False
     vu = " ".join(str(m.get("content") or "") for m in st["messages"][-8:])
-    return not ETRANGER.search(vu) and not re.search(r"tradui|anglais|allemand|espagnol|portugais|italien|langue|dit-on|en russe|turc|polonais", vu, re.I)
+    return not sus(vu) and not re.search(r"tradui|anglais|allemand|espagnol|portugais|italien|langue|dit-on|en russe|turc|polonais", vu, re.I)
 
 
 def pretend(st, text):
