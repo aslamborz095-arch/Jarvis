@@ -290,8 +290,10 @@ def fetch_url(url: str):
     except Exception as e:
         return f"Échec : {e}"
     html = re.sub(r"(?is)<(script|style|noscript).*?</\1>", " ", html)
-    text = re.sub(r"(?s)<[^>]+>", " ", html)
-    return _trunc(re.sub(r"\s+", " ", text))
+    text = re.sub(r"\s+", " ", re.sub(r"(?s)<[^>]+>", " ", html)).strip()
+    if len(text) < 400 and (len(text) < 40 or re.search(r"enable (?:JS|JavaScript)|just a moment|ad blocker|WAF|captcha|access denied|are you (?:a )?human", text, re.I)):
+        return "Ce site refuse la lecture automatique. Ne le réessaie pas : sers-toi des extraits de recherche et donne son lien à l'utilisateur."
+    return _trunc(text)
 
 
 def keyboard(text: str = "", hotkey: str = ""):

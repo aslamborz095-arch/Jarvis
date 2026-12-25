@@ -203,9 +203,31 @@ def secours(texte):
     return "Urgences : Samu 15, police 17, pompiers 18, numéro européen 112, par SMS 114. Antipoison (Angers) : 02 41 48 21 21."
 
 
+# ---------- Salaire suisse ----------
+def salaire_suisse(brut: float, age: int = 26, canton: str = ""):
+    """Taux 2026 : OFAS (AVS/AI/APG 5,3 %, chômage 1,1 % jusqu'à 148 200 CHF/an), LPP minimum légal (déduction de coordination 26 460 CHF)."""
+    from toolbox import plain
+    b = float(brut)
+    if b > 20000:
+        b /= 12
+    an = b * 12
+    taux = 0 if age < 25 else 7 if age < 35 else 10 if age < 45 else 15 if age < 55 else 18
+    coord = max(3780, min(an, 90720) - 26460) if an >= 22680 else 0
+    l = [("AVS/AI/APG 5,3 %", b * .053), ("chômage 1,1 %", min(b, 12350) * .011), ("accidents non professionnels, environ 1,5 %", min(b, 12350) * .015), (f"2e pilier, minimum légal à {age} ans", coord * taux / 200 / 12)]
+    net = b - sum(x for _, x in l)
+    f = lambda v: f"{v:,.0f}".replace(",", " ")
+    c = plain(canton)
+    imp = ("Frontalier travaillant à Genève : impôt à la source en plus." if "geneve" in c else
+           "Frontalier dans ce canton : impôt payé en France, pas à la source, si le statut fiscal est rempli." if re.search(r"vaud|valais|neuchatel|jura|berne|lausanne|sion|montreux|vevey|nyon|martigny", c) else
+           "Impôt en plus : à la source ou en France, selon le canton.")
+    return (f"{f(b)} CHF brut par mois font environ {f(net)} CHF net avant impôt et assurance maladie, monsieur. Retenues : " + ", ".join(f"{n} : {f(v)}" for n, v in l if v) +
+            f". {imp} Avec un permis B, en habitant sur place : impôt à la source. L'assurance maladie se paie à part. Le 2e pilier et l'assurance accidents varient selon l'employeur.")
+
+
 S = {"type": "string"}
 SPECS = [("fuel_prices", "Prix des carburants autour d'une ville française (données officielles du jour) : sp98, e10, sp95, gazole, e85, gpl.", {"type": "object", "properties": {"carburant_voulu": S, "ville": S}}),
          ("numero_urgence", "Numéros de secours vérifiés (Samu, police, pompiers, antipoison, violences…), France ou Suisse. Toujours l'utiliser, ne jamais donner un tel numéro de mémoire.", {"type": "object", "properties": {"texte": S}, "required": ["texte"]}),
+         ("salaire_suisse", "Salaire net suisse à partir du brut mensuel en francs (taux 2026).", {"type": "object", "properties": {"brut": {"type": "number"}, "age": {"type": "integer"}, "canton": S}, "required": ["brut"]}),
          ("cinema_today", "Films et horaires du jour dans les cinémas de Tours (CGR Centre et Studio). soir=true : à partir de 18 h.", {"type": "object", "properties": {"soir": {"type": "boolean"}}})]
-FUNCS = {"fuel_prices": fuel_prices, "numero_urgence": secours, "cinema_today": cinema_today}
+FUNCS = {"salaire_suisse": salaire_suisse, "fuel_prices": fuel_prices, "numero_urgence": secours, "cinema_today": cinema_today}
 DANGEROUS = set()

@@ -845,6 +845,7 @@ def mcp_del(name: str, request: Request, x_jarvis_token: str = Header("")):
 class SyncIn(BaseModel):
     notes: list = []
     history: list = []
+    projects: dict = {}      # {nom: {"note": …, "aliases": "a, b"}}
 
 
 @app.get("/api/sync")
@@ -862,6 +863,9 @@ def sync_post(d: SyncIn, request: Request, x_jarvis_token: str = Header("")):
     """Le téléphone renvoie ce qu'il a appris et dit en mode autonome."""
     auth(x_jarvis_token, request)
     tools.merge_notes(d.notes)
+    for nom, x in list(d.projects.items())[:40]:
+        if isinstance(x, dict) and x.get("note"):
+            __import__("projects").project_note(str(nom)[:60], str(x["note"]), x.get("aliases", ""))
     for m in d.history:
         if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
             brain.HISTORY.append({"role": m["role"], "content": m["content"][:4000]})

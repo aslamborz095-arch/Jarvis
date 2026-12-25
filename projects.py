@@ -69,7 +69,7 @@ def project_recall(project: str = ""):
 
 
 def overview():
-    p = _read()
+    p = {k: v for k, v in _read().items() if k != "missions"}      # rangement interne des missions, pas un projet
     return "\n".join(f"- {v['name']} : {v['notes'][-1]['note'][:120] if v['notes'] else '(vide)'}" for v in p.values())
 
 

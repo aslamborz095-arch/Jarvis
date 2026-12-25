@@ -16,9 +16,9 @@ SUJET = re.compile(
     r"casier judiciaire|autorisation d'exercer|homologu\w+|bail|preavis de logement|caution|"
     # entretien d'un véhicule, numéro de téléphone d'un service : l'IA inventait (« vidange tous les 5 000 km, jamais d'huile moteur »)
     r"vidange|pressions? (?:de |des |pour )?(?:mes |les )?pneus?|revision (?:de|pour) (?:ma|la) (?:moto|voiture|polo)|liquide de (?:frein|refroidissement)|couple de serrage|jeu (?:aux|des) soupapes|"
-    r"quelle huile|(?:graisser|tendre|lubrifier) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
-MECA = re.compile(r"vidange|pneus?|revision|liquide de|couple de serrage|soupapes|quelle huile|chaine|courroie")
-VEHICULES = ((r"\bma moto\b|\bla moto\b", "CFMOTO 450SR"), (r"\bmon (?:hyundai |coupe)|\bma hyundai\b", "Hyundai Coupé GK 2.7 V6 2004"), (r"\bma (?:vw |volkswagen )?polo\b", "Volkswagen Polo 1.4 2007"))
+    r"bougies? (?:d'allumage|de (?:ma|mon)|sur (?:ma|mon))|(?:changer|remplacer|demonter|purger|regler) .{3,40}(?:ma moto|mon coupe|ma polo|ma voiture|ma hyundai|hyundai coupe)|quelle huile|(?:graisser|tendre|lubrifier) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
+MECA = re.compile(r"bougie|(?:changer|remplacer|demonter|purger|regler) |vidange|pneus?|revision|liquide de|couple de serrage|soupapes|quelle huile|chaine|courroie")
+VEHICULES = ((r"\bma moto\b|\bla moto\b", "CFMOTO 450SR"), (r"\bmon (?:hyundai |coupe)|\bma hyundai\b|\bhyundai coupe\b", "Hyundai Coupé GK 2.7 V6 2004"), (r"\bma (?:vw |volkswagen )?polo\b", "Volkswagen Polo 1.4 2007"))
 QUESTION = re.compile(r"\?|^(?:quel|quelle|quels|quelles|combien|comment|est-ce|faut-il|dois-je|puis-je|peut-on|ai-je|a-t-on|qu'est-ce|c'est quoi|quand|pourquoi|explique|qui)\b")
 ACTION = re.compile(r"^(?:ajoute|supprime|mets|envoie|ecris|redige|cree|note|rappelle|ouvre|lance|cherche dans mes|trouve le fichier|corrige|traduis|resume)\b")
 MIEN = re.compile(r"\b(?:mes|mon|ma) (?:mails?|agenda|taches?|rappels?|fichiers?|documents?|echeances?|colis)\b")
@@ -63,6 +63,14 @@ FICHES = [
 MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|programme)\b)(?=.*\b(?:lutte|lutteurs?|grappling)\b)"),
           "Repères sûrs, sans matériel : lutte à vide (shadow), déplacements en garde, pénétrations à vide (simple et double jambe), sprawls, relevés techniques, sorties de hanche, "
           "pont de lutteur (cou échauffé, progressif), pompes, squats, fentes, gainage. N'invente aucun nom d'exercice. L'utilisateur est un lutteur confirmé : donne séries, durées et récupération. Donne exactement le nombre d'exercices demandé.")]
+
+
+MEMOS += [
+    (re.compile(r"(?=.*\b(?:cadeau|offrir)\b)(?=.*(?:idee|quel|pour (?:ma|mon)|trouve|propose))"),
+     "Donne trois idées concrètes et différentes, avec une fourchette de prix large. Aucun nom de boutique, aucune adresse, aucun prix exact : tu n'as rien vérifié. Propose de chercher les prix ensuite."),
+    (re.compile(r"entretien (?:d'embauche|de recrutement)|question d'entretien|lettre de motivation|(?:recruteur|entretien).{0,60}(?:repondre|reponse|dire)"),
+     "Écris le texte prêt à dire ou à envoyer, à la première personne, cinq à huit phrases, avec les vrais éléments connus de son parcours (métier, diplômes, sport). "
+     "N'ajoute aucune expérience, aucun diplôme, aucun chiffre qu'il n'a pas donné. Pas de généralités. La limite de trois phrases ne s'applique pas ici.")]
 
 
 def memo(message):
@@ -150,6 +158,11 @@ def signe(reply, src):
     """Ajoute la source, toujours : l'utilisateur doit pouvoir vérifier."""
     if not reply:
         return reply
+    for h in {x[0] for x in src or ()}:                 # « … pmprotect.fr . » collé au milieu d'une phrase
+        reply = re.sub(rf"\s*[(\[]?(?<![/\w.]){re.escape(h)}(?![/\w])[)\]]?(?=\s|[.,;)]|$)", "", reply)
+    reply = re.sub(r"\s+([.,])", r"\1", reply)
+    reste = [p for p in re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", reply) if not re.search(r"extraits? (?:fournis?|joints?|lus?|ci-dessus)", p, re.I)]
+    reply = " ".join(reste) if reste and len(reste) < len(re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", reply)) else reply
     if not src:
         return reply if re.search(r"v[ée]rifi", reply, re.I) else reply.rstrip() + " À vérifier : je n'ai trouvé aucune source."
     from toolbox import plain

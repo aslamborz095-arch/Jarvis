@@ -1178,6 +1178,36 @@ def test_liste_jamais_coupee():
     assert d("Ligne une.\nLigne deux.") == "Ligne une.\nLigne deux."
 
 
+def test_soir_du_25():
+    """25/12 : boutique inventée, 241 s de recherches, salaire suisse sans détail, projets « Jarvis et missions »."""
+    import instant, brain, verif as v, projects as pj, pratique as p, news, tools
+    r = instant.answer("Combien gagne-t-on net avec 5000 francs brut à Lausanne ?"); assert r and "4 507 CHF net" in r and "France" in r, r
+    assert "à la source en plus" in instant.answer("5 500 CHF brut à Genève, ça fait combien en net ?") and instant.answer("Combien font 2000 euros brut en net ?") is None
+    st = {"messages": [], "log": [], "queue": []}
+    g = tools.execute, brain.invented, brain.bouclier.filtre
+    n = []
+    tools.execute = lambda a, b: n.append(a) or "ok"; brain.invented = lambda s, c: None; brain.bouclier.filtre = lambda a, o, l: o
+    try:
+        o = [brain._exec(st, {"name": "web_search", "args": {}}) for _ in range(9)]; assert len(n) == 7 and "épuisé" in o[-1] and brain._exec(st, {"name": "route_plan", "args": {}}) == "ok"
+    finally:
+        tools.execute, brain.invented, brain.bouclier.filtre = g
+    assert v.concerne("Comment changer une bougie sur ma Hyundai Coupé ?") and not v.concerne("Quelle bougie parfumée offrir ?")
+    assert "Aucun nom de boutique" in v.memo("Quel cadeau pour ma copine à moins de 50 euros ?") and "première personne" in v.memo("Aide-moi à répondre à une question d'entretien : pourquoi la Suisse ?") and not v.memo("Quel entretien pour ma moto ?")
+    s = v.signe("Il encadre les agents pmprotect.fr eurofeu.fr. Aucun délai n'est indiqué dans les extraits fournis.", [("pmprotect.fr", "https://pmprotect.fr/a", "encadre agents"), ("eurofeu.fr", "https://eurofeu.fr/b", "x")])
+    assert s.startswith("Il encadre les agents.\nSource") and "extraits" not in s, s
+    f = pj.FILE; pj.FILE = TMP / "projets.json"; pj.FILE.unlink(missing_ok=True)
+    try:
+        pj.project_note("missions", "x"); assert instant.answer("Quels sont mes projets en cours ?") is None
+        pj.project_note("Obsession Noire", "relecture"); r = instant.answer("Quels sont mes projets en cours ?"); assert "Obsession Noire : relecture" in r and "missions" not in r, r
+    finally:
+        pj.FILE = f
+    h = news.news_headlines; news.news_headlines = lambda *a: "TITRES"
+    try:
+        assert instant.answer("Que s'est-il passé dans le monde aujourd'hui ?") == "TITRES"
+    finally:
+        news.news_headlines = h
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)

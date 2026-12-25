@@ -358,6 +358,22 @@ def _secours(m):
     return pratique.secours(m.group(0))
 
 
+def _salaire(m):
+    import pratique
+    t = m.group(0)
+    x = re.search(r"(\d[\d ']*\d)(?: ?(?:chf|francs?))", t)
+    v = float(re.sub(r"[ ']", "", x.group(1))) if x else 0
+    a = re.search(r"\b(\d\d) ans\b", t)
+    c = re.search(r"\b(?:geneve|vaud|valais|neuchatel|jura|berne|lausanne|sion|montreux|vevey|nyon|martigny|fribourg|zurich)\b", t)
+    return pratique.salaire_suisse(v, int(a.group(1)) if a else 26, c.group(0) if c else "") if v >= 1000 else None
+
+
+def _projets(m):
+    import projects
+    r = projects.overview()
+    return "Vos projets en cours, monsieur :\n" + r if r else None
+
+
 def _avale(m):
     import pratique
     return pratique.secours("antipoison") + " Ne faites pas vomir, ne donnez rien à boire sans leur avis. Gardez l'emballage."
@@ -573,13 +589,15 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree)|quel (?:trajet|itineraire)|itineraire|trajet|distance)(?: (?:pour aller|y a-t-il|y a t il|il y a|faut-il pour aller|faut il pour aller|en voiture))? (?:de |d'|entre |depuis )(?P<a>[a-z][a-z' -]{1,30}?) (?:a|et|jusqu'a|vers) (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route),
     (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree))(?: (?P<m2>en voiture|en moto|a moto|en velo|a velo|a pied))? (?:pour (?:aller|rejoindre)|jusqu')(?: a| en| au)? (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route_ici),
     (rf"(?:quel est )?(?:le )?(?:cours|taux(?: de change)?) (?:de |du |de l')(?P<d1>{DEV})(?: (?:en|contre(?: le)?|par rapport au|/) (?P<d2>{DEV}))?", _taux),
-    (r"(?:(?:donne|dis|lis|resume|montre)(?:-moi| moi)? )?(?:les |l'|mes )?(?:actualites?|actus?|infos?|informations|nouvelles|titres)(?: du jour| d'aujourd'hui| du matin)(?: en (?P<n>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) (?:points?|titres?|lignes?|phrases?))?|(?:donne|dis|lis)(?:-moi| moi)? (?:les actualites|les actus|les infos|les nouvelles)|quoi de (?:neuf|9) dans (?:le monde|l'actualite)", _news),
+    (r"(?:(?:donne|dis|lis|resume|montre)(?:-moi| moi)? )?(?:les |l'|mes )?(?:actualites?|actus?|infos?|informations|nouvelles|titres)(?: du jour| d'aujourd'hui| du matin)(?: en (?P<n>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) (?:points?|titres?|lignes?|phrases?))?|(?:donne|dis|lis)(?:-moi| moi)? (?:les actualites|les actus|les infos|les nouvelles)|quoi de (?:neuf|9) dans (?:le monde|l'actualite)|(?:que |qu'est-ce qui |qu'est-ce qu'il )(?:s'est-il passe|s'est passe|se passe(?:-t-il)?)(?: dans le monde| en france)?(?: aujourd'hui)", _news),
     (r"(?:(?:resume|lis|montre|donne)(?:-moi| moi)?|que disent|quels sont|qu'est-ce que disent) (?:mes |les )(?:(?P<k>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) )?derniers (?:e-?mails|mails|courriels)(?: recus)?", _last_mails),
     (r"(?:resume|lis|montre|donne)(?:-moi| moi)? (?:mes |les )(?:e-?mails|mails|courriels) non lus", _non_lus),
     (r"(?:(?:quels? (?:est|sont)|donne(?:-moi| moi)?|trouve(?:-moi| moi)?|cherche(?:-moi| moi)?|combien coute|ou (?:trouver|est)) )?(?:(?:le |les |l')?(?:prix|tarifs?) (?:du |de l'|de la |des |de |d'))?(?:le |la |l')?"
      r"(?P<c>(?:(?:sans[- ]plomb|sp) ?9[58](?:[- ]?e10)?|e10|e85|gazole|gasoil|diesel|gpl|essence|carburants?))(?: (?:le |la )?moins chere?)?(?: (?:a|vers|pres de|autour de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: aujourd'hui| en ce moment| actuellement)?", _carburant),
     (r"(?:(?:quels?|qu'est-ce qui)(?: sont)?(?: les)? ?(?:films?|seances?)?|(?:les |des )?films?|(?:les )?seances|(?:quel est )?(?:le )?programme)(?: (?:passent?|qui passent|il y a|y a-t-il|a voir|sont diffuses))? (?:du |au |de )(?:cinemas?|cine)(?: a tours)?(?: ce soir| aujourd'hui)?(?: a tours)?", _cine),
     (r"(?:quels? (?:est|sont) )?(?:les? )?prochains? jours? feries?(?: en france)?|c'est quand le prochain jour ferie", _feries),
+    (r"(?=.*\bnet\b)(?=.*\bbrut\b)(?=.*(?:chf|francs?))(?!.*(?:france|euros?))[^?]{12,120}", _salaire),
+    (r"(?:(?:quels? sont|ou en sont|liste(?:-moi| moi)?|montre(?:-moi| moi)?|donne(?:-moi| moi)?|rappelle(?:-moi| moi)?) )?(?:tous )?mes projets(?: en cours| actuels)?", _projets),
     (r"(?:.{0,60} )?(?:avale|bu|ingere|mange) (?:.{0,30} )?(?:javel|deboucheur|detergent|lessive|produit (?:menager|toxique|chimique)|(?:des |trop de |mes |ses |les )medicaments|pile bouton|une pile|antigel|essence|white[- ]spirit|champignon toxique)(?: .{0,60})?", _avale),
     (rf"(?:est-ce qu'il |il |va-t-il |est-ce que ca |ca )?(?:va |risque de )?(?:pleuvoir|pleuvra(?:-t-il)?)(?: a (?P<v>(?!ce |cet)[a-z][a-z' -]{{2,30}}?))?(?: (?P<q>{QUAND}))?(?: a (?P<v2>[a-z][a-z' -]{{2,30}}?))?", _pluie),
     (r"(?:quel jour (?:de la semaine )?)(?:tombe|sera|est|etait|on sera|c'etait|ce sera) (?:le )?(?P<j>\d{1,2})(?:er)? (?P<mo>[a-z]{3,9})(?: (?P<an>(?:19|20)\d\d))?", _quel_jour),
