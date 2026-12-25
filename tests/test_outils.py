@@ -1274,6 +1274,25 @@ def test_mails_agenda_mdp():
     assert any("25 jours ouvrés" in x[2] and v.re.search(x[0], "combien de jours de conges payes par an en france") for x in v.FICHES)
 
 
+def test_tele_heure_trafic():
+    import tele, instant as i, pratique as p, money, brain, datetime as dt, gzip
+    n = dt.datetime.now(); j = n.strftime("%Y%m%d"); d = (n + dt.timedelta(days=1)).strftime("%Y%m%d")
+    pr = lambda c, a, b, t: f'<programme start="{a}00 +0100" stop="{b}00 +0100" channel="{c}"><title lang="fr">{t}</title><category lang="fr">Film</category></programme>'
+    x = "<tv>" + pr("TF1.fr", j + "2000", j + "2110", "Journal") + pr("TF1.fr", j + "2110", j + "2320", "Le Grand Film") + pr("Arte.fr", j + "2055", j + "2230", "Opéra") + pr("Inconnue.fr", j + "2055", j + "2230", "Rien") + pr("TF1.fr", d + "2110", d + "2320", "Demain Film") + "</tv>"
+    g = tele.FILE, tele._telecharge, money._load
+    tele.FILE = TMP / "tele.json"; tele.FILE.unlink(missing_ok=True); k = []; tele._telecharge = lambda: k.append(1) or x.encode()
+    try:
+        r = i.answer("Quel est le programme télé ce soir ?"); assert r and "TF1, 21 h 10 : Le Grand Film (film)" in r and "Arte, 20 h 55 : Opéra" in r and "Rien" not in r and "Journal" not in r, r
+        r = i.answer("Qu'est-ce qu'il y a sur TF1 demain soir ?"); assert "Demain Film" in r and len(k) == 1, r
+        assert "Opéra" in i.answer("Il y a quoi sur Arte ce soir ?") and i.answer("Quel est le programme de ma séance ?") is None
+        money._load = lambda: {"items": [], "limits": {}}; assert "Aucune dépense" in i.answer("Quelles sont mes dépenses du mois ?")
+    finally:
+        tele.FILE, tele._telecharge, money._load = g
+    r = i.answer("Quand change-t-on d'heure en 2027 ?"); assert "28 mars 2027" in r and "31 octobre 2027" in r, r
+    assert "changement" in i.answer("Quand est le prochain changement d'heure ?") and "maps" in i.answer("Y a-t-il des bouchons à Tours ?") and "Lyon" in i.answer("Y a-t-il des bouchons à Lyon ?")
+    assert brain.discret("password_generate → Ab1 (non enregistré — x)").startswith("(mot de passe")
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)

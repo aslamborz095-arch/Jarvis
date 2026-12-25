@@ -374,6 +374,33 @@ def _projets(m):
     return "Vos projets en cours, monsieur :\n" + r if r else None
 
 
+def _tele(m):
+    import tele
+    t = m.group(0)
+    c = next((k for k in sorted((toolbox.plain(v) for v in tele.NOMS.values()), key=len, reverse=True) if re.search(rf"\b{re.escape(k)}(?!\w)", t)), "")
+    return tele.tv_programme("en ce moment" if re.search(r"moment|maintenant", t) else "demain" if "demain" in t else "ce soir", c)
+
+
+def _heure_change(m):
+    import pratique
+    a = re.search(r"\b(20\d\d)\b", m.group(0))
+    return pratique.heure_change(int(a.group(1)) if a else 0)
+
+
+def _bouchons(m):
+    import proactive, urllib.parse
+    v = (m.group("v") or "").strip().title()
+    if v and v != proactive.CITY:
+        return f"Je ne lis pas le trafic en direct, monsieur. Trafic à {v} : https://www.google.com/maps/search/{urllib.parse.quote_plus('trafic ' + v)}"
+    return f"Je ne lis pas le trafic en direct, monsieur. Carte du trafic à {proactive.CITY} : https://www.google.com/maps/@{proactive.LAT},{proactive.LON},13z/data=!5m1!1e1"
+
+
+def _depenses(m):
+    import money
+    r = money.budget_report()
+    return r if not r.startswith("Aucune") else "Aucune dépense notée ce mois-ci, monsieur. Dites par exemple « j'ai dépensé 12 euros en essence », je la note."
+
+
 def _mail_de(m):
     return _google(lambda g: g.last_from_say(m.group("x").strip()))
 
@@ -645,6 +672,10 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
      r"(?P<c>(?:(?:sans[- ]plomb|sp) ?9[58](?:[- ]?e10)?|e10|e85|gazole|gasoil|diesel|gpl|essence|carburants?))(?: (?:le |la )?moins chere?)?(?: (?:a|vers|pres de|autour de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: aujourd'hui| en ce moment| actuellement)?", _carburant),
     (r"(?:(?:quels?|qu'est-ce qui)(?: sont)?(?: les)? ?(?:films?|seances?)?|(?:les |des )?films?|(?:les )?seances|(?:quel est )?(?:le )?programme)(?: (?:passent?|qui passent|il y a|y a-t-il|a voir|sont diffuses))? (?:du |au |de )(?:cinemas?|cine)(?: a tours)?(?: ce soir| aujourd'hui)?(?: a tours)?", _cine),
     (r"(?:quels? (?:est|sont) )?(?:les? )?prochains? jours? feries?(?: en france)?|c'est quand le prochain jour ferie", _feries),
+    (r"(?=.*\b(?:tele|television|tnt|tf1|tfx|tmc|m6|w9|arte|gulli|canal\+?|france ?[2345]|6ter|cstar|l'equipe)(?!\w))(?:(?:quel est |c'est quoi |donne(?:-moi| moi)? )?(?:le )?programmes?(?: de la| du)? |(?:qu'est-ce qu'il y a|qu'est-ce qui passe|il y a quoi|qu'y a-t-il|que regarder|quoi regarder|quel film(?: y a-t-il| passe)?)(?: de bien)? ).{2,50}", _tele),
+    (r"(?:(?:quand|c'est quand)(?: est-ce qu'on| est| a lieu| change-t-on| on change)? ?(?:le |d'|l')?(?:prochain )?(?:changement d'heure|change d'heure|changer d'heure|passe a l'heure d'(?:ete|hiver)|heure)|(?:prochain )?changement d'heure)(?: en (?:20\d\d|france))?", _heure_change),
+    (r"(?:(?:est-ce qu'il )?y a(?:-t-il| t il)? (?:des |du |beaucoup de )?|(?:quel est |comment est )(?:l'etat du |le )|etat du |info )(?:bouchons?|embouteillages?|trafic|circulation|monde sur la route)(?: (?:routier|en ce moment|maintenant))?(?: (?:a|vers|sur) (?P<v>[a-z][a-z' -]{2,25}?))?(?: en ce moment| maintenant| ce soir)?", _bouchons),
+    (r"(?:(?:quelles? sont|montre(?:-moi| moi)?|donne(?:-moi| moi)?) )?mes depenses(?: du mois| de ce mois| ce mois-ci| ce mois| mensuelles)?|combien (?:est-ce que )?(?:j'ai|ai-je) depense(?: ce mois-ci| ce mois| en tout)?", _depenses),
     (r"(?:(?:trouve|cherche|montre|lis|donne)(?:-moi| moi)?|quel est) (?:le |mon )?(?:dernier (?:e-?mail|mail|courriel) (?:de |du |d')(?:la |l')?(?P<x>[a-z0-9][a-z0-9 .@-]{2,40})|(?:e-?mail|mail|courriel) (?:de |du |d')(?:la |l')?(?P<x2>[a-z0-9][a-z0-9 .@-]{2,40}?) le plus recent)", lambda m: _mail_de(m) if m.group("x") else _google(lambda g: g.last_from_say(m.group("x2").strip()))),
     (r"(?:(?:quelle est|quel est|combien)(?: il reste de| reste-t-il de| de)? )?(?:la |le niveau de )?batterie (?:de |du |sur |de la |sur le )(?:mon |le )?(?:telephone|portable|xiaomi|redmi)|(?:mon |le )?telephone est charge a combien", _batterie_tel),
     (r"(?:(?:donne|genere|cree|propose|fais)(?:-moi| moi)?|il me faut|je veux) (?:un |une )?(?:nouveau |nouvelle )?(?:mot|phrase) de passe(?: (?:solide|fort|forte|securise|securisee|complexe|aleatoire))?", _mdp),

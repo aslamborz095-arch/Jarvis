@@ -391,7 +391,7 @@ GROUPS = {
     "admin": (("courrier", "administratif", "administration", "impot", "urssaf", "ameli", "caf ", "france travail", "prefecture", "mails officiels"), lambda n: n in ("admin_mail_status", "admin_mail_done")),
     "logement": (("logement", "hlm", "bailleur", "cdc habitat", "appartement", "location", "attribution"), lambda n: n in ("logement_status", "logement_done")),
     "emploi": (("emploi", "offre d'emploi", "offres d'emploi", "travail", "boulot", "job", "interim", "ssiap", "agent de securite", "recrut"), lambda n: n in ("emploi_status", "emploi_done", "job_search")),
-    "pratique": (("essence", "carburant", "gazole", "gasoil", "sp98", "sp95", "sans plomb", "station", "cinema", "film", "seance", "urgence", "secours", "samu", "pompier", "police", "antipoison", "poison", "intoxication", "avale", "salaire", "brut"), lambda n: n in ("fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse")),
+    "pratique": (("essence", "carburant", "gazole", "gasoil", "sp98", "sp95", "sans plomb", "station", "cinema", "film", "seance", "urgence", "secours", "samu", "pompier", "police", "antipoison", "poison", "intoxication", "avale", "salaire", "brut", "tele", "television", "tnt", "chaine"), lambda n: n in ("tv_programme", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse")),
     "arnaque": (("arnaque", "phishing", "hameconnage", "suspect", "frauduleu", "verifie ce mail", "verifie ce lien", "verifie ce message", "lien sur", "escroquerie", "fuite"), lambda n: n in ("phishing_status", "phishing_check", "phishing_done")),
     "fuites": (("fuite", "violation de donnees", "comptes", "pirat", "mot de passe", "connexions google", "se connecter avec google", "applications connectees"), lambda n: n.startswith("fuites_")),
     "echeances": (("echeance", "expire", "expiration", "abonnement", "essai gratuit", "periode d'essai", "renouvel", "domaine", "prelevement", "paiement"), lambda n: n.startswith("echeances_")),
@@ -680,6 +680,12 @@ def _call_model(st):
         st["redit"] = True
         st["messages"].append({"role": "user", "content": "Tu n'as pas répondu entièrement en français. Recommence la réponse à ma demande, uniquement en français, juste et adaptée à la France."})
         return _call_model(st)
+    if not calls and text and not st.get("relance") and re.search(r"reformule[rz]? (?:ta|votre) (?:demande|question)|(?:outils?|options?) (?:de plus|suppl[ée]mentaires?).{0,40}(?:reformul|redemand)", text, re.I):
+        if st.pop("streamed", False):      # 25/12 : « je viens d'obtenir quelques outils de plus ; reformule ta demande »
+            emit({"t": "reset"})
+        st["relance"] = True
+        st["messages"].append({"role": "user", "content": "Ne me demande pas de reformuler : réponds à ma demande maintenant, avec tes outils. Si c'est impossible, dis pourquoi en une phrase."})
+        return _call_model(st)
     if not calls and text and pretend(st, text):
         if st.pop("streamed", False):
             emit({"t": "reset"})
@@ -708,7 +714,7 @@ def _call_model(st):
 
 # Résultats qui sont déjà une réponse lisible
 DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
-          "place_search", "train_search", "team_matches", "book_read", "job_search", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
+          "place_search", "train_search", "team_matches", "book_read", "job_search", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
 AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|puis-je|peux|laquelle|lequel|lesquel\w*|compar\w*|resume|meilleur\w*|"
@@ -1138,8 +1144,9 @@ def learn(message, res):
     """Archive l'échange et lance l'analyse en arrière-plan (leçons, faits, idées de compétences)."""
     try:
         import learning, wake
-        learning.archive(message, res.get("reply", ""), res.get("log", []))
-        learning.reflect_async(message, res.get("reply", ""), res.get("log", []), push=wake.push)
+        r, l = discret(res.get("reply", "")), [discret(x) for x in res.get("log", [])]
+        learning.archive(message, r, l)
+        learning.reflect_async(message, r, l, push=wake.push)
     except Exception:
         pass
 

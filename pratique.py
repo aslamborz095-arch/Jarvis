@@ -125,6 +125,18 @@ def jours_feries(n=4):
     return auj + (f"Prochain jour férié en France : {ls[0]}, monsieur." if n == 1 else "Prochains jours fériés en France :\n" + "\n".join("- " + x for x in ls))
 
 
+def heure_change(an=0):
+    """Dernier dimanche de mars et d'octobre (règle européenne)."""
+    t = datetime.date.today()
+    d = lambda a, m: (lambda x: x - datetime.timedelta(days=(x.weekday() + 1) % 7))(datetime.date(a, m, 31))
+    f = lambda x: f"dimanche {x.day} {MOIS[x.month - 1]} {x.year}"
+    e, h = "on avance d'une heure (2 h devient 3 h)", "on recule d'une heure (3 h devient 2 h)"
+    if an:
+        return f"En {an} : {f(d(an, 3))}, {e} ; {f(d(an, 10))}, {h}."
+    x, quoi = next((x, q) for a in (t.year, t.year + 1) for x, q in ((d(a, 3), e), (d(a, 10), h)) if x >= t)
+    return f"Prochain changement d'heure : {f(x)}, {quoi}, monsieur."
+
+
 def compte_a_rebours(texte):
     """« 29 decembre », « noel », « le jour de l'an » → jours restants ; None si pas compris."""
     from toolbox import plain
