@@ -975,6 +975,16 @@ def test_questions_du_quotidien_2():
     assert tools.PUB.search("https://www.bing.com/aclick?ld=1") and not tools.PUB.search("https://www.fnac.com/a")
 
 
+def test_livre_phrase_coupee():
+    import livre, evolve
+    vrai, rep = evolve._llm, ["Ils se mari", "Ils se **marient** à Rome. Puis Gab"]
+    evolve._llm = lambda q, max_tokens=0, fast=False: rep.pop(0)
+    try:
+        assert livre._llm("Résume.", "x") == "Ils se marient à Rome."
+    finally:
+        evolve._llm = vrai
+
+
 def test_livre():
     """25/12 : un PDF Google Docs sortait un mot par ligne ; « où en est mon livre » ne savait pas lire un manuscrit."""
     import livre, tools, instant
