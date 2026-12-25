@@ -374,6 +374,26 @@ def _projets(m):
     return "Vos projets en cours, monsieur :\n" + r if r else None
 
 
+def _naissance(m):
+    """« J'ai 26 ans, mon anniversaire est en janvier : en quelle année suis-je né ? » L'IA se trompait d'un an."""
+    import datetime
+    t = datetime.date.today()
+    s = m.group(0)
+    age = int(re.search(r"\b(\d{1,3}) ans\b", s).group(1))
+    mois = [toolbox.plain(x) for x in MOIS]
+    an = re.search(r"\b(20\d\d)\b", s)
+    an = int(an.group(1)) if an else t.year
+    a = re.search(r"(?:anniversaire|ne|fete)\b.{0,25}?\b(" + "|".join(mois) + r")\b", s)
+    if not a:
+        return f"Vous êtes né en {an - age} si votre anniversaire est déjà passé cette année, sinon en {an - age - 1}, monsieur."
+    c = re.search(r"\b(?:on est|nous sommes|date|en ce)\b.{0,15}?\b(" + "|".join(mois) + r")\b", s)
+    ici = mois.index(c.group(1)) if c else t.month - 1
+    n = mois.index(a.group(1))
+    if n == ici:
+        return f"Vous êtes né en {an - age} si l'anniversaire est passé, sinon en {an - age - 1}, monsieur."
+    return f"Vous êtes né en {an - age - (n > ici)}, monsieur."
+
+
 def _conges(m):
     return ("Privé : 30 jours ouvrables par an, soit 5 semaines (2,5 par mois). Fonction publique, hôpital public compris : 25 jours ouvrés pour un temps plein sur 5 jours. "
             "À l'hôpital public, 1 jour de plus pour 3 à 5 jours pris hors du 1er mai au 31 octobre, 2 jours à partir de 6. Source : https://www.service-public.gouv.fr/particuliers/vosdroits/F488")
@@ -677,6 +697,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
      r"(?P<c>(?:(?:sans[- ]plomb|sp) ?9[58](?:[- ]?e10)?|e10|e85|gazole|gasoil|diesel|gpl|essence|carburants?))(?: (?:le |la )?moins chere?)?(?: (?:a|vers|pres de|autour de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: aujourd'hui| en ce moment| actuellement)?", _carburant),
     (r"(?:(?:quels?|qu'est-ce qui)(?: sont)?(?: les)? ?(?:films?|seances?)?|(?:les |des )?films?|(?:les )?seances|(?:quel est )?(?:le )?programme)(?: (?:passent?|qui passent|il y a|y a-t-il|a voir|sont diffuses))? (?:du |au |de )(?:cinemas?|cine)(?: a tours)?(?: ce soir| aujourd'hui)?(?: a tours)?", _cine),
     (r"(?:quels? (?:est|sont) )?(?:les? )?prochains? jours? feries?(?: en france)?|c'est quand le prochain jour ferie", _feries),
+    (r"(?=.*\b\d{1,3} ans\b)(?=.*\b(?:quelle annee|annee de naissance)\b)(?=.*\b(?:suis-je ne|je suis ne|naissance|est-ce que je suis ne)\b).{15,160}", _naissance),
     (r"(?:combien (?:de jours )?(?:de |d')?|(?:quel est|c'est quoi) (?:le nombre de |mon droit (?:a|aux) (?:des )?)?(?:jours de )?)conges? (?:payes?|annuels?)(?: (?:ai-je|a-t-on|par an|en france|dans le prive|a l'hopital|dans la fonction publique|ai-je droit))*", _conges),
     (r"(?=.*\b(?:tele|television|tnt|tf1|tfx|tmc|m6|w9|arte|gulli|canal\+?|france ?[2345]|6ter|cstar|l'equipe)(?!\w))(?:(?:quel est |c'est quoi |donne(?:-moi| moi)? )?(?:le )?programmes?(?: de la| du)? |(?:qu'est-ce qu'il y a|qu'est-ce qui passe|il y a quoi|qu'y a-t-il|que regarder|quoi regarder|quel film(?: y a-t-il| passe)?)(?: de bien)? ).{2,50}", _tele),
     (r"(?:(?:quand|c'est quand)(?: est-ce qu'on| est| a lieu| change-t-on| on change)? ?(?:le |d'|l')?(?:prochain )?(?:changement d'heure|change d'heure|changer d'heure|passe a l'heure d'(?:ete|hiver)|heure)|(?:prochain )?changement d'heure)(?: en (?:20\d\d|france))?", _heure_change),

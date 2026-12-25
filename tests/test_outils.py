@@ -1339,6 +1339,20 @@ def test_attend_au_lieu_de_refuser():
         fastpath.answer, learning.relevant_lessons, providers.call, providers.soon, tm.sleep = g; providers.COOL.clear()
 
 
+def test_age_et_moto():
+    import instant as i, verif as v, trains, brain
+    assert "2000" in i.answer("J'ai 26 ans, en quelle année suis-je né si on est en décembre 2026 et mon anniversaire est en janvier ?")
+    assert "1999" in i.answer("J'ai 26 ans, en quelle année suis-je né si on est en mars 2026 et mon anniversaire est en juin ?")
+    assert v.concerne("Peut-on conduire une CFMOTO 450SR avec un permis A2 ?")
+    assert any("35 kW" in x[2] and v.re.search(x[0], "quelle est la puissance de la cfmoto 450sr") for x in v.FICHES)
+    g = v._cherche, v._wiki; v._cherche = v._wiki = lambda q: []; v.CACHE.clear()
+    try:
+        assert "35 kW" in v.faits("Quelle est la puissance de la CFMOTO 450SR ?")[0][2]
+    finally:
+        v._cherche, v._wiki = g; v.CACHE.clear()
+    assert trains._joli("Geneve", "Genève") == "Genève" and trains._joli("Sion", "SION") == "Sion" and "en chiffres" in brain.system_prompt([], "x")
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)
