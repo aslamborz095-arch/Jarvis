@@ -239,7 +239,8 @@ def chain(lvl="complex"):
         claude_ok = os.getenv("ANTHROPIC_API_KEY") and providers.COOL.get("claude", (0,))[0] < __import__("time").time()
         if claude_ok and lvl == "complex":
             out.append("claude")
-        out += ["oa:" + p["id"] for p in sorted(av, key=key)]
+        # à niveau égal, Gemini d'abord : bien plus juste que gpt-oss (Groq, OpenRouter), et sans attente de quota à la minute
+        out += ["oa:" + p["id"] for p in sorted(av, key=lambda p: (p["id"] != "gemini" or any(providers.PRESETS.get(x["id"], {}).get("tier") == "top" for x in av), key(p)))]
         if claude_ok and lvl == "simple":
             out.append("claude")
     if out:
@@ -618,7 +619,7 @@ def _call_model(st):
         specs = select_tools(st["messages"], st.get("extra", ()))
         otools = [{"type": "function", "function": {"name": n, "description": d, "parameters": s}} for n, d, s in specs]
         msg = providers.call(p, [{"role": "system", "content": system_prompt(specs, demande(st))}] + st["messages"], otools or None,
-                             on_delta=_delta_cb(st) or (lambda t: None))      # toujours en flux : une IA muette est repérée en 25 s
+                             fort=bool(st.get("fort")), on_delta=_delta_cb(st) or (lambda t: None))      # toujours en flux : une IA muette est repérée en 25 s
         msg = {k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")}
         msg["role"] = "assistant"
         st["messages"].append(msg)
@@ -743,6 +744,8 @@ def mieux_attendre(backend, order, pause):
     """Vaut-il mieux patienter que passer à l'IA suivante ? Oui si elle est en pause, inconnue de lenteur (> pause + 8 s) ou locale."""
     import metrics, time
     reste = [b for b in order[order.index(backend) + 1:] if b != backend]
+    if pause > 12 and any(b != "ollama" and providers.COOL.get(b.replace("oa:", ""), (0,))[0] <= time.time() for b in reste):
+        return False           # 30 s d'attente mesurées le 25/12 alors qu'une autre IA était libre
     if not reste:
         return True
     b = reste[0]
@@ -968,7 +971,7 @@ def ask(message):
         lessons = awareness.context(message) + lessons   # fenêtre active si « ça / cette page / l'écran »
     except Exception:
         pass
-    src, memo = None, ""
+    src, memo, doux = None, "", None
     try:
         import verif
         memo = verif.memo(message)
@@ -980,6 +983,12 @@ def ask(message):
             if verif.concerne(message):
                 emit({"t": "tool", "name": "web_search"})
                 src = verif.sources(message)
+            elif verif.factuel(message):
+                doux = verif.faits(message)
+                if bouclier.scan(" ".join(x[2] for x in doux)):
+                    doux = []
+                log.append("faits vérifiés : " + (", ".join(x[0] for x in doux) or "aucune source"))
+            if src is not None:
                 log.append("sources lues : " + (", ".join(x[0] for x in src) or "aucune"))
                 if bouclier.scan(" ".join(x[2] for x in src)):
                     src = []
@@ -1027,9 +1036,12 @@ def ask(message):
             msgs[-1]["content"] = "[Leçons apprises lors de tâches similaires : " + " | ".join(lessons) + "]\n" + msgs[-1]["content"]
         if src is not None:
             msgs[-1]["content"] += verif.contexte(src)
+        if doux:
+            msgs[-1]["content"] += verif.contexte_faits(doux)
         msgs[-1]["content"] += memo
         relais(msgs, faits, backend)
-        st = {"backend": backend, "messages": msgs, "queue": [], "results": [], "steps": 0, "log": log, "faits": faits}
+        st = {"backend": backend, "messages": msgs, "queue": [], "results": [], "steps": 0, "log": log, "faits": faits,
+              "fort": src is not None or bool(doux) or level(message) == "complex"}
         if backend == "ollama" and _NET[1]:
             st["until"] = __import__("time").time() + LOCAL_MAX
         emit({"t": "reset"})   # nouvelle IA : on efface un éventuel texte partiel de la précédente
@@ -1046,6 +1058,8 @@ def ask(message):
                 res["reply"] = voice.tidy(res["reply"])
             if src is not None and not res.get("confirm"):
                 res["reply"] = verif.signe(res.get("reply"), src)
+            elif doux and not res.get("confirm"):
+                res["reply"] = verif.signe(res.get("reply"), doux)
             res["backend"] = backend
             _measure(backend, True, t0)
             if not res.get("confirm"):

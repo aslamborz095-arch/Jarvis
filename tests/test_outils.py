@@ -1293,6 +1293,29 @@ def test_tele_heure_trafic():
     assert brain.discret("password_generate → Ab1 (non enregistré — x)").startswith("(mot de passe")
 
 
+def test_cerveau_fort_et_faits():
+    """25/12 : 100 km/h sur autoroute suisse, fête « Rasso » : faits donnés de mémoire par un modèle faible."""
+    import providers as pr, brain, verif as v, instant, time as tm
+    for q in ("Quelle est la vitesse limite sur autoroute en Suisse ?", "Quand a lieu la fête nationale suisse ?", "Combien de cantons compte la Suisse ?"):
+        assert v.factuel(q), q
+    for q in ("Quels sont mes projets ?", "Quel cadeau pour ma copine ?", "Combien font 12 fois 1234 ?", "Quel temps fera-t-il demain ?", "Raconte une blague", "Bonjour"):
+        assert not v.factuel(q), q
+    g = v._cherche, v._wiki, pr._post, dict(pr.MODEL_COOL), pr.dead
+    v._cherche = lambda q: [{"href": "https://www.ch.ch/v", "title": "Vitesse", "body": "120 km/h sur autoroute"}]; v._wiki = lambda q: 1 / 0; v.CACHE.clear()
+    try:
+        s = v.faits("Quelle est la vitesse limite sur autoroute en Suisse ?"); assert s == [("ch.ch", "https://www.ch.ch/v", "Vitesse. 120 km/h sur autoroute")] and "120" in v.contexte_faits(s)
+        vus = []; pr.MODEL_COOL.clear(); pr.dead = lambda *a: set()
+        def faux(p, m, *a, **k):
+            vus.append(m)
+            if m == "gemini-helium": raise pr.ProviderError("gemini", 503, "surcharge")
+            return {"content": m}
+        pr._post = faux; p = {"id": "gemini", "model": "gemini-3.5-flash", "key": "x", "base": "b"}
+        assert pr.call(p, [], None, fort=True)["content"] == "gemini-4-helium" and pr.call(p, [], None)["content"] == "gemini-3.5-flash-lite" and vus == ["gemini-helium", "gemini-4-helium", "gemini-3.5-flash-lite"], vus
+    finally:
+        v._cherche, v._wiki, pr._post, c, pr.dead = g; pr.MODEL_COOL.clear(); pr.MODEL_COOL.update(c); v.CACHE.clear()
+    r = instant.answer("Combien de jours de congés payés par an en France ?"); assert r and "25 jours ouvrés" in r, r
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)

@@ -110,8 +110,11 @@ def state():
 
 # Modèles de secours chez le même fournisseur : chaque modèle a son propre quota gratuit
 ALTS = {"groq": ["openai/gpt-oss-20b", "qwen/qwen3.6-27b", "qwen/qwen3-32b"],
-        "gemini": ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"],
+        "gemini": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
         "openrouter": ["meta-llama/llama-3.3-70b-instruct:free", "deepseek/deepseek-chat-v3.1:free"]}
+# Gemini gratuit : quota par modèle et par jour (20 pour 3.5-flash). Les forts pour les questions difficiles, les légers pour le reste.
+# 25/12 : essai réel sur le PC, Helium juste en 2 s (réflexion courte) ; gpt-oss-120b et qwen3.8 se trompaient sur la même question.
+GEMINI_FORT = ["gemini-helium", "gemini-4-helium", "gemini-3.5-flash"]
 MODEL_COOL = {}   # (fournisseur, modèle) -> jusqu'à quand
 import re
 SMALL = re.compile(r"toolcall|(?<![\d.])(?:[0-7](?:\.\d+)?)b\b", re.I)   # modèles de moins de 8 milliards : réponses confuses
@@ -248,6 +251,8 @@ def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
     Renvoie (statut, texte_erreur, en-têtes, message)."""
     body = {k: v for k, v in {"model": model, "messages": signed(p["id"], messages), "tools": tools_spec,
                               "max_tokens": max_tokens}.items() if v is not None}
+    if p["id"] == "gemini" and "helium" in model:
+        body["reasoning_effort"] = "low"     # 2 s au lieu de 5 à 30
     if p["id"] == "gemini" and 600 <= (max_tokens or 0) < 4000:
         body["max_tokens"] = 4000          # sa réflexion compte dans la limite : phrases coupées en plein milieu
     hdr = {"Authorization": f"Bearer {p['key']}", "HTTP-Referer": "http://127.0.0.1:8765", "X-Title": "Jarvis"}
@@ -332,10 +337,12 @@ def _post(p, model, messages, tools_spec, max_tokens, _retry=False, on_delta=Non
     return msg
 
 
-def call(p, messages, tools_spec, max_tokens=1200, on_delta=None):
+def call(p, messages, tools_spec, max_tokens=1200, on_delta=None, fort=False):
     """Appelle le modèle principal ; s'il a atteint son quota (429), essaie les modèles de secours du même fournisseur."""
     now = time.time()
     models = [p["model"]] + [m for m in ALTS.get(p["id"], []) if m != p["model"]]
+    if p["id"] == "gemini" and p["model"] in GEMINI_FORT + ALTS["gemini"]:
+        models = (GEMINI_FORT if fort else []) + ALTS["gemini"]
     gone = dead(p["id"])
     models, seen404 = [m for m in models if m not in gone], any(m in gone for m in models)
     last, found, i = None, False, 0
@@ -359,6 +366,8 @@ def call(p, messages, tools_spec, max_tokens=1200, on_delta=None):
                 MODEL_COOL[(p["id"], m)] = now + min(float(e.retry_after or 0) or 600, 6 * 3600)
             elif e.status == 502 and "flux vide" in str(e):
                 MODEL_COOL[(p["id"], m)] = now + 5     # réponse vide passagère : modèle suivant (avant : toute l'IA en pause 5 min)
+            elif e.status == 503 and p["id"] == "gemini" and i < len(models):
+                MODEL_COOL[(p["id"], m)] = now + 180     # modèle surchargé ou muet : le suivant, sans perdre Gemini
             elif e.status == 413:
                 MODEL_COOL[(p["id"], m)] = now + 600   # trop gros pour ce modèle : le suivant
             elif e.status == 404 or (e.status in (400, 422) and m != p["model"]):

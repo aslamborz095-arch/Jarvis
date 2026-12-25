@@ -216,7 +216,7 @@ def _llm(prompt, max_tokens=3500, fast=False):
     av = sorted(providers.available(), key=lambda p: tiers.get(providers.PRESETS.get(p["id"], {}).get("tier"), 1), reverse=fast)
     for p in av:
         try:
-            m = providers.call(p, [{"role": "user", "content": prompt}], None, max_tokens=max_tokens)
+            m = providers.call(p, [{"role": "user", "content": prompt}], None, max_tokens=max_tokens, fort=max_tokens >= 1500 and not fast)
             if m.get("content"):
                 return m["content"]
         except providers.ProviderError as e:
