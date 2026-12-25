@@ -99,6 +99,8 @@ def recall(query: str):
         s = _score(query, l["lesson"])
         if s > 0:
             hits.append((s + 0.3, f"[leçon] {l['lesson']}"))
+    import memclean
+    hits = [h for h in hits if not memclean.banni(h[1])]
     hits.sort(key=lambda x: -x[0])
     return "\n".join(h for _, h in hits[:10]) or "Rien trouvé dans ma mémoire."
 

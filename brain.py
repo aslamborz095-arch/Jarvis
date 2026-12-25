@@ -389,7 +389,7 @@ GROUPS = {
     "supabase": (("supabase", "tablo", "base de donnees en pause", "projet en pause"), lambda n: n.startswith("supabase_")),
     "admin": (("courrier", "administratif", "administration", "impot", "urssaf", "ameli", "caf ", "france travail", "prefecture", "mails officiels"), lambda n: n in ("admin_mail_status", "admin_mail_done")),
     "logement": (("logement", "hlm", "bailleur", "cdc habitat", "appartement", "location", "attribution"), lambda n: n in ("logement_status", "logement_done")),
-    "emploi": (("emploi", "offre d'emploi", "offres d'emploi", "travail", "boulot", "job", "interim", "ssiap", "agent de securite", "recrut"), lambda n: n in ("emploi_status", "emploi_done")),
+    "emploi": (("emploi", "offre d'emploi", "offres d'emploi", "travail", "boulot", "job", "interim", "ssiap", "agent de securite", "recrut"), lambda n: n in ("emploi_status", "emploi_done", "job_search")),
     "arnaque": (("arnaque", "phishing", "hameconnage", "suspect", "frauduleu", "verifie ce mail", "verifie ce lien", "verifie ce message", "lien sur", "escroquerie", "fuite"), lambda n: n in ("phishing_status", "phishing_check", "phishing_done")),
     "fuites": (("fuite", "violation de donnees", "comptes", "pirat", "mot de passe", "connexions google", "se connecter avec google", "applications connectees"), lambda n: n.startswith("fuites_")),
     "echeances": (("echeance", "expire", "expiration", "abonnement", "essai gratuit", "periode d'essai", "renouvel", "domaine", "prelevement", "paiement"), lambda n: n.startswith("echeances_")),
@@ -555,7 +555,7 @@ def sans_lire(st):
     return bool(q) and a_lire(q[-1])
 
 
-ORDRE = re.compile(r"^(?:jarvis )?(?:s'il te plait |stp )?(?:ajoute|supprime|enleve|retire|annule|efface|mets?|programme|envoie|lance|ouvre|ferme|note|enregistre|active|desactive|regle|coupe|"
+ORDRE = re.compile(r"^(?:jarvis )?(?:s'il te plait |stp )?(?:ajoute|supprime|oublie|enleve|retire|annule|efface|mets?|programme|envoie|lance|ouvre|ferme|note|enregistre|active|desactive|regle|coupe|"
                    r"eteins|allume|cree|coche|retiens|memorise|deplace|range|telecharge|installe|arrete|demarre)\b")
 FAIT = re.compile(r"^\W*(?:c.est (?:fait|noté|enregistré|supprimé|ajouté)|fait|voilà|bien noté|supprimé|ajouté|terminé)\b", re.I)
 
@@ -699,7 +699,7 @@ def _call_model(st):
 
 # Résultats qui sont déjà une réponse lisible
 DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
-          "place_search", "train_search", "team_matches", "book_read", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
+          "place_search", "train_search", "team_matches", "book_read", "job_search", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
 AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|puis-je|peux|laquelle|lequel|lesquel\w*|compar\w*|resume|meilleur\w*|"

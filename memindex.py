@@ -64,6 +64,7 @@ def _lines():
 
 def sync():
     """Indexe les échanges pas encore indexés (après la dernière date connue)."""
+    import memclean
     with _lock:
         c = _conn()
         last = _meta(c, "last_t")
@@ -75,6 +76,9 @@ def sync():
                 continue
             t = e.get("t", "")
             if not t or t <= last:
+                continue
+            if memclean.banni(line):
+                last = max(last, t)
                 continue
             c.execute("INSERT INTO conv(t, kind, user, reply) VALUES(?,?,?,?)",
                       (t, "echange", str(e.get("user", ""))[:2000], str(e.get("reply", ""))[:3000]))
@@ -126,7 +130,8 @@ def search(query, k=6):
             rows = c.execute("SELECT t, kind, user, reply, 0 FROM conv WHERE (" + " OR ".join("t LIKE ?" for _ in days) +
                              ") ORDER BY kind='resume' DESC, t LIMIT ?", [d + "%" for d in days] + [k]).fetchall()
         c.close()
-    return [{"t": r[0], "kind": r[1], "user": r[2], "reply": r[3]} for r in rows]
+    import memclean
+    return [{"t": r[0], "kind": r[1], "user": r[2], "reply": r[3]} for r in rows if not memclean.banni(r[2] + " " + r[3])]
 
 
 def fmt(hits, n=300):

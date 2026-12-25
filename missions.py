@@ -233,7 +233,22 @@ def mission_stop(id: str):
     return f"Arrêt de la mission {id} demandé."
 
 
+def _menage():
+    """Missions ratées de routines qui n'existent plus : elles encombraient la liste."""
+    import routines
+    ids = {str(r.get("id")) for r in routines._read()}
+    ms = _read()
+    ok = [m for m in ms if not (m["status"] == "failed" and (x := re.match(r"\[Routine (\w+)\]", m.get("goal", ""))) and x.group(1) not in ids)]
+    if len(ok) < len(ms):
+        _write(ok)
+        print(f"[missions] {len(ms) - len(ok)} anciennes missions ratées retirées", flush=True)
+
+
 def start():
+    try:
+        _menage()
+    except Exception as e:
+        print(f"[missions] {type(e).__name__} : {e}", flush=True)
     """Au démarrage : reprend une mission interrompue par un redémarrage."""
     if any(m["status"] in ("planning", "running") for m in _read()):
         threading.Timer(90, _kick).start()

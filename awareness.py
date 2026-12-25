@@ -140,6 +140,22 @@ def context(message):
 
 def activity_today(day: str = ""):
     """Temps passé par application (aujourd'hui, ou day=AAAA-MM-JJ)."""
+    if "semaine" in (day or "").lower() or "week" in (day or "").lower():
+        auj = datetime.date.today()
+        js = [auj - datetime.timedelta(i) for i in range(auj.weekday(), -1, -1)]
+        apps, par = {}, []
+        for j in js:
+            with _lock:
+                a = dict(_day["apps"]) if _day["date"] == j.isoformat() else _load(j.isoformat())
+            par.append((j, sum(a.values())))
+            for k, v in a.items():
+                apps[k] = apps.get(k, 0) + v
+        if not apps:
+            return "Aucune activité enregistrée cette semaine."
+        f = lambda s: f"{s // 3600} h {s % 3600 // 60:02d}" if s >= 3600 else f"{max(1, s // 60)} min"
+        noms = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+        return (f"Temps actif sur le PC cette semaine : {f(sum(apps.values()))}. " + ", ".join(f"{noms[j.weekday()]} {f(s)}" for j, s in par if s) + ". Surtout : "
+                + ", ".join(f"{a} {f(s)}" for a, s in sorted(apps.items(), key=lambda x: -x[1])[:4]) + ".")
     d = day or datetime.date.today().isoformat()
     with _lock:
         apps = dict(_day["apps"]) if _day["date"] == d else _load(d)
@@ -173,7 +189,7 @@ def start():
     threading.Thread(target=loop, daemon=True).start()
 
 
-SPECS = [("activity_today", "Temps passé par application sur le PC aujourd'hui (ou un jour donné AAAA-MM-JJ) et fenêtre active.",
+SPECS = [("activity_today", "Temps passé par application sur le PC aujourd'hui (ou day = AAAA-MM-JJ, ou « semaine ») et fenêtre active.",
           {"type": "object", "properties": {"day": {"type": "string"}}, "required": []}),
          ("pause_set", "Rappel de pause automatique selon le temps d'écran continu (« rappelle-moi de faire une pause après X min d'écran ») : minutes avant rappel, on=false pour couper. Utiliser CET outil, pas remind, pour toute pause écran.",
           {"type": "object", "properties": {"minutes": {"type": "integer"}, "on": {"type": "boolean"}}, "required": []})]

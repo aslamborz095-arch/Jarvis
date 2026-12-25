@@ -1076,6 +1076,53 @@ def test_demandes_legeres_et_en_francais():
         assert not brain.pas_francais(st(q), r)
 
 
+def test_offres_suisses():
+    import offres as o, instant, awareness
+    a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'
+        f'<span>{titre}</span><span><svg><path/></svg></span><span>Lieu de travail:</span><p>{lieu}</p><span>Taux d&#x27;activité:</span><p>80 – 100%</p><span>Type de contrat:</span><p>Durée indéterminée</p><p>{soc}</p><p>Candidature simplifiée</p></div></a>')
+    page = a("a", "10 agent(e)s de sécurité confirmé(e)s", "Lausanne, Montreux", "SPS SA") + a("b", "Chef de projet sécurité incendie", "Renens", "Siemens") + a("c", "Agent de Propreté", "Lausanne", "One") + a("d", "Assistant·e de sécurité publique", "Lausanne", "Canton de Vaud")
+    vrai, vu = o._page, []
+    o._page = lambda m, v: vu.append((m, v)) or ("https://x", page)
+    try:
+        r = instant.answer("Quelles sont les offres d'emploi d'agent de sécurité à Lausanne ?")
+        assert r and r.startswith("2 offres d'agent de sécurité à Lausanne") and "SPS SA, Lausanne, Montreux, 80 – 100%, durée indéterminée (hier)" in r and "Siemens" not in r and "Propreté" not in r, r
+        instant.answer("Trouve-moi des offres d'emploi à Genève"); instant.answer("offres d'emploi de cuisinier à Sion")
+        assert vu == [("agent de sécurité", "Lausanne"), ("agent de sécurité", "Genève"), ("cuisinier", "Sion")], vu
+        assert instant.answer("Quelles offres d'emploi à Tours ?") is None and "francetravail" in o.job_search("agent", "Tours")
+    finally:
+        o._page = vrai
+    g = awareness._load, dict(awareness._day)
+    try:
+        awareness._load = lambda d: {"Firefox": 3700}; awareness._day.update(date="", apps={})
+        r = instant.answer("Combien de temps ai-je passé sur le PC cette semaine ?"); assert "cette semaine" in r and "Firefox" in r, r
+    finally:
+        awareness._load = g[0]; awareness._day.update(g[1])
+
+
+def test_oublie_tout_sur():
+    import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
+    d = TMP / "oubli"; d.mkdir(exist_ok=True)
+    g = (mc.DATA, mc.NOMS, dict(mc._noms), mi.DATA, mi.DB, tools.NOTES, brain.HISTORY[:], brain.save_history, learning.ARCHIVE, learning.LESSONS)
+    try:
+        mc.DATA = mi.DATA = d; mc.NOMS = d / "noms.json"; mi.DB = d / "m.db"; tools.NOTES = d / "notes.json"; brain.save_history = lambda: None
+        learning.ARCHIVE, learning.LESSONS = d / "archive.jsonl", d / "lessons.json"
+        tools.remember("Un proche nommé Otto Blondert"); tools.remember("Il aime la lutte")
+        ech = lambda t, u: j.dumps({"t": t, "user": u, "reply": "Bien.", "actions": []}, ensure_ascii=False)
+        (d / "archive.jsonl").write_text(ech("2026-12-07T10:00", "WhatsApp à Otto Blondert") + "\n" + ech("2026-12-07T11:00", "Programme de lutte") + "\n", encoding="utf-8")
+        mi.sync(); mi.add("2026-12-07T23:59", "Résumé", "- lutte\n- message à Otto Blondert", kind="resume")
+        brain.HISTORY[:] = [{"role": "user", "content": "Appelle Otto Blondert"}, {"role": "user", "content": "Bonjour"}]
+        assert "trop" in instant.answer("Oublie tout sur moto").lower()
+        r = instant.answer("Oublie tout sur Otto Blondert"); assert "effacé" in r, r
+        assert len(tools.load_notes()) == 1 and "Otto" not in (d / "archive.jsonl").read_text(encoding="utf-8") and len(brain.HISTORY) == 1
+        assert not [h for h in mi.search("otto blondert message", 9) if "Otto" in h["user"] + h["reply"]] and mi.search("lutte programme", 9)
+        with open(d / "archive.jsonl", "a", encoding="utf-8") as f:
+            f.write(ech("2026-12-08T10:00", "encore Otto Blondert") + "\n")
+        mi.sync(); assert "Otto" not in learning.recall("otto blondert") and (d / "sauvegardes" / "oubli-otto-blondert.json").exists()
+    finally:
+        mc.DATA, mc.NOMS, n, mi.DATA, mi.DB, tools.NOTES, h, brain.save_history, learning.ARCHIVE, learning.LESSONS = g
+        mc._noms.update(n); brain.HISTORY[:] = h
+
+
 def test_oublie():
     import tools, instant
     g = tools.NOTES; tools.NOTES = TMP / "notes.json"

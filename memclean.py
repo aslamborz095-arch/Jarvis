@@ -153,3 +153,97 @@ def purge_inventions():
     flag.write_text(json.dumps({"retires": len(out)}), encoding="utf-8")
     print(f"[mémoire] réponses inventées retirées : {len(out)}", flush=True)
     return len(out)
+
+
+# ---------- « Oublie tout sur X » : noms mal entendus qui revenaient sans cesse (« Otto Blondert », 25/12) ----------
+NOMS = DATA / "noms_oublies.json"
+_noms = {"m": -1, "l": []}
+
+
+def noms_oublies():
+    try:
+        m = NOMS.stat().st_mtime
+    except OSError:
+        m = 0
+    if m != _noms["m"]:
+        try:
+            _noms["l"] = json.loads(NOMS.read_text(encoding="utf-8")) if m else []
+        except Exception:
+            _noms["l"] = []
+        _noms["m"] = m
+    return _noms["l"]
+
+
+def banni(texte):
+    """Le texte parle-t-il d'un sujet que l'utilisateur a fait oublier ?"""
+    l = noms_oublies()
+    t = toolbox.plain(str(texte or "")) if l else ""
+    return any(n in t for n in l)
+
+
+def oublier_nom(nom):
+    """Retire partout (notes, leçons, projets, conversations, journal, index) ce qui cite `nom`, et l'ignore ensuite. Copie gardée."""
+    import brain, tools
+    n = " ".join(toolbox.plain(nom).split()).strip(" .\"'")
+    if len(n) < 5 or n in ("jarvis", "aslambek", "maman", "telephone", "moto", "suisse"):
+        return "Trop court ou trop général pour tout effacer, monsieur. Donnez le nom complet."
+    cite = lambda x: n in toolbox.plain(x if isinstance(x, str) else json.dumps(x, ensure_ascii=False))
+    ote, total = {}, 0
+    for f in ("notes.json", "lessons.json"):
+        p = DATA / f
+        try:
+            l = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        ote[f] = [x for x in l if cite(x)]
+        if ote[f]:
+            p.write_text(json.dumps([x for x in l if not cite(x)], ensure_ascii=False, indent=1), encoding="utf-8")
+    p = DATA / "projects.json"
+    try:
+        pr = json.loads(p.read_text(encoding="utf-8"))
+        ote["projects.json"] = [x for v in pr.values() for x in v.get("notes", []) if cite(x)]
+        if ote["projects.json"]:
+            for v in pr.values():
+                v["notes"] = [x for x in v.get("notes", []) if not cite(x)]
+            p.write_text(json.dumps(pr, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception:
+        pass
+    p = DATA / "archive.jsonl"
+    if p.exists():
+        l = p.read_text(encoding="utf-8", errors="replace").splitlines()
+        lit = lambda x: cite(json.loads(x)) if x.startswith("{") else cite(x)
+        def dit(x):
+            try:
+                return lit(x)
+            except ValueError:
+                return cite(x)
+        ote["archive.jsonl"] = [x for x in l if dit(x)]
+        if ote["archive.jsonl"]:
+            p.write_text("".join(x + "\n" for x in l if not dit(x)), encoding="utf-8")
+    for p in (DATA / "journal").glob("*.txt"):
+        l = p.read_text(encoding="utf-8", errors="replace").splitlines()
+        if any(cite(x) for x in l):
+            ote[p.name] = [x for x in l if cite(x)]
+            p.write_text("\n".join(x for x in l if not cite(x)), encoding="utf-8")
+    try:
+        import memindex
+        with memindex._lock:
+            c = memindex._conn()
+            for i, kind, u, r in c.execute("SELECT rowid, kind, user, reply FROM conv").fetchall():
+                if not cite(u + " " + r):
+                    continue
+                total += 1
+                if kind == "resume":
+                    c.execute("UPDATE conv SET reply=? WHERE rowid=?", ("\n".join(x for x in r.splitlines() if not cite(x)), i))
+                else:
+                    c.execute("DELETE FROM conv WHERE rowid=?", (i,))
+            c.commit(); c.close()
+    except Exception as e:
+        print(f"[mémoire] index : {type(e).__name__} : {e}", flush=True)
+    brain.HISTORY[:] = [m for m in brain.HISTORY if not cite(str(m.get("content")))]
+    brain.save_history()
+    d = DATA / "sauvegardes"; d.mkdir(parents=True, exist_ok=True)
+    (d / f"oubli-{re.sub('[^a-z0-9]+', '-', n)[:40]}.json").write_text(json.dumps(ote, ensure_ascii=False, indent=1), encoding="utf-8")
+    NOMS.write_text(json.dumps(sorted(set(noms_oublies()) | {n}), ensure_ascii=False), encoding="utf-8")
+    total = max(total, sum(len(x) for x in ote.values()))
+    return f"C'est effacé, monsieur : {total} souvenir(s) sur « {nom.strip()} ». Je n'en parlerai plus."

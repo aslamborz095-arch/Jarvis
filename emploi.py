@@ -31,7 +31,7 @@ RX_PROFIL = re.compile("|".join(PROFIL))
 RX_SUISSE = re.compile("|".join(SUISSE))
 # Mails de compte / publicité : jamais des offres
 IGNORE = re.compile(r"bienvenue|welcome|activez? votre compte|confirmez? (votre )?(adresse|e-?mail)|mot de passe|newsletter|d[ée]sinscri|conseils? (cv|carri[èe]re)|salaire moyen|webinaire|"
-                    r"(consult|vu|regard)\w* votre profil|actualit[ée]s? des entreprises|formation continue|vous (suit|a envoyé)\b|jeux? de r[ée]flexion|jouent? [àa]|[àa] vous de jouer|invitation [àa] (rejoindre|se connecter|vous connecter)|"
+                    r"(consult|vu|regard)\w* votre profil|actualit[ée]s? des entreprises|formation continue|vous (suit|a envoyé)\b|profil populaire|jeux? de r[ée]flexion|jouent? [àa]|[àa] vous de jouer|invitation [àa] (rejoindre|se connecter|vous connecter)|"
                     r"nouveaux? messages?|anniversaire|candidature (a [ée]t[ée]|envoy|re[çc]ue|vue)", re.I)
 # « IT Manager chez Sigma Suisse » : un métier précis, en Suisse, mais pas le sien
 AUTRE_METIER = re.compile(r"\bchez\b|\bat\b", re.I)

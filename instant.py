@@ -388,6 +388,26 @@ def _chapitre(m):
     return None if r.startswith(("Aucun", "Lecture")) else r
 
 
+def _offres(m):
+    import offres
+    v = m.group("v").strip()
+    if toolbox.plain(v) not in offres.SUISSE:
+        return None
+    x = _RAW[0]
+    k = re.search(r"emploi\s+(?:de\s+|d['’]\s*|comme\s+|pour\s+)?(.{3,50}?)\s+(?:à|a|en|au|dans le|sur)\s+", x, re.I) or re.search(r"offres?\s+(?:de\s+|d['’]\s*)(?!emploi)(.{3,50}?)\s+(?:à|a|en|au|dans le|sur)\s+", x, re.I)
+    return offres.job_search(re.sub(r"^(?:un |une |des )", "", k.group(1)) if k and m.group("k") else "", v.title())
+
+
+def _temps_pc(m):
+    import awareness
+    return awareness.activity_today("semaine" if "semaine" in m.group(0) else "")
+
+
+def _oublie_tout(m):
+    import memclean
+    return memclean.oublier_nom(m.group("x") or m.group("y"))
+
+
 def _oublie(m):
     import tools
     r = tools.forget(m.group("x").strip())
@@ -512,6 +532,9 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:qu'est-ce que j'ai|qu'ai-je|j'ai quoi|qu'est-ce qu'il y a)(?: de prevu)? a faire(?: (?P<j>[a-z' -]{3,20}))?", _journee),
     (r"(?:est-ce que )?(?:tu as|t'as|as-tu)(?: bien)? fait (?:une|la|ta|ma) sauvegarde.{0,25}|(?:(?:de )?quand (?:date|est|remonte)|quelle est)? ?(?:la |ta |ma )?derniere sauvegarde", _sauvegarde),
     (r"(?:(?:quels?|montre(?:-moi| moi)?|liste|c'est quoi)(?: sont)? )?(?:mes |les )?derniers (?:telechargements|fichiers telecharges)|quels? fichiers? (?:est-ce que )?(?:j'ai|ai-je) telecharges?(?: recemment| aujourd'hui| dernierement)?|qu'est-ce que j'ai telecharge(?: recemment)?", _telecharge),
+    (r"(?:(?:quelles? (?:sont|est)|y a-t-il|il y a|trouve(?:-moi| moi)?|cherche(?:-moi| moi)?|montre(?:-moi| moi)?|donne(?:-moi| moi)?) )?(?:les |des |une |la )?(?:nouvelles |dernieres )?offres? (?:d'emploi )?(?:(?:de |d'|comme |pour )?(?P<k>[a-z' -]{3,50}?) )?(?:a|en|au|dans le|sur) (?P<v>[a-z' -]{4,30})", _offres),
+    (r"combien de temps (?:est-ce que )?(?:ai-je passe|j'ai passe|je passe|j'ai ete) (?:sur|devant) (?:le |mon |l')(?:pc|ordinateur|ordi|ecran)(?: aujourd'hui| cette semaine)?", _temps_pc),
+    (r"oublie (?:absolument |completement )?tout (?:ce que tu sais )?(?:sur|de|a propos de) (?P<x>.{3,60})|oublie (?P<y>.{3,60}?) (?:partout|completement|definitivement)", _oublie_tout),
     (r"oublie (?:que |ce que je t'ai dit sur |la note )(?P<x>.{4,160})", _oublie),
     (r"ou en (?:est|suis-je (?:dans|de)) (?:mon |le |ma )?(?:livre|roman|manuscrit|bouquin) (?P<t>.{3,60})", _livre),
     (r"(?:resume|raconte)(?:-moi| moi)? (?:le |l')?(?P<c>chapitre \d{1,3}|prologue|epilogue) (?:de |du |d')(?:mon |ma )?(?:livre |roman |manuscrit )?(?P<t>.{3,60})", _chapitre),
