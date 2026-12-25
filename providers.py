@@ -233,6 +233,9 @@ def signed(pid, messages):
 PATIENCE = 25       # s sans le moindre signe, quand une autre IA peut répondre
 
 
+MUETTE = 40         # s : réflexion invisible tolérée quand une autre IA est libre
+
+
 def patience(p):
     """Délai de silence accepté : court s'il reste une autre IA en ligne, long sinon. En flux, il court entre deux morceaux."""
     now = time.time()
@@ -262,7 +265,10 @@ def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
             r.read()
             return r.status_code, r.text, r.headers, None
         content, calls, vu, limite = [], {}, time.time(), patience(p)
+        debut = vu
         for line in r.iter_lines():
+            if not content and not calls and time.time() - debut > MUETTE and patience(p) == PATIENCE:      # elle « réfléchit » sans rien écrire (145 s le 25/12)
+                raise _httpx().ReadTimeout(f"rien d'écrit en {MUETTE} s")
             if not line.startswith("data:"):      # OpenRouter envoie « : PROCESSING » en boucle : ce n'est pas une réponse (169 s le 25/12)
                 if time.time() - vu > limite:
                     raise _httpx().ReadTimeout(f"aucune réponse en {limite} s")

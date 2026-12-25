@@ -1232,7 +1232,22 @@ def test_projets_micro_trains():
     assert v.concerne("Quels papiers faut-il pour travailler en Suisse ?") and v.concerne("C'est quoi le salaire d'un agent de détention à Fribourg ?") and not v.concerne("Où en est ma micro-entreprise, urssaf ?")
     assert not v.concerne("Aide-moi à répondre à une question d'entretien : pourquoi voulez-vous travailler en Suisse ?")
     assert "extraits" not in v.signe("Les extraits que vous avez fournis ne précisent rien. Le taux est de 12,3 %.", [("a.fr", "https://a.fr/x", "taux")])
+    assert v.signe("Les extraits ne précisent pas le salaire.", [("a.fr", "https://a.fr/x", "taux")]).startswith("Les sources lues ne précisent pas")
+    assert any("NATIONALITÉ" in x[2] and v.re.search(x[0], "quels papiers faut-il pour travailler en suisse") for x in v.FICHES)
     assert "jambes en arrière" in v.memo("Écris une légende Instagram pour une vidéo sur le sprawl")
+
+
+def test_reprendre_ia_rapide():
+    """25/12 : 145 s sur une IA qui réfléchissait, alors que Groq était libre depuis longtemps."""
+    import brain, providers, time as tm
+    g = dict(providers.COOL); providers.COOL.clear()
+    try:
+        o, r = ["oa:groq", "oa:openrouter", "ollama"], set()
+        providers.COOL["groq"] = (tm.time() + 50, "quota atteint"); assert brain.reprendre(o, "oa:openrouter", r) == ["oa:groq", "oa:openrouter", "ollama"]
+        providers.COOL.clear(); assert brain.reprendre(o, "oa:openrouter", r) == ["oa:groq", "oa:openrouter", "oa:groq", "ollama"]
+        assert brain.reprendre(o, "oa:groq", r).count("oa:openrouter") == 2 and brain.reprendre(o, "oa:groq", r).count("oa:groq") == 2
+    finally:
+        providers.COOL.clear(); providers.COOL.update(g)
 
 
 def test_oublie_tout_sur():

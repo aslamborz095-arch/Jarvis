@@ -744,6 +744,18 @@ def mieux_attendre(backend, order, pause):
     return metrics.lente(b) > (pause + 8) * 1000
 
 
+def reprendre(order, backend, repris):
+    """Une IA rapide en quota tout à l'heure est de nouveau libre : on y revient (une fois) avant une IA plus lente. Modifie la liste en place."""
+    import time
+    i = len(order) - 1 - order[::-1].index(backend)
+    for b in order[:i]:
+        if b.startswith("oa:") and b != backend and b not in repris and b not in order[i + 1:] and providers.COOL.get(b[3:], (0,))[0] <= time.time():
+            repris.add(b)
+            order.insert(i + 1, b)
+            break
+    return order
+
+
 LOCAL_MAX = 75         # s : en ligne, le cerveau local ne bloque plus le PC pendant des minutes (7 min en moyenne avant le 24/12)
 
 
@@ -973,6 +985,7 @@ def ask(message):
             log.append(f"attente de {proche[1]}, {max(0, proche[0]):.0f} s")
             __import__("time").sleep(max(0, proche[0]) + 0.3)
             order = ["oa:" + proche[1]] + order
+    repris = set()
     waited, faits = False, []      # faits : outils déjà exécutés par une IA tombée en panne ensuite
     for backend in order:
         if backend == "ollama" and not waited and _NET[1]:
@@ -1040,11 +1053,13 @@ def ask(message):
                 order.insert(order.index(backend) + 1, backend)
                 continue
             log.append(f"{backend.replace('oa:', '')} indisponible ({e.status}) → IA suivante")
+            order = reprendre(order, backend, repris)
             print(f"[providers] {backend} {e.status} ({e.retry_after or 0:.0f} s) : {' '.join(err.split())[:300]}", flush=True)
         except Exception as e:
             err = str(e)
             _measure(backend, False, t0, err)
             log.append(f"{backend.replace('oa:', '')} en erreur → IA suivante")
+            order = reprendre(order, backend, repris)
     if faits:              # aucune IA pour rédiger, mais le travail est fait : on donne le résultat
         return _brut(log, faits[-1][1][:1200])
     print(f"[brain] aucune IA : {' '.join(err.split())[:200]}", flush=True)
