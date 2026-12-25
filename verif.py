@@ -121,5 +121,5 @@ def signe(reply, src):
     for x in sorted(src, key=note, reverse=True):
         if x[0] not in [y[0] for y in top]:
             top.append(x)
-    top = [x for x in top[:2] if x[1] not in reply]
+    top = [x for i, x in enumerate(top[:2]) if x[1] not in reply and (i == 0 or note(x) >= max(3, 0.6 * note(top[0])))]
     return reply.rstrip() + "".join(f"\nSource : {x[1]}" for x in top)
