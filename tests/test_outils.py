@@ -975,6 +975,56 @@ def test_questions_du_quotidien_2():
     assert tools.PUB.search("https://www.bing.com/aclick?ld=1") and not tools.PUB.search("https://www.fnac.com/a")
 
 
+def test_ia_lente_ou_en_quota():
+    """25/12 au matin : Groq écarté pour ses quotas de la veille, Gemini répondait en 23 à 115 s."""
+    import metrics as m, providers, time, brain
+    garde = m.M["brains"]; m.M["brains"] = {}
+    ordre = ["oa:gemini", "oa:groq", "ollama"]
+    try:
+        for _ in range(9):
+            m.record_brain("oa:groq", False, 100, "groq 429 : Rate limit reached")
+        assert "oa:groq" not in m.M["brains"] and m.rank_brains(ordre) == ordre
+        for _ in range(2):
+            m.record_brain("oa:gemini", True, 30000)
+        assert m.rank_brains(ordre) == ["oa:groq", "oa:gemini", "ollama"]
+        m.M["brains"]["oa:gemini"]["quand"] -= 3600
+        assert m.rank_brains(ordre) == ordre                                         # oublié : nouvelle chance
+        for _ in range(9):
+            m.record_brain("oa:groq", False, 100, "groq 500")
+        assert m.rank_brains(["oa:groq", "oa:gemini", "ollama"])[0] == "oa:gemini"
+        m.M["brains"]["oa:groq"]["quand"] -= 3600
+        assert m.rank_brains(["oa:groq", "oa:gemini", "ollama"])[0] == "oa:groq"
+    finally:
+        m.M["brains"] = garde
+    vrai, cool = providers.load, dict(providers.COOL)
+    try:
+        providers.load = lambda: [{"id": "gemini"}, {"id": "groq"}]; providers.COOL.clear()
+        assert providers.patience({"id": "gemini"}) == providers.PATIENCE
+        providers.COOL["groq"] = (time.time() + 60, "quota"); assert providers.patience({"id": "gemini"}) == 120
+    finally:
+        providers.load = vrai; providers.COOL.clear(); providers.COOL.update(cool)
+    st = {"steps": 0, "results": [({"name": "weather_forecast"}, "Tours : pluie")], "messages": [{"role": "user", "content": "Bonjour Jarvis, quoi de neuf ?"}]}
+    assert brain.lisible(st) is None
+
+
+def test_neuf_trajet_taux():
+    import instant, proactive, routes, money
+    g = proactive.briefing, routes.route_plan, money.currency_convert
+    vu = []
+    proactive.briefing, routes.route_plan = lambda: "Météo", lambda a, b, m="voiture": vu.append((a, b, m)) or "ok"
+    money.currency_convert = lambda n, a, b: f"1.00 {a} = 0.92 {b} (taux BCE du 2026-12-24 : 1 {a} = 0.9249 {b})."
+    try:
+        for q in ("Bonjour Jarvis, quoi de neuf ?", "Quoi de neuf ?"):
+            assert "point du jour" in (instant.answer(q) or ""), q
+        for q in ("Combien de temps pour aller à Lausanne en voiture ?", "Combien de temps pour aller à Lausanne ?", "Combien de km en moto pour aller à Lausanne"):
+            assert instant.answer(q) == "ok", q
+        assert vu == [(proactive.CITY, "Lausanne", "voiture")] * 2 + [(proactive.CITY, "Lausanne", "moto")], vu
+        for q in ("Quel est le cours de l'euro en franc suisse ?", "taux de change de l'euro"):
+            assert instant.answer(q) == "1 EUR = 0,9249 CHF (taux BCE du 24/12), monsieur.", (q, instant.answer(q))
+    finally:
+        proactive.briefing, routes.route_plan, money.currency_convert = g
+
+
 def test_livre_phrase_coupee():
     import livre, evolve
     vrai, rep = evolve._llm, ["Ils se mari", "Ils se **marient** à Rome. Puis Gab"]

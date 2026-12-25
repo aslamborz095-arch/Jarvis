@@ -194,6 +194,11 @@ def _slim(tools_spec):
 _HTTP = [None]
 
 
+def httpx_t(s):
+    import httpx
+    return httpx.Timeout(s, connect=10)
+
+
 def _client():
     """Client réutilisé (connexions gardées ouvertes : moins de processeur et ~100 ms gagnées par appel)."""
     import httpx
@@ -220,6 +225,16 @@ def signed(pid, messages):
     return out
 
 
+PATIENCE = 25       # s sans le moindre signe, quand une autre IA peut répondre
+
+
+def patience(p):
+    """Délai de silence accepté : court s'il reste une autre IA en ligne, long sinon. En flux, il court entre deux morceaux."""
+    now = time.time()
+    autre = any(x["id"] != p["id"] and COOL.get(x["id"], (0,))[0] < now for x in load())
+    return PATIENCE if autre else 120
+
+
 def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
     """Envoie la requête. Avec on_delta : réponse en flux (SSE), le texte part vers on_delta au fur et à mesure.
     Renvoie (statut, texte_erreur, en-têtes, message)."""
@@ -228,14 +243,14 @@ def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
     hdr = {"Authorization": f"Bearer {p['key']}", "HTTP-Referer": "http://127.0.0.1:8765", "X-Title": "Jarvis"}
     url = p["base"].rstrip("/") + "/chat/completions"
     if not on_delta:
-        r = _client().post(url, timeout=120, headers=hdr, json=body)
+        r = _client().post(url, timeout=httpx_t(max(45, patience(p))), headers=hdr, json=body)
         if r.status_code != 200:
             return r.status_code, r.text, r.headers, None
         data = r.json()
         if "choices" not in data or not data["choices"]:
             return 502, json.dumps(data)[:200], r.headers, None
         return 200, "", r.headers, data["choices"][0]["message"]
-    with _client().stream("POST", url, timeout=120, headers=hdr, json={**body, "stream": True}) as r:
+    with _client().stream("POST", url, timeout=httpx_t(patience(p)), headers=hdr, json={**body, "stream": True}) as r:
         if r.status_code != 200:
             r.read()
             return r.status_code, r.text, r.headers, None

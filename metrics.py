@@ -41,6 +41,7 @@ def _rec(kind, name, ok, ms, err=""):
         x["n"] += 1; x["ok"] += 1 if ok else 0; x["ms"] += int(ms)
         x["recent"] = (x["recent"] + [1 if ok else 0])[-20:]   # fenêtre glissante : reflète l'état actuel
         x["ms_recent"] = (x.get("ms_recent", []) + [int(ms)])[-10:]
+        x["quand"] = time.time()
         if not ok and err:
             x["last_err"] = str(err)[:200]
         _save()
@@ -55,6 +56,8 @@ def record_tool(name, out, ms):
 
 
 def record_brain(backend, ok, ms, err=""):
+    if not ok and re.search(r"\b429\b|quota", str(err)):
+        return          # quota gratuit atteint : déjà géré par une pause, ce n'est pas un défaut de l'IA
     _rec("brains", backend, ok, ms, err)
 
 
@@ -70,11 +73,18 @@ def rate(kind, name):
     return (sum(x["recent"]) + 1) / (len(x["recent"]) + 2)
 
 
+LENT, OUBLI = 12000, 1800      # ms ; secondes : une IA reléguée n'est plus essayée, donc jamais réhabilitée sans oubli
+
+
 def rank_brains(order):
-    """Garde l'ordre voulu mais relègue en fin (avant le local) les IA qui échouent souvent."""
+    """Garde l'ordre voulu, mais relègue les IA lentes, puis celles qui échouent souvent (avant le local). Oublié au bout de 30 min.
+    25/12 : Groq (1 s) écarté pour ses quotas de la veille ; toutes les réponses venaient de Gemini, en 23 à 115 s."""
     head = [b for b in order if b != "ollama"]
-    bad = [b for b in head if (1 if rate("brains", b) is None else rate("brains", b)) < 0.6]
-    return [b for b in head if b not in bad] + bad + [b for b in order if b == "ollama"]
+    vu = {b: M["brains"].get(b, {}) for b in head}
+    neuf = {b: time.time() - vu[b].get("quand", 0) < OUBLI for b in head}
+    bad = [b for b in head if neuf[b] and (rate("brains", b) or 1) < 0.6]
+    lent = [b for b in head if neuf[b] and b not in bad and len(vu[b].get("ms_recent", [])) >= 2 and sum(vu[b]["ms_recent"][-2:]) / 2 > LENT]
+    return [b for b in head if b not in bad + lent] + lent + bad + [b for b in order if b == "ollama"]
 
 
 def weak_tools(limit=6):

@@ -55,12 +55,42 @@ ALIASES = {"téléchargements": "Downloads", "telechargements": "Downloads", "do
            "musique": "Music", "music": "Music"}
 
 
+def dossier_windows(nom, defaut):
+    """Vrai dossier affiché par l'Explorateur : « Documents » est souvent déplacé dans OneDrive, sans que ~/Documents disparaisse."""
+    if not IS_WIN:
+        return HOME / defaut
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+            p = pathlib.Path(os.path.expandvars(winreg.QueryValueEx(k, nom)[0]))
+        return p if p.is_dir() else HOME / defaut
+    except OSError:
+        return HOME / defaut
+
+
+def raccourci_jarvis():
+    """Si « Documents » est ailleurs (OneDrive), y pose un raccourci vers les fichiers créés par Jarvis, sinon introuvables pour l'utilisateur."""
+    vrai, ici = dossier_windows("Personal", "Documents"), HOME / "Documents"
+    lien = vrai / "Fichiers de Jarvis.lnk"
+    if not IS_WIN or lien.exists() or os.path.normcase(str(vrai)) == os.path.normcase(str(ici)) or not ici.is_dir():
+        return False
+    q = lambda p: str(p).replace("'", "''")
+    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                    f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{q(lien)}'); $s.TargetPath='{q(ici)}'; $s.Save()"],
+                   capture_output=True, timeout=40, creationflags=0x08000000)
+    print(f"[fichiers] raccourci « Fichiers de Jarvis » : {'créé' if lien.exists() else 'échec'}", flush=True)
+    return lien.exists()
+
+
 def _path(path):
     """Chemin réel : ~, noms français (Téléchargements, Bureau…), mauvais nom d'utilisateur corrigé."""
     raw = (path or "~").strip().strip('"').strip("'")
     first, _, rest = raw.replace("\\", "/").partition("/")
     if first.lower() in ALIASES:
         raw = str(HOME / ALIASES[first.lower()] / rest)
+    if first.lower() in ("documents", "mes documents"):
+        vrai = dossier_windows("Personal", "Documents") / rest
+        raw = str(vrai) if vrai.exists() else raw
     p = pathlib.Path(os.path.expanduser(raw))
     if not p.exists():
         m = re.match(r"(?i)^[a-z]:[\\/]users[\\/][^\\/]+[\\/]?(.*)$", str(p))

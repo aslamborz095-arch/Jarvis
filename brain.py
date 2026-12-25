@@ -552,7 +552,7 @@ def _call_model(st):
         specs = select_tools(st["messages"], st.get("extra", ()))
         otools = [{"type": "function", "function": {"name": n, "description": d, "parameters": s}} for n, d, s in specs]
         msg = providers.call(p, [{"role": "system", "content": system_prompt()}] + st["messages"], otools,
-                             on_delta=_delta_cb(st))
+                             on_delta=_delta_cb(st) or (lambda t: None))      # toujours en flux : une IA muette est repérée en 25 s
         msg = {k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")}
         msg["role"] = "assistant"
         st["messages"].append(msg)
@@ -633,6 +633,9 @@ AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|pu
                   r"combien|explique|traduis|analyse|important\w*|urgent\w*|si|avant|apres|sauf|soleil|ouvert\w*|envoie|ajoute|supprime|note|prochain\w*|premier\w*|dernier\w*)\b")
 
 
+TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
+
+
 def lisible(st):
     """Un seul outil dont le résultat est déjà la réponse, question simple : rendu tel quel. Plus vite, et l'IA ne déforme plus les chiffres."""
     if st.get("sub") or st["steps"] or len(st["results"]) != 1 or st["results"][0][0]["name"] not in DIRECT:
@@ -640,6 +643,8 @@ def lisible(st):
     out = str(st["results"][0][1])
     q = next((m["content"] for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
     q = _plain(q.rsplit("] ", 1)[-1])
+    if TALK.search(q):      # « bonjour, quoi de neuf ? » : la météo seule n'est pas une réponse
+        return None
     if len(q.split()) > 14 or AVIS.search(q) or not out.strip() or len(out) > 2500 or re.match(r"\s*(erreur|refus|\{|\[)", out, re.I):
         return None
     return out

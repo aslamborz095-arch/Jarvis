@@ -285,6 +285,22 @@ def _route(m):
     return None if r.startswith(("Itinéraire impossible", "Calcul")) else r
 
 
+def _route_ici(m):
+    """« Combien de temps pour aller à Lausanne ? » : départ de sa ville."""
+    import routes, proactive
+    r = routes.route_plan(proactive.CITY, m.group("b").strip().title(), {"en moto": "moto", "a moto": "moto", "en velo": "velo", "a velo": "velo", "a pied": "pied"}.get(m.group("m") or m.group("m2") or "", "voiture"))
+    return None if r.startswith(("Itinéraire impossible", "Calcul")) else r
+
+
+def _taux(m):
+    import money
+    code = lambda s: "CHF" if "suisse" in s or "chf" in s else {"euro": "EUR", "doll": "USD", "livr": "GBP"}.get(s[:4], "CHF")
+    a, b = code(m.group("d1")), code(m.group("d2") or ("euro" if code(m.group("d1")) != "EUR" else "chf"))
+    r = money.currency_convert(1, a, b)
+    x = re.search(r"taux BCE du (\S+) : (1 \w+ = [\d.]+ \w+)", r)
+    return f"{x.group(2).replace('.', ',')} (taux BCE du {x.group(1)[8:]}/{x.group(1)[5:7]}), monsieur." if x else r
+
+
 def _news(m):
     import news
     g = m.groupdict()
@@ -439,11 +455,13 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (rf"rappelle[- ]?moi (?:{WHEN}) (?:de |d'|que )?(?P<t1>.{{3,120}}?)", _remind),
     (r"(?:mes|les) rappels|(?:(?:quels|quelles) sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) (?:moi )?(?:mes|les) rappels(?: en cours| a venir| prevus)?", _reminders),
     (r"(?:(?:quelles sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?(?:mes|les) taches(?: en cours| a faire| du jour)?", _tasks),
-    (r"(?:(?:fais|donne|lis)(?:-moi| moi)? )?(?:le |mon )?(?:briefing|point du jour)(?: du jour| du matin)?", _briefing),
+    (r"(?:(?:fais|donne|lis)(?:-moi| moi)? )?(?:le |mon )?(?:briefing|point du jour)(?: du jour| du matin)?|(?:(?:bonjour|bonsoir|salut|hello)(?: jarvis)? )?(?:quoi de (?:neuf|9)|quelles sont les nouvelles)(?: jarvis| aujourd'hui)?", _briefing),
     (r"qu'est-ce qui (?:prend|occupe)(?: autant| toute| tant)?(?: de)?(?: la)? place(?: sur (?:le |mon )?(?:disque|pc|ordinateur|ordi))?|(?:analyse|verifie) (?:le |mon )?disque|combien (?:il |me )?(?:reste-t-il|reste t-il|il reste|reste) (?:de place|d'espace)(?: sur (?:le |mon )?(?:disque|pc|ordinateur|ordi))?", _disk),
     (r"quelle heure (?:est-il|est il|il est|fait-il) (?:a|au) (?P<v>[a-z][a-z ]{2,20})", _clock),
     (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree)|quel (?:trajet|itineraire)|itineraire|trajet|distance)(?: (?:pour aller|y a-t-il|y a t il|il y a|faut-il pour aller|faut il pour aller|en voiture))? (?:de |d'|entre |depuis )(?P<a>[a-z][a-z' -]{1,30}?) (?:a|et|jusqu'a|vers) (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route),
-    (r"(?:(?:donne|dis|lis|resume|montre)(?:-moi| moi)? )?(?:les |l'|mes )?(?:actualites?|actus?|infos?|informations|nouvelles|titres)(?: du jour| d'aujourd'hui| du matin)(?: en (?P<n>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) (?:points?|titres?|lignes?|phrases?))?|(?:donne|dis|lis)(?:-moi| moi)? (?:les actualites|les actus|les infos|les nouvelles)|quoi de neuf dans (?:le monde|l'actualite)", _news),
+    (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree))(?: (?P<m2>en voiture|en moto|a moto|en velo|a velo|a pied))? (?:pour (?:aller|rejoindre)|jusqu')(?: a| en| au)? (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route_ici),
+    (rf"(?:quel est )?(?:le )?(?:cours|taux(?: de change)?) (?:de |du |de l')(?P<d1>{DEV})(?: (?:en|contre(?: le)?|par rapport au|/) (?P<d2>{DEV}))?", _taux),
+    (r"(?:(?:donne|dis|lis|resume|montre)(?:-moi| moi)? )?(?:les |l'|mes )?(?:actualites?|actus?|infos?|informations|nouvelles|titres)(?: du jour| d'aujourd'hui| du matin)(?: en (?P<n>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) (?:points?|titres?|lignes?|phrases?))?|(?:donne|dis|lis)(?:-moi| moi)? (?:les actualites|les actus|les infos|les nouvelles)|quoi de (?:neuf|9) dans (?:le monde|l'actualite)", _news),
     (r"(?:(?:resume|lis|montre|donne)(?:-moi| moi)?|(?:quel|c'est quoi|qu'y a-t-il dans)(?: est)?) (?:mon|le) dernier (?:e-?mail|mail|courriel)(?: recu)?", _last_mail),
     (r"(?:combien (?:coute|vaut)|(?:(?:quel est|trouve(?:-moi| moi)?|donne(?:-moi| moi)?|cherche(?:-moi| moi)?) )?le (?:meilleur )?prix (?:de |du |d'))(?: ?(?:un |une |le |la |l'))?"
      r"(?P<x>(?=[a-z' -]*\d)(?!.*(?:chf|franc|dollar|litre|heure|euros))[a-z0-9][a-z0-9' +-]{4,45})", _prix),   # un modèle précis a un chiffre
