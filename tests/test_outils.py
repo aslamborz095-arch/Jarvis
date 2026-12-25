@@ -545,8 +545,13 @@ def test_lectures_sans_ia():
             vu.clear(); assert i(q) == "ok" and vu == [att], (q, vu)
         assert i("Quel temps fait-il ?") == "ici" and i("Quels sont mes rappels en cours ?") == "R" and "- T" in i("Mes tâches")
         assert i("Combien de mails non lus ai-je reçus depuis hier ?") == "Mhier" and i("J'ai des nouveaux mails ?") == "M"
+        gl = g.last_mails_say; g.last_mails_say = lambda k=3, non_lus=False: f"L{k}{non_lus}"      # 25/12 : 33 s avec l'IA, et « connexion suspecte » inventé
+        try:
+            assert i("Résume mes mails non lus") == "L5True"
+        finally:
+            g.last_mails_say = gl
         assert i("Mon agenda de demain") == "A1,demain" and i("Qu'est-ce que j'ai de prévu aujourd'hui ?") == "A0,aujourd'hui"
-        for q in ("Quel temps fera-t-il demain et dois-je prendre la moto ?", "Supprime mes rappels", "Résume mes mails non lus", "Mets un rendez-vous dans mon agenda demain",
+        for q in ("Quel temps fera-t-il demain et dois-je prendre la moto ?", "Supprime mes rappels", "Résume mes mails non lus et réponds au plus urgent", "Mets un rendez-vous dans mon agenda demain",
                   "Quel temps fait-il pour rouler à moto ?", "Combien de temps il fait pour cuire un oeuf"):
             assert i(q) is None, (q, i(q))
     finally:
@@ -1097,6 +1102,34 @@ def test_offres_suisses():
         r = instant.answer("Combien de temps ai-je passé sur le PC cette semaine ?"); assert "cette semaine" in r and "Firefox" in r, r
     finally:
         awareness._load = g[0]; awareness._day.update(g[1])
+
+
+def test_pratique():
+    import pratique as p, instant, datetime as dt
+    assert p.paques(2027) == dt.date(2027, 3, 28) and p.paques(2026) == dt.date(2026, 4, 5) and p.paques(2038) == dt.date(2038, 4, 25)
+    assert [p.carburant(x) for x in ("sans plomb 98", "sp95-e10", "sp95", "diesel", "essence")] == ["sp98", "e10", "sp95", "gazole", "sp98"]
+    j = dt.date.today().isoformat(); dem = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+    a = lambda d, h: f'<span class="showtimes-hour-item" data-showtime-time="{d}T{h}:00+01:00">'
+    allo = f'<div class="movie-card-theater"><a class="meta-title-link" href="/f">L&#039;Odyssée</a><div class="showtimes-version"><div class="text">x - En VF</div>{a(j, "23:58")}{a(dem, "13:30")}</div><div class="showtimes-version"><div class="text">x - En VOST</div>{a(j, "23:59")}</div></div>'
+    st = f'<h2>Les séances du jour <span>Vendredi {dt.date.today().day} Mois 2026</span></h2><div class="col horaire valign-wrapper">23:59</div><h3><a href="x">Barça Zou</a></h3>'
+    vrai, vu = p._get, []
+    class R:
+        def __init__(s, t): s.text = t
+        def json(s): return {"results": [{"adresse": "RUE  DES BORDIERS", "ville": "Tours", "sp98_prix": 1.925, "sp98_maj": "2026-12-23T06:00:00+00:00", "horaires_automate_24_24": "Oui"}]}
+    p._get = lambda u, **k: vu.append((u, k)) or R(allo if "allocine" in u else st)
+    try:
+        for q in ("Quel est le prix du SP98 à Tours ?", "Prix de l'essence", "Où trouver le sans plomb 98 le moins cher ?"):
+            r = instant.answer(q); assert r and "1,925 € : Rue Des Bordiers, Tours (relevé du 23/12, 24 h/24)" in r, (q, r)
+        r = instant.answer("Quels films passent au cinéma à Tours ce soir ?")
+        assert r and "L'Odyssée : 23 h 58, 23 h 59 VOST" in r and "Barça Zou : 23 h 59" in r and "13 h 30" not in r, r
+    finally:
+        p._get = vrai
+    assert "férié" in instant.answer("Quels sont les prochains jours fériés ?") and instant.answer("Quel est le prochain jour férié ?").count("20") >= 1
+    d = dt.date.today() + dt.timedelta(days=4)
+    assert (r := instant.answer(f"Combien de jours avant le {d.day} {p.MOIS[d.month - 1]} ?")) and r.startswith("4 jours avant"), r
+    assert instant.answer("Combien de jours avant mon anniversaire ?") is None and "Noël" not in (instant.answer("Dans combien de jours Noël ?") or "Noël")
+    for q in ("J'ai dépensé 12 € en essence", "Quel film me conseilles-tu ?"):
+        assert "Tours" not in (instant.answer(q) or ""), q
 
 
 def test_oublie_tout_sur():

@@ -173,11 +173,11 @@ def last_mail_say(n=700):
     return f"Dernier mail, de {qui} : « {h.get('subject') or '(sans objet)'} ». " + (t[:n].rsplit(" ", 1)[0] + "…" if len(t) > n else t)
 
 
-def last_mails_say(k=3):
+def last_mails_say(k=3, non_lus=False):
     """Les k derniers mails reçus : expéditeur, objet, début. Sans IA."""
-    ids = _api("GET", f"{G}/messages", params={"q": "in:inbox", "maxResults": k}).get("messages", [])
+    ids = _api("GET", f"{G}/messages", params={"q": "in:inbox" + " is:unread" * non_lus, "maxResults": k}).get("messages", [])
     if not ids:
-        return "Votre boîte de réception est vide, monsieur."
+        return "Aucun mail non lu, monsieur." if non_lus else "Votre boîte de réception est vide, monsieur."
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(min(6, len(ids))) as ex:
         ds = list(ex.map(lambda x: _api("GET", f"{G}/messages/{x['id']}", params={"format": "metadata", "metadataHeaders": ["From", "Subject"]}), ids))
@@ -187,7 +187,7 @@ def last_mails_say(k=3):
         qui = re.sub(r'\s*<[^>]*>|"', "", h.get("from", "")).strip() or h.get("from", "inconnu")
         t = " ".join(re.sub(r"[\u200b-\u200f\u034f\ufeff\xad]", "", _html.unescape(d.get("snippet", ""))).split())
         out.append(f"- {qui} : « {h.get('subject') or '(sans objet)'} ». {t[:160]}{'…' if len(t) > 160 else ''}")
-    return f"Vos {len(out)} derniers mails :\n" + "\n".join(out)
+    return f"Vos {len(out)} derniers mails{' non lus' if non_lus else ''} :\n" + "\n".join(out)
 
 
 def _raw(to, subject, body):

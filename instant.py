@@ -318,6 +318,30 @@ def _last_mail(m):
     return _google(lambda g: g.last_mail_say())
 
 
+def _non_lus(m):
+    return _google(lambda g: g.last_mails_say(5, non_lus=True))
+
+
+def _carburant(m):
+    import pratique
+    return pratique.fuel_prices(m.group("c"), (m.group("v") or "").strip().title())
+
+
+def _cine(m):
+    import pratique
+    return pratique.cinema_today("soir" in m.group(0))
+
+
+def _feries(m):
+    import pratique
+    return pratique.jours_feries(4 if "jours" in m.group(0) else 1)
+
+
+def _rebours(m):
+    import pratique
+    return pratique.compte_a_rebours((m.group("d") or m.group("d2")).strip())
+
+
 def _train(m):
     import trains
     g = m.groupdict()
@@ -524,6 +548,12 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (rf"(?:quel est )?(?:le )?(?:cours|taux(?: de change)?) (?:de |du |de l')(?P<d1>{DEV})(?: (?:en|contre(?: le)?|par rapport au|/) (?P<d2>{DEV}))?", _taux),
     (r"(?:(?:donne|dis|lis|resume|montre)(?:-moi| moi)? )?(?:les |l'|mes )?(?:actualites?|actus?|infos?|informations|nouvelles|titres)(?: du jour| d'aujourd'hui| du matin)(?: en (?P<n>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) (?:points?|titres?|lignes?|phrases?))?|(?:donne|dis|lis)(?:-moi| moi)? (?:les actualites|les actus|les infos|les nouvelles)|quoi de (?:neuf|9) dans (?:le monde|l'actualite)", _news),
     (r"(?:(?:resume|lis|montre|donne)(?:-moi| moi)?|que disent|quels sont|qu'est-ce que disent) (?:mes |les )(?:(?P<k>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) )?derniers (?:e-?mails|mails|courriels)(?: recus)?", _last_mails),
+    (r"(?:resume|lis|montre|donne)(?:-moi| moi)? (?:mes |les )(?:e-?mails|mails|courriels) non lus", _non_lus),
+    (r"(?:(?:quels? (?:est|sont)|donne(?:-moi| moi)?|trouve(?:-moi| moi)?|cherche(?:-moi| moi)?|combien coute|ou (?:trouver|est)) )?(?:(?:le |les |l')?(?:prix|tarifs?) (?:du |de l'|de la |des |de |d'))?(?:le |la |l')?"
+     r"(?P<c>(?:(?:sans[- ]plomb|sp) ?9[58](?:[- ]?e10)?|e10|e85|gazole|gasoil|diesel|gpl|essence|carburants?))(?: (?:le |la )?moins chere?)?(?: (?:a|vers|pres de|autour de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: aujourd'hui| en ce moment| actuellement)?", _carburant),
+    (r"(?:(?:quels?|qu'est-ce qui)(?: sont)?(?: les)? ?(?:films?|seances?)?|(?:les |des )?films?|(?:les )?seances|(?:quel est )?(?:le )?programme)(?: (?:passent?|qui passent|il y a|y a-t-il|a voir|sont diffuses))? (?:du |au |de )(?:cinemas?|cine)(?: a tours)?(?: ce soir| aujourd'hui)?(?: a tours)?", _cine),
+    (r"(?:quels? (?:est|sont) )?(?:les? )?prochains? jours? feries?(?: en france)?|c'est quand le prochain jour ferie", _feries),
+    (r"(?:il reste )?combien de jours (?:reste-t-il |il reste |y a-t-il |encore )?(?:avant|jusqu'a|jusqu'au)(?: le| la| l')? ?(?P<d>[a-z0-9' -]{2,30})|dans combien de jours (?:est |on est |c'est |sommes-nous )?(?:le |la |l')?(?P<d2>[a-z0-9' -]{2,30})", _rebours),
     (r"(?:(?:resume|lis|montre|donne)(?:-moi| moi)?|(?:quel|c'est quoi|qu'y a-t-il dans)(?: est)?) (?:mon|le) dernier (?:e-?mail|mail|courriel)(?: recu)?", _last_mail),
     (r"(?:combien (?:coute|vaut)|(?:(?:quel est|trouve(?:-moi| moi)?|donne(?:-moi| moi)?|cherche(?:-moi| moi)?) )?le (?:meilleur )?prix (?:de |du |d'))(?: ?(?:un |une |le |la |l'))?"
      r"(?P<x>(?=[a-z' -]*\d)(?!.*(?:chf|franc|dollar|litre|heure|euros))[a-z0-9][a-z0-9' +-]{4,45})", _prix),   # un modèle précis a un chiffre
