@@ -191,6 +191,13 @@ RELU = {
     "tiktok": "Compte Entreprise TikTok :\n1. Créez un compte normal, ou ouvrez le vôtre.\n2. Profil, menu en haut à droite, « Paramètres et confidentialité ».\n3. « Compte » (ou « Gérer le compte »), puis « Passer en compte Entreprise ».\n4. Choisissez la catégorie.\n"
               "Attention : un compte Entreprise n'a que la musique commerciale, pas les sons à la mode. Pour percer avec des vidéos, restez d'abord en compte personnel ; changez quand vous vendez.\n"
               "Source : https://ads.tiktok.com/business/fr/solutions/business-account",
+    "dos": "Mal de dos après le travail :\n- Restez mobile : marchez un peu, l'alitement complet aggrave souvent.\n- Chaleur 15 à 20 minutes sur la zone.\n- Pour dormir : sur le côté, coussin entre les genoux. Évitez le ventre.\n"
+           "- Pas de charge lourde ni de lutte tant que ça tire.\n- En poste : changez souvent de position, posez un pied sur un support si vous restez debout.\n"
+           "Urgence, appelez le 15 : jambe faible ou engourdie, engourdissement entre les cuisses, difficulté à uriner, fièvre avec malaise, choc violent.\n"
+           "Médecin si ça dure plus de quelques jours ou revient. Douleur apparue sur un geste précis au travail : prévenez l'employeur sous 24 h, ça peut être un accident du travail.\nSource : https://www.sante.fr/mal-de-dos-lombalgie",
+    "capacites": "Voici ce que je fais, monsieur :\n- Mails, agenda, rappels, tâches, briefing.\n- Recherche avec sources, météo, trains, carburants, cinéma, télé, actualité, appartements et emplois en Suisse.\n"
+                 "- Documents Word, Excel, PDF, lettres, pages web, images, vidéos, objets 3D.\n- Vos fichiers, vos photos, votre manuscrit.\n- Le PC : applications, volume, réglages, rangement.\n- Budget, dépenses, habitudes, projets.\n"
+                 "- Traduction en direct, premiers secours, calculs.\nJe demande votre accord avant toute action sensible. Je ne vois pas les horaires d'avion, et je peux me tromper : les sources sont là pour vérifier.",
     "ssiap": "SSIAP 1 : agent de sécurité incendie, 67 heures de formation au moins. SSIAP 2 : chef d'équipe, 70 heures au moins ; il dirige les agents et gère le poste de sécurité. "
              "Pour passer le SSIAP 2 : avoir le SSIAP 1, 1 607 heures d'activité comme agent sur les 24 derniers mois, un secourisme à jour et un certificat médical. "
              "Recyclage tous les 3 ans dans les deux cas.\nSource : https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf"}

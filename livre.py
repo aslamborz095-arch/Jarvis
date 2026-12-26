@@ -88,6 +88,14 @@ def trouver(livre):
     """Fichier du livre : chemin, ou document dont le nom contient tous les mots ; le plus récent."""
     import tools
     livre = (livre or "").strip().strip("«»\"' ")
+    if re.fullmatch(r"(?i)(?:mon |le |ma |ce )?(?:dernier |nouveau )?(?:livre|roman|manuscrit|bouquin|texte)?", livre):      # « mon livre », sans titre : le dernier manuscrit lu
+        for x in sorted(CACHE.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
+            try:
+                c = pathlib.Path(json.loads(x.read_text(encoding="utf-8"))["chemin"])
+            except Exception:
+                continue
+            if c.is_file():
+                return c
     if re.search(r"[\\/]", livre):
         p = tools._path(livre)
         return p if p.is_file() else None

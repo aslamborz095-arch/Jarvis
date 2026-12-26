@@ -737,6 +737,24 @@ def _rappel_suivant(m):
     return f"Prochain rappel : « {r[0]['text']} », le {d:%d/%m à %H:%M}, dans {dans}."
 
 
+def _rappel_bouge(m):
+    import proactive
+    g = m.groupdict()
+    r = proactive.reminder_move((("moins " if m.group(0).startswith("avance") else "de ") if g.get("p") in ("de ", "d'") else "") + g["w"].strip(), (g.get("x") or "").strip())
+    return r if r.startswith("Rappel déplacé") or "déjà passé" in r or "Précisez" in r else None
+
+
+def _rappel_ce(m):
+    import proactive
+    r = proactive._dernier()
+    if not r:
+        return None
+    l = proactive._load()
+    n = next(i for i, x in enumerate(l) if not x.get("done") and x["text"] == r["text"] and x["when"] == r["when"])
+    del l[n]; proactive._save(l)
+    return f"Rappel supprimé : « {r['text']} »."
+
+
 def _rappel_sup(m):
     import proactive
     x = toolbox.plain(m.group("x")).strip()
@@ -788,6 +806,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"mets (?:la )?(?:musique|spotify) (?:en|sur) pause|(?:remets|relance) la musique", _media("pause", "C'est fait, monsieur.")),
     (r"quel(?:le)? (?:jour|date) (?:serons[- ]nous|sera-t-on|on sera|ce sera|sera-ce|est-ce) dans (?P<n>\d{1,4}) (?P<u>jours?|semaines?)", _jour_dans),
     (r"(?:quel est |c'est quoi |c'est quand |quand est |dans combien de temps(?: est)? )?(?:mon|le) prochain rappel", _rappel_suivant),
+    (r"(?:decale|deplace|reporte|repousse|avance|mets?|change|modifie)(?:-moi| moi)? (?:ce |le |mon |ce dernier |le dernier )rappel(?: (?:de |d'|pour )(?P<x>(?!\d|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|apres-demain).{3,60}?))? (?P<p>a |au |pour |de |d')?(?P<w>(?:(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|apres-demain)(?: prochain)?(?: (?:a |vers )?)?)?(?:\d{1,2} ?(?:h(?:eures?)?|:) ?(?:\d{2})?)?|\d+ (?:minutes?|heures?|jours?|semaines?))", _rappel_bouge),
+    (r"(?:supprime|annule|enleve|efface|retire)(?:-moi| moi)? (?:ce|le dernier|ce dernier) rappel", _rappel_ce),
     (r"(?:supprime|annule|enleve|efface|retire)(?:-moi| moi)? (?:le |mon )rappel (?:de |d'|pour |intitule )?(?P<x>.{3,80})", _rappel_sup),
     (rf"(?:mets|met|ajoute|cree|programme|pose)(?:-moi| moi)? un rappel (?:pour )?(?:{WHEN}) (?:pour |de |d'|: ?)(?P<t1>.{{3,120}}?)", _remind),
     (rf"rappelle[- ]?moi (?:{WHEN}) (?:de |d'|que )?(?P<t1>.{{3,120}}?)", _remind),
@@ -822,6 +842,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\b(?:magasins?|commerces?|supermarches?|centres? commercia\w+)\b)(?=.*\bouverts?\b)(?=.*\bdimanche\b)(?!.*(?:suisse|geneve|lausanne|loi|code du travail)).{15,110}", _dimanche),
     (r"(?=.*\b(?:vidange|huile)\b)(?=.*\b(?:coupe|hyundai|v6)\b)(?=.*\b(?:quand|quelle|combien|frequence|intervalle|tous les)\b)(?!.*(?:prix|coute|boite)).{12,120}", _relu("vidange")),
     (r"(?=.*\btiktok\b)(?=.*\bcompte\b)(?=.*\b(?:pro|professionnel|entreprise|business)\b)(?=.*\b(?:comment|creer|passer|ouvrir|faire)\b).{15,110}", _relu("tiktok")),
+    (r"(?:mais )?(?:qu'est-ce que tu (?:sais|peux) faire|que (?:sais|peux)-tu faire|tu (?:sais|peux) faire quoi|quelles sont tes (?:capacites|fonctions)|a quoi tu sers|aide)(?: pour moi)?", _relu("capacites")),
+    (r"(?=.*\bmal (?:au|de) dos\b)(?=.*\b(?:que faire|quoi faire|comment|soulager|conseils?|j'ai)\b)(?!.*(?:exercices?|seance|video|roman|poitrine|jambe|fievre)).{10,120}", _relu("dos")),
     (r"(?=.*\bdeclarer\b)(?=.*\b(?:revenus?|recettes|chiffre d'affaires|argent|gains)\b)(?=.*\bcoach\w*)(?!.*(?:suisse|geneve|lausanne)).{15,120}", _relu("revenus")),
     (r"(?=.*\bnegoci\w+)(?=.*\bsalaire\b)(?=.*\b(?:suisse|geneve|lausanne|vaud|valais)\b)(?!.*\b\d{4,}\b)(?!.*(?:mail|lettre|message)).{15,130}", _relu("negocier")),
     (r"(?=.*\b(?:manteau|parapluie|m'habiller|gants|veste)\b)(?=.*\b(?:dois-je|faut-il|est-ce que|besoin|comment|je prends|quoi)\b).{8,110}", _manteau),

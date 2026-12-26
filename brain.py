@@ -385,7 +385,7 @@ GROUPS = {
                "autopilot", "fais-le", "remplis", "formulaire", "bouton"),
               lambda n: n in ("screen_look", "screen_task", "screen_stop", "keyboard", "mouse", "hand_control")),
     "taches": (("tache", "rappel", "rappelle", "pause", "briefing", "a faire", "todo", "noublie", "oublie pas", "demain", "programme du jour"),
-               lambda n: n in ("task_add", "task_done", "task_remove", "tasks_list", "remind", "reminder_remove", "reminders_list", "pause_set", "briefing")),
+               lambda n: n in ("task_add", "task_done", "task_remove", "tasks_list", "remind", "reminder_move", "reminder_remove", "reminders_list", "pause_set", "briefing")),
     "colis": (("colis", "livraison", "livre", "suivi", "transporteur", "tracking"), lambda n: n == "parcels_status"),
     "ventes": (("vente", "vends", "vendu", "annonce", "leboncoin", "le bon coin", "acheteur"), lambda n: n == "leboncoin_status"),
     "vinted": (("vinted",), lambda n: n == "vinted_status"),
@@ -571,8 +571,8 @@ def sans_lire(st):
 
 
 ORDRE = re.compile(r"^(?:jarvis )?(?:s'il te plait |stp )?(?:ajoute|supprime|oublie|enleve|retire|annule|efface|mets?|programme|envoie|lance|ouvre|ferme|note|enregistre|active|desactive|regle|coupe|"
-                   r"eteins|allume|cree|coche|retiens|memorise|deplace|range|telecharge|installe|arrete|demarre)\b")
-FAIT = re.compile(r"^\W*(?:c.est (?:fait|noté|enregistré|supprimé|ajouté)|fait|voilà|bien noté|supprimé|ajouté|terminé)\b", re.I)
+                   r"eteins|allume|cree|coche|retiens|memorise|deplace|decale|reporte|avance|repousse|modifie|change|range|telecharge|installe|arrete|demarre)\b")
+FAIT = re.compile(r"^\W*(?:c.est (?:fait|noté|enregistré|supprimé|ajouté)|fait|voilà|bien noté|supprimé|ajouté|terminé|décalé|déplacé|reporté|modifié|changé|repoussé|avancé|(?:le )?rappel (?:décalé|déplacé|reporté|modifié))\b", re.I)
 
 
 def demande(st):
@@ -855,6 +855,15 @@ def _sensible(st, c):
 ECHEC = re.compile(r"Jour non compris|Horaires de train indisponibles|Aucun train|Service météo injoignable|Prix des carburants indisponibles|Horaires du soleil indisponibles|jobup\.ch ne répond pas")
 
 
+def coupee(t):
+    """Réponse longue qui finit sans ponctuation, sur un mot ordinaire."""
+    t = (t or "").strip()
+    if len(t) < 120 or not re.search(r"[.!?…]\s", t) or re.search(r"https?://\S*$", t) or not re.search(r"[a-zà-ÿ',]$", t):
+        return False
+    fin = re.split(r"[.!?…\n]", t)[-1].strip()
+    return len(t.split("\n")) < 3 and len(fin.split()) >= 3
+
+
 def _courrier(c):
     """Texte à écrire demandé par l'utilisateur : document dans son dossier Jarvis, au lieu d'un fichier brut à valider à l'écran."""
     a = c.get("args") or {}
@@ -903,6 +912,15 @@ def _loop(st):
             st["vide"] = True
             st["messages"].append({"role": "user", "content": "Ta réponse est vide. Réponds maintenant à ma demande, en une ou deux phrases."})
             continue
+        if text and st["backend"] != "ollama" and coupee(text):      # phrase arrêtée au milieu (« un permis », 26/12) : une relance, puis dernière phrase entière
+            if not st.get("coupee"):
+                st["coupee"] = text
+                if st.pop("streamed", False):
+                    emit({"t": "reset"})
+                st["messages"].append({"role": "assistant", "content": text})
+                st["messages"].append({"role": "user", "content": "Ta réponse s'est arrêtée au milieu d'une phrase. Redonne-la entière et plus courte, sans commentaire."})
+                continue
+            text = re.sub(r"(?s)([.!?…])[^.!?…]*$", r"\1", text.strip())
         if text is not None:
             r = st.get("dernier_outil") or ""
             if st.get("ran") and len(st["ran"]) == 1 and ECHEC.match(r) and re.search(r"\d", text) and not re.search(r"\d", r[:60]):

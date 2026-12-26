@@ -264,13 +264,59 @@ def remind(text: str, when: str):
         dt = parse_when(when)
     except ValueError as e:
         return f"Erreur : {e}"
-    r = _load(); r.append({"text": text, "when": dt.isoformat(timespec="minutes"), "done": False}); _save(r)
+    r = _load(); r.append({"text": text, "when": dt.isoformat(timespec="minutes"), "done": False, "cree": datetime.datetime.now().isoformat(timespec="seconds")}); _save(r)
     return f"Rappel enregistré pour {dt:%d/%m à %H:%M} : {text}"
 
 
 def reminders_list():
     p = pending()
     return "\n".join(f"{r['when'].replace('T', ' ')} — {r['text']}" for r in p) or "Aucun rappel."
+
+
+def _dernier():
+    """« ce rappel » : celui qu'on vient de créer ou de déplacer (30 min), ou le seul prévu."""
+    r = pending()
+    lim = (datetime.datetime.now() - datetime.timedelta(minutes=30)).isoformat(timespec="seconds")
+    rec = sorted((x for x in r if (x.get("cree") or "") >= lim), key=lambda x: x["cree"])
+    return rec[-1] if rec else r[0] if len(r) == 1 else None
+
+
+def reminder_move(when: str, match: str = ""):
+    """Change l'heure ou le jour d'un rappel prévu ; une heure seule garde le jour, un jour seul garde l'heure."""
+    import re
+    import toolbox
+    JO = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+    m = toolbox.plain(match or "").strip()
+    c = [x for x in pending() if m and (m in toolbox.plain(x["text"]) or m in x["when"].replace("T", " "))]
+    vise = _dernier() if not m else c[0] if len(c) == 1 else None
+    if not vise:
+        return "Je n'ai rien déplacé. Précisez lequel : " + reminders_list()
+    old, w = datetime.datetime.fromisoformat(vise["when"]), toolbox.plain(when or "").strip()
+    now = datetime.datetime.now()
+    d = re.fullmatch(r"(?:(?:de |d'|\+ ?|moins )(?=\d+ ?[a-z])|(?=\d+ ?(?:min|j|sem)))(\d+) ?(min(?:utes?)?|h(?:eures?)?|j(?:ours?)?|semaines?)", w)
+    h = re.search(r"(\d{1,2}) ?(?:h(?:eures?)?|:) ?(\d{2})?", w)
+    jr = next((i for i, x in enumerate(JO) if re.search(rf"\b{x}\b", w)), None)
+    try:
+        if d:
+            n = int(d.group(1)) * (-1 if w.startswith("moins") else 1); dt = old + datetime.timedelta(**{{"m": "minutes", "h": "hours", "j": "days", "s": "weeks"}[d.group(2)[0]]: n})
+        elif jr is not None or "demain" in w:
+            j = now.date() + datetime.timedelta(days=((jr - now.weekday()) % 7 or 7) if jr is not None else 2 if "apres" in w else 1)
+            dt = datetime.datetime.combine(j, datetime.time(int(h.group(1)) % 24, int(h.group(2) or 0)) if h else old.time())
+        elif h and re.fullmatch(r"(?:a |vers )?" + re.escape(h.group(0)).replace("\\ ", " ") + r"(?:eures?)?", w):
+            dt = old.replace(hour=int(h.group(1)) % 24, minute=int(h.group(2) or 0))
+        else:
+            dt = parse_when(when)
+    except (ValueError, KeyError) as e:
+        return f"Je n'ai rien déplacé : {e}"
+    if dt <= now:
+        return f"Je n'ai rien déplacé : le {dt:%d/%m à %H:%M} est déjà passé."
+    r = _load()
+    for x in r:
+        if not x.get("done") and x["text"] == vise["text"] and x["when"] == vise["when"]:
+            x["when"], x["cree"] = dt.isoformat(timespec="minutes"), now.isoformat(timespec="seconds")
+            break
+    _save(r)
+    return f"Rappel déplacé : « {vise['text']} », {JO[dt.weekday()]} {dt:%d/%m à %H:%M}."
 
 
 def reminder_remove(match: str = "", text: str = "", all: bool = False):
@@ -424,6 +470,8 @@ SPECS = [
     ("remind", "Crée un rappel parlé ponctuel (pas pour les pauses écran : pause_set). when = AAAA-MM-JJTHH:MM (heure de Paris), +30m, +2h, 15:00 ou demain 9h.",
      {"type": "object", "properties": {"text": S, "when": S}, "required": ["text", "when"]}),
     ("reminders_list", "Liste les rappels à venir.", {"type": "object", "properties": {}, "required": []}),
+    ("reminder_move", "Déplace un rappel déjà prévu : nouvelle heure, nouveau jour ou décalage. match vide = le dernier rappel créé.",
+     {"type": "object", "properties": {"when": {"type": "string"}, "match": {"type": "string"}}, "required": ["when"]}),
     ("reminder_remove", "Supprime un ou des rappels à venir (texte partiel ou heure « AAAA-MM-JJ HH:MM »).",
      {"type": "object", "properties": {"match": S, "all": {"type": "boolean"}}}),
     ("task_add", "Ajoute une tâche à la liste (due = AAAA-MM-JJ facultatif).", {"type": "object", "properties": {"text": S, "due": S}, "required": ["text"]}),
@@ -431,4 +479,4 @@ SPECS = [
     ("task_done", "Coche une tâche (texte partiel).", {"type": "object", "properties": {"text": S}, "required": ["text"]}),
     ("tasks_list", "Liste les tâches en cours.", {"type": "object", "properties": {}, "required": []}),
 ]
-FUNCS = {"briefing": briefing, "weather_forecast": weather_forecast, "remind": remind, "reminder_remove": reminder_remove, "reminders_list": reminders_list, "task_add": task_add, "task_done": task_done, "task_remove": task_remove, "tasks_list": tasks_list}
+FUNCS = {"briefing": briefing, "weather_forecast": weather_forecast, "remind": remind, "reminder_move": reminder_move, "reminder_remove": reminder_remove, "reminders_list": reminders_list, "task_add": task_add, "task_done": task_done, "task_remove": task_remove, "tasks_list": tasks_list}

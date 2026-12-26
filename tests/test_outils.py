@@ -1200,6 +1200,38 @@ def test_moto_dimanche_vidange():
         docmaker._docx = o
 
 
+def test_deplacer_rappel():
+    import instant, proactive as p, brain, datetime, livre, tempfile, pathlib, json
+    s, l = p._save, p._load; mem = []
+    p._load = lambda: [dict(x) for x in mem]
+    def sauve(r):
+        mem[:] = r
+    p._save = sauve
+    try:
+        assert "10:00" in instant.answer("Rappelle-moi d'appeler le garage lundi à 10h")
+        r = instant.answer("Décale ce rappel à 14h")
+        assert r.startswith("Rappel déplacé : « appeler le garage », lundi") and "14:00" in r and len(mem) == 1, r
+        r = instant.answer("Reporte le rappel d'appeler le garage à mardi 9h30")
+        assert "mardi" in r and "09:30" in r, r
+        r = instant.answer("Décale ce rappel de 2 heures"); assert "11:30" in r, r
+        r = instant.answer("Avance ce rappel de 30 minutes"); assert "11:00" in r, r
+        assert instant.answer("Annule ce rappel") == "Rappel supprimé : « appeler le garage »." and not mem
+        assert "rien déplacé" in p.reminder_move("14h")
+    finally:
+        p._save, p._load = s, l
+    assert brain.FAIT.search("Décalé : mardi 28 décembre") and brain.ORDRE.search("decale ce rappel a 14h")
+    c = "Si vous êtes citoyen de l'UE, vous n'avez pas besoin de visa. Au-delà de trois mois, un permis L est délivré pour un contrat de moins d'un an, un permis"
+    assert brain.coupee(c) and not brain.coupee(c + " B.") and not brain.coupee("Il est 11 h 37 à New York")
+    assert "Restez mobile" in instant.answer("J'ai mal au dos après ma nuit de travail, que faire ?") and "Documents Word" in instant.answer("Qu'est-ce que tu sais faire ?")
+    o = livre.CACHE
+    with tempfile.TemporaryDirectory() as d:
+        livre.CACHE = pathlib.Path(d); f = livre.CACHE / "x.pdf"; f.write_text("a"); (livre.CACHE / "a.json").write_text(json.dumps({"chemin": str(f)}))
+        try:
+            assert livre.trouver("roman") == f and livre.trouver("mon livre") == f
+        finally:
+            livre.CACHE = o
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'
