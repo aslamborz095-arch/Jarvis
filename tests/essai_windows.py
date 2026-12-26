@@ -198,7 +198,8 @@ def ecoute():
     verifie("volume" in joue("petite pause", sil(1), pcm("Hey Jarvis."), sil(0.5), pcm("Mets le volume à quarante.")), "petite pause")
     verifie("youtube" in joue("après le carillon", sil(1), pcm("Hey Jarvis."), sil(4), pcm("Ouvre YouTube."), attendre=16).replace(" ", ""), "après le carillon")
     for v in ("fr-FR-DeniseNeural", "fr-FR-RemyMultilingualNeural", "fr-FR-VivienneMultilingualNeural"):   # autres voix, d'un trait
-        verifie("temps" in joue("voix " + v[6:12], sil(1), pcm("Hey Jarvis, quel temps fait-il à Tours ?", v)), v)
+        # la voix de synthèse change d'un jour à l'autre : 2 essais ; deux échecs de suite restent un échec
+        verifie(any("temps" in joue(f"voix {v[6:12]}, essai {n}", sil(1), pcm("Hey Jarvis, quel temps fait-il à Tours ?", v)) for n in (1, 2)), v)
     for nom, k in (("micro faible", 0.12), ("voix forte", 2.4)):   # après 70 s de silence : le gain automatique est au maximum
         a = np.clip(pcm("Hey Jarvis, quelle heure est-il à Genève ?").astype(np.float32) * k, -32768, 32767).astype(np.int16)
         verifie("heure" in joue(nom + ", après un long silence", sil(70), a), nom)

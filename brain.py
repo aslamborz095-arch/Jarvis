@@ -886,6 +886,10 @@ def _loop(st):
         if st["steps"] > MAX_STEPS:
             return _finish(st, "J'ai atteint la limite d'étapes. Dites-moi si je continue.")
         text = _call_model(st)
+        if not (text or "").strip() and not st.get("queue") and not st.get("vide"):      # réponse vide (« null » le 26/12) : une relance
+            st["vide"] = True
+            st["messages"].append({"role": "user", "content": "Ta réponse est vide. Réponds maintenant à ma demande, en une ou deux phrases."})
+            continue
         if text is not None:
             r = st.get("dernier_outil") or ""
             if st.get("ran") and len(st["ran"]) == 1 and ECHEC.match(r) and re.search(r"\d", text) and not re.search(r"\d", r[:60]):
