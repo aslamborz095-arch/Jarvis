@@ -4,7 +4,7 @@
 Maintenant : recherche faite AVANT de demander à l'IA, sites officiels lus en premier, extraits joints, source affichée.
 """
 import re, time
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from urllib.parse import urlparse
 
 SUJET = re.compile(
@@ -45,6 +45,7 @@ SUREMENT = [
     (r"(?=.*\b(?:impot|impos|fiscal|taxe))(?=.*(?:suisse|geneve|vaud|valais|lausanne|frontalier|permis g))", "https://www.impots.gouv.fr/particulier/questions/suis-je-bien-un-travailleur-frontalier", "Impôts, travailleur frontalier"),
     (r"\bpermis g\b|frontalier", "https://www.sem.admin.ch/sem/fr/home/themen/aufenthalt/eu_efta/ausweis_g_eu_efta.html", "SEM, permis G UE/AELE"),
     (r"\bpermis [bcgl]\b|travailler en suisse", "https://www.sem.admin.ch/fr/faq-libre-circulation-des-personnes", "SEM, questions sur la libre circulation"),
+    (r"conges? (?:de )?(?:paternite|naissance)", "https://www.service-public.gouv.fr/particuliers/vosdroits/F3156", "Service-public, congé de paternité"),
     (r"preavis de demission|demission", "https://www.service-public.gouv.fr/particuliers/vosdroits/R63883", "Service-public, préavis de démission"),
 ]
 
@@ -140,20 +141,34 @@ def memo(message):
     return "".join(f"\n[{t}]" for rx, t in MEMOS if rx.search(q)) if len(q) < 400 else ""
 
 
-def _cherche(q):
-    """Recherche avec 2e essai sur d'autres moteurs."""
+def _cherche(q, limite=7):
+    """Premier moteur qui répond : le 2e et le 3e partent si le premier traîne (2 s) ou ne trouve rien. 7 s au plus."""
     try:
         from ddgs import DDGS
     except ImportError:
         return []
-    for region, moteur in (("fr-fr", "auto"), ("fr-fr", "brave, mojeek, yahoo"), ("wt-wt", "auto")):
+
+    def un(region, moteur):
         try:
-            r = [x for x in DDGS().text(q, max_results=6, region=region, backend=moteur) or [] if not PUB.search(x.get("href", ""))]
-            if r:
-                return r
+            return [x for x in DDGS(timeout=6).text(q, max_results=6, region=region, backend=moteur) or [] if not PUB.search(x.get("href", ""))]
         except Exception:
-            pass
-    return []
+            return []
+    fin = time.time() + limite
+    ex = ThreadPoolExecutor(3)
+    try:
+        fs = {ex.submit(un, "fr-fr", "auto")}
+        wait(fs, timeout=2)
+        if any(f.done() and f.result() for f in fs):
+            return next(f.result() for f in fs if f.done() and f.result())
+        fs |= {ex.submit(un, "fr-fr", "brave, mojeek, yahoo"), ex.submit(un, "wt-wt", "auto")}
+        while fs and time.time() < fin:
+            faits_, fs = wait(fs, timeout=max(.1, fin - time.time()), return_when=FIRST_COMPLETED)
+            for f in faits_:
+                if f.result():
+                    return f.result()
+        return []
+    finally:
+        ex.shutdown(wait=False)
 
 
 def _hote(u):
@@ -189,8 +204,13 @@ def sources(message, budget=14):
                     vus.add(u); res.append((not OFFICIEL.search(_hote(u)), len(res), u, r.get("title", ""), r.get("body", "")))
         res = sorted(res)[:5]
         ps = {ex.submit(research._clean_page, u): i for i, (_, _, u, _, _) in enumerate(res)}
-        wait(ps, timeout=max(1, fin - time.time()))
-        pages = {i: f.result() for f, i in ps.items() if f.done()}
+        debut = time.time()
+        while time.time() < fin:      # trois pages lues, dont la première : assez pour répondre, on n'attend pas les sites lents
+            pretes = [i for f, i in ps.items() if f.done() and not f.exception() and len(f.result() or "") > 400]
+            if len(pretes) == len(ps) or all(f.done() for f in ps) or len(pretes) >= 3 and 0 in pretes or len(pretes) >= 2 and time.time() - debut > 4:
+                break
+            time.sleep(.1)
+        pages = {i: f.result() for f, i in ps.items() if f.done() and not f.exception()}
     finally:
         ex.shutdown(wait=False)
     out = []
@@ -200,6 +220,8 @@ def sources(message, budget=14):
         if corps or ext:
             out.append((_hote(u), u, f"{titre}. {corps} {ext}".strip()))
     out = [(_hote(u), u, t) for rx, u, t in FICHES if re.search(rx, cle)] + out
+    if not out:      # recherche muette (congé paternité, 26/12 : « à vérifier sur un site officiel ») : 2e chance, Wikipédia compris
+        out = faits(message, 5)
     if out:
         CACHE[cle] = (time.time(), out)
         if len(CACHE) > 60:

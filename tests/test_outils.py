@@ -1320,6 +1320,33 @@ def test_dates_meteo_et_suites():
         assert verif.factuel(q) or verif.concerne(q), q
 
 
+def test_recherche_rapide():
+    import sys, types, time, verif, research
+    vu = []
+    class D:
+        def __init__(self, **k): pass
+        def text(self, q, max_results=6, region="", backend=""):
+            vu.append(backend)
+            if backend == "auto" and region == "fr-fr":
+                time.sleep(5); return []
+            return [{"href": "https://a.fr/page", "title": "t", "body": "b"}] if "brave" in backend else []
+    old = sys.modules.get("ddgs"); sys.modules["ddgs"] = types.SimpleNamespace(DDGS=D)
+    try:
+        t0 = time.time(); r = verif._cherche("x"); assert r and time.time() - t0 < 3.5 and len(vu) >= 2, (r, time.time() - t0)
+    finally:
+        sys.modules.pop("ddgs"); old and sys.modules.__setitem__("ddgs", old)
+    c, p, f = verif._cherche, research._clean_page, verif.faits
+    verif._cherche = lambda q: [{"href": f"https://s{i}.fr/page", "title": "t", "body": "b"} for i in range(5)]
+    research._clean_page = lambda u: (time.sleep(8 if "s4" in u else 0), "x" * 900)[1]
+    try:
+        verif.CACHE.clear(); t0 = time.time(); r = verif.sources("Quel est le montant du RSA essai ?"); assert len(r) == 5 and time.time() - t0 < 3, time.time() - t0
+        verif._cherche = lambda q: []; verif.SUREMENT, s = [], verif.SUREMENT; verif.faits = lambda m, b=6: [("w.fr", "https://w.fr/a", "z")]
+        verif.CACHE.clear(); assert verif.sources("Quel est le montant du RSA essai ?") == [("w.fr", "https://w.fr/a", "z")]
+        verif.SUREMENT = s
+    finally:
+        verif._cherche, research._clean_page, verif.faits = c, p, f; verif.CACHE.clear()
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'
