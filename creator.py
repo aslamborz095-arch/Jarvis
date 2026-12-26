@@ -125,7 +125,8 @@ Faits connus sur l'utilisateur, à utiliser seulement s'ils servent la page :
 def _faits(demande=""):
     livre = "|roman" if re.search(r"roman|livre|auteur|[ée]crivain", demande, re.I) else ""      # ses romans n'ont rien à faire sur une page de coach
     import tools
-    n = [x["note"] for x in tools.load_notes()]
+    # phrase par phrase : « agent de sûreté aux urgences » n'a rien à faire sur une page publique (constaté le 26/12)
+    n = [p for x in tools.load_notes() for p in re.split(r"(?<=[.!?])\s+", x["note"]) if not re.search(r"agent de s|urgences|h[ôo]pital|infirmier|de nuit|m[èe]re|copine", p, re.I)]
     return "\n".join("- " + x for x in n if re.search(r"coach|lutte|dipl[ôo]m|licence|arbitre|vit [àa]" + livre, x, re.I)
                      and (livre or not re.search(r"roman", x, re.I))) or "- (aucun)"
 
