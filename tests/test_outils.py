@@ -1092,6 +1092,9 @@ def test_appartements_et_relus():
         assert r and r.startswith("2 appartements à Lausanne") and "2,5 pièces, 50 m², 1450 francs charges comprises" in r and "1600" not in r and "https://flatfox.ch/fr/flat/x/2/" in r, r
         assert vu[0][1]["max_price"] == 1500 and ("pk", 9) not in vu[1][1]
         assert instant.answer("Je cherche un appartement de 3 pièces à Genève").startswith("Aucun appartement") and instant.answer("trouve un appartement à louer à Tours") is None
+        ap._get = lambda c, p: [{"pk": 1, "price_display": 300}, {"pk": 2, "price_display": 900}] if c == "/pin/" else [f(1, 300, number_of_rooms="1"), f(2, 900, number_of_rooms="3")]
+        r = instant.answer("Je cherche un studio à Genève")
+        assert r.startswith("1 appartement à Genève") and "méfiance" in r and "lieu-geneve" in r, r
         def casse(*a):
             raise OSError("x")
         ap._get = casse
@@ -1099,7 +1102,8 @@ def test_appartements_et_relus():
     finally:
         ap._get = vrai
     for q, mot in (("Quels pneus pour ma CFMOTO 450SR ?", "150/60 R17"), ("Quelles sont les règles pour faire voler un drone de moins de 250 g en France ?", "AlphaTango"),
-                   ("Je travaille de nuit, comment organiser mon sommeil ?", "INRS".lower()), ("Explique-moi la différence entre SSIAP 1 et SSIAP 2", "70 heures")):
+                   ("Je travaille de nuit, comment organiser mon sommeil ?", "INRS".lower()), ("Explique-moi la différence entre SSIAP 1 et SSIAP 2", "70 heures"),
+                   ("Comment déclarer mes revenus de coach sportif ?", "2042-C-PRO"), ("Comment négocier mon salaire lors d'un entretien en Suisse ?", "brut annuel")):
         assert mot in (instant.answer(q) or ""), q
     assert instant.answer("Quelle pression pour les pneus de ma moto ?") is None or "110/70" not in instant.answer("Quelle pression pour les pneus de ma moto ?")
     w = proactive.weather_forecast; proactive.weather_forecast = lambda j="", v="": f"{v} {j} : brouillard, 1° à 7°, pas de pluie."

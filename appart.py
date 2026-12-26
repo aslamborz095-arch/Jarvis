@@ -10,19 +10,20 @@ ZONES = {"lausanne": (46.52, 6.63), "geneve": (46.20, 6.14), "nyon": (46.38, 6.2
 
 def _get(chemin, params):
     import httpx
-    r = httpx.get(API + chemin, params=params, timeout=20, headers={"Accept": "application/json", "User-Agent": "Jarvis (assistant personnel)"})
+    r = httpx.get(API + chemin, params=params, timeout=20, headers={"Accept": "application/json", "Accept-Language": "fr", "User-Agent": "Jarvis (assistant personnel)"})
     r.raise_for_status()
     d = r.json()
     return d.get("results", []) if isinstance(d, dict) else d
 
 
 def liens(ville, maxi):
-    v = urllib.parse.quote(re.sub(r"[ ']+", "-", ville.lower()))
+    from toolbox import plain
+    v = re.sub(r"[ ']+", "-", plain(ville))
     p = f"?pt={maxi}" if maxi else ""
     return f"Autres sites : https://www.immoscout24.ch/fr/appartement/louer/lieu-{v}{p} et https://www.homegate.ch/louer/appartement/lieu-{v}/liste-annonces"
 
 
-def rent_search(ville: str, loyer_max: int = 0, pieces_min: float = 0):
+def rent_search(ville: str, loyer_max: int = 0, pieces_min: float = 0, pieces_max: float = 0):
     from toolbox import plain
     cle, maxi = plain(ville).strip(), int(loyer_max or 0)
     if cle not in ZONES:
@@ -33,8 +34,8 @@ def rent_search(ville: str, loyer_max: int = 0, pieces_min: float = 0):
         q["max_price"] = maxi
     try:
         pins = _get("/pin/", q)
-        pks = sorted({p["pk"] for p in pins if p.get("pk") and (not maxi or (p.get("price_display") or 0) <= maxi)}, reverse=True)[:40]
-        ls = _get("/public-listing/", [("pk", k) for k in pks] + [("limit", 40)]) if pks else []
+        pks = sorted({p["pk"] for p in pins if p.get("pk") and (not maxi or (p.get("price_display") or 0) <= maxi)}, reverse=True)[:120]
+        ls = _get("/public-listing/", [("pk", k) for k in pks] + [("limit", 120)]) if pks else []
     except Exception as e:
         return f"flatfox.ch ne répond pas ({type(e).__name__}), je n'ai donc vérifié aucune annonce. {liens(ville, maxi)}"
     ok = []
@@ -45,7 +46,7 @@ def rent_search(ville: str, loyer_max: int = 0, pieces_min: float = 0):
         except (TypeError, ValueError):
             pi = 0
         if x.get("pk") in pks and x.get("offer_type") == "RENT" and x.get("object_category") == "APARTMENT" and x.get("price_unit", "monthly") == "monthly" and not x.get("reserved") \
-                and 200 < prix and (not maxi or prix <= maxi) and pi >= float(pieces_min or 0):
+                and 200 < prix and (not maxi or prix <= maxi) and pi >= float(pieces_min or 0) and (not pieces_max or 0 < pi <= float(pieces_max)):
             ok.append((x.get("published") or "", prix, pi, x))
     if not ok:
         return f"Aucun appartement{f' à {maxi} francs ou moins' if maxi else ''} à {ville} sur flatfox.ch en ce moment, monsieur. {liens(ville, maxi)}"
@@ -55,12 +56,14 @@ def rent_search(ville: str, loyer_max: int = 0, pieces_min: float = 0):
         n += [f"{x['surface_living']} m²"] if x.get("surface_living") else []
         n += [f"{prix} francs {'charges comprises' if x.get('rent_gross') else 'affichés'}", x.get("public_address") or x.get("city") or ville]
         n += ["durée limitée"] if x.get("is_temporary") else []
+        n += ["prix anormalement bas, méfiance"] if prix < 500 else []
         return "- " + ", ".join(n) + "\n  https://flatfox.ch" + str(x.get("url") or f"/fr/flat/{x['pk']}/").removeprefix("https://flatfox.ch")
-    return (f"{len(ok)} appartement{'s' if len(ok) > 1 else ''} à {ville} et tout près{f', {maxi} francs au plus' if maxi else ''}, sur flatfox.ch, les plus récents :\n"
+    nb = "Plus de " if len(pks) >= 120 else ""
+    return (f"{nb}{len(ok)} appartement{'s' if len(ok) > 1 else ''} à {ville} et tout près{f', {maxi} francs au plus' if maxi else ''}, sur flatfox.ch, les plus récents :\n"
             + "\n".join(ligne(p, pi, x) for _, p, pi, x in ok[:6]) + f"\nNe versez rien avant la visite. {liens(ville, maxi)}")
 
 
 SPECS = [("rent_search", "Cherche en direct des appartements à louer dans une ville suisse (flatfox.ch), avec loyer maximum en francs et nombre de pièces minimum. Pour les alertes reçues par mail : logement_status.",
-          {"type": "object", "properties": {"ville": {"type": "string"}, "loyer_max": {"type": "integer"}, "pieces_min": {"type": "number"}}, "required": ["ville"]})]
+          {"type": "object", "properties": {"ville": {"type": "string"}, "loyer_max": {"type": "integer"}, "pieces_min": {"type": "number"}, "pieces_max": {"type": "number"}}, "required": ["ville"]})]
 FUNCS = {"rent_search": rent_search}
 DANGEROUS = set()

@@ -436,6 +436,8 @@ def _appart(m):
     p = re.search(r"(\d[\d ']{2,6})\s*(?:francs?|chf|fr\b)", x)
     n = re.search(r"(\d(?:[.,]5)?)\s*pieces?", x)
     v = {"geneve": "Genève", "neuchatel": "Neuchâtel", "delemont": "Delémont", "bale": "Bâle"}.get(v, v.title())
+    if "studio" in x:
+        return appart.rent_search(v, int(re.sub(r"\D", "", p.group(1))) if p else 0, 0, 1.5)
     return appart.rent_search(v, int(re.sub(r"\D", "", p.group(1))) if p else 0, float(n.group(1).replace(",", ".")) if n else 0)
 
 
@@ -768,6 +770,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\bdrones?\b)(?=.*(?:250 ?g|mini|leger))(?=.*(?:regles?|droit|loi|reglementation|permis|enregistr|obligat|autoris))(?!.*(?:suisse|professionnel)).{12,140}", _relu("drone")),
     (r"(?=.*(?:travaille? (?:de|la) nuit|apres (?:une|ma) nuit de travail|poste de nuit))(?=.*(?:sommeil|dormir|sieste|dors))(?=.*(?:comment|conseils?|organiser|mieux)).{15,140}", _relu("sommeil")),
     (r"(?=.*\bssiap ?1\b)(?=.*(?:ssiap ?2|\bet (?:le )?2\b))(?=.*(?:difference|compar|passer d)).{12,110}", _relu("ssiap")),
+    (r"(?=.*\bdeclarer\b)(?=.*\b(?:revenus?|recettes|chiffre d'affaires|argent|gains)\b)(?=.*\bcoach\w*)(?!.*(?:suisse|geneve|lausanne)).{15,120}", _relu("revenus")),
+    (r"(?=.*\bnegoci\w+)(?=.*\bsalaire\b)(?=.*\b(?:suisse|geneve|lausanne|vaud|valais)\b)(?!.*\b\d{4,}\b)(?!.*(?:mail|lettre|message)).{15,130}", _relu("negocier")),
     (r"(?=.*\b(?:manteau|parapluie|m'habiller|gants|veste)\b)(?=.*\b(?:dois-je|faut-il|est-ce que|besoin|comment|je prends|quoi)\b).{8,110}", _manteau),
     (r"(?:(?:trouve|cherche|montre)(?:-moi| moi)?|je cherche|y a-t-il|il y a) (?:un |une |des |les )?(?:appartements?|apparts?|logements?|studios?)(?: (?:de )?\d(?:[.,]5)? pieces?)?(?: a louer| en location| libres?)? (?:a|sur|vers) (?P<v>[a-z' -]{3,20}?)(?:,? (?:a |pour |de )?(?:moins de|maximum|max|jusqu'a|sous)? ?\d[\d ']{2,6} ?(?:francs?|chf|fr)(?: (?:max(?:imum)?|par mois))?)?", _appart),
     (r"(?:supprime|annule|enleve|efface|retire)(?:-moi| moi)? (?:la |ma )derniere depense", _depense_sup),

@@ -161,6 +161,13 @@ RELU = {
                "- Café : trois tasses au plus, en début de poste ; rien dans les 6 heures avant le coucher.\n- Sieste au travail, si c'est permis : moins de 20 minutes. Sieste longue, 1 h 30 : plutôt en repos.\n"
                "- Lumière forte avant ou au début du poste.\n- Trois repas réguliers, collation légère la nuit.\nSomnolent au volant : ne conduisez pas. Si le sommeil reste mauvais, parlez-en au médecin du travail.\n"
                "Source : https://www.inrs.fr/risques/travail-horaires-atypiques/demarche-de-prevention.html",
+    "revenus": "Coach sportif en micro-entreprise, en France :\n- Urssaf : déclarez vos recettes chaque mois ou chaque trimestre sur autoentrepreneur.urssaf.fr, même à 0 €.\n"
+               "- Impôts : une fois par an, au printemps, déclaration 2042 et son annexe 2042-C-PRO, même avec le versement libératoire.\n"
+               "- Coaching payé : carte professionnelle d'éducateur sportif obligatoire (declaration-educateur.sports.gouv.fr), à renouveler tous les 5 ans.\n"
+               "Pour une activité en Suisse, les règles sont différentes : dites-le-moi.\nSource : https://www.impots.gouv.fr/professionnel/questions/je-suis-micro-entrepreneur-dois-je-deposer-une-declaration-de-resultats-la\nSource : https://www.sports.gouv.fr/educateurs-sportifs",
+    "negocier": "Négocier en Suisse :\n- Parlez en brut annuel, 13e salaire compris, jamais en net.\n- Avant : relevez le salaire usuel du poste avec Salarium (Office fédéral de la statistique, gratuit). Fixez votre demande et votre minimum.\n"
+                "- Pendant : une fourchette appuyée sur des chiffres et vos résultats, puis laissez parler.\n- Regardez aussi : majorations de nuit, 2e pilier, vacances, horaires.\n- Demandez l'offre écrite avant d'accepter.\n"
+                "Donnez-moi un brut mensuel et le canton : je calcule le net.\nSource : https://www.orientation.ch/fr/negocier-son-salaire",
     "ssiap": "SSIAP 1 : agent de sécurité incendie, 67 heures de formation au moins. SSIAP 2 : chef d'équipe, 70 heures au moins ; il dirige les agents et gère le poste de sécurité. "
              "Pour passer le SSIAP 2 : avoir le SSIAP 1, 1 607 heures d'activité comme agent sur les 24 derniers mois, un secourisme à jour et un certificat médical. "
              "Recyclage tous les 3 ans dans les deux cas.\nSource : https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf"}
