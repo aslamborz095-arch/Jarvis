@@ -169,7 +169,7 @@ def test_instantane():
         assert "Routine" in instant.answer("Tous les matins à 7h fais-moi le briefing") and routines._read()[-1]["time"] == "07:00"
         assert "Routine" in instant.answer("Donne-moi la météo du lundi au vendredi à 6h30") and routines._read()[-1]["days"] == [0, 1, 2, 3, 4]
         n = len(routines._read())
-        for q in ("Pourquoi tu te réveilles tous les jours à 9h ?", "Je travaille tous les soirs à 21h", "Tous les jours à 9h", "Rappelle-moi de boire tous les jours à 9h"):
+        for q in ("Pourquoi tu te réveilles tous les jours à 9h ?", "Je travaille tous les soirs à 21h", "Tous les jours à 9h", ):
             assert instant.answer(q) is None, q
         assert len(routines._read()) == n
         assert "sport" in instant.answer("Coche ma séance de sport")
@@ -1232,6 +1232,29 @@ def test_deplacer_rappel():
             assert livre.trouver("roman") == f and livre.trouver("mon livre") == f
         finally:
             livre.CACHE = o
+
+
+def test_actions_vraies():
+    import instant, money, routines, proactive as p, brain
+    mem, bud, rou = [], {"items": [], "limits": {}}, []
+    s = (p._load, p._save, money._load, money._save, routines._read, routines._write)
+    p._load, p._save = (lambda: [dict(x) for x in mem]), (lambda r: mem.__setitem__(slice(None), r))
+    money._load, money._save = (lambda: bud), (lambda d: None)
+    routines._read, routines._write = (lambda: list(rou)), (lambda r: rou.__setitem__(slice(None), r))
+    try:
+        r = instant.answer("J'ai dépensé 12 euros au restaurant"); assert "12.00 €" in r and len(bud["items"]) == 1, r
+        r = instant.answer("Non, c'était 15 euros"); assert "15.00 € au lieu de 12.00 €" in r and bud["items"][0]["amount"] == 15, r
+        r = instant.answer("Rappelle-moi tous les lundis à 9h de sortir les poubelles"); assert "sortir les poubelles" in r and rou[0]["goal"] == "rappel : sortir les poubelles", r
+        r = instant.answer("Supprime la routine des poubelles"); assert r.startswith("Routine supprimée") and not rou, r
+        assert "Je ne trouve pas" in instant.answer("Supprime la routine des poubelles")
+        r = instant.answer("Mets un minuteur de 1 minute"); assert r.startswith("Minuteur de 1 minute lancé") and len(mem) == 1, r
+        assert "10 minutes" in instant.answer("Lance un minuteur de 10 minutes")
+        assert instant.answer("Annule le minuteur") == "2 minuteurs annulés." and not mem
+    finally:
+        p._load, p._save, money._load, money._save, routines._read, routines._write = s
+    f = lambda q, t: brain.pretend({"messages": [{"role": "user", "content": q}]}, t)
+    assert f("Supprime la routine des poubelles", "Routine des poubelles supprimée.") and f("Mets un minuteur de 1 minute", "Minuteur de 1 minute en cours.") and f("J'ai dépensé 12 euros au restaurant", "Dépense de 12 euros au restaurant enregistrée.")
+    assert not f("Quelle est la date ?", "Nous sommes samedi.") and not f("Mets-moi en condition pour courir", "Commence par marcher dix minutes.")
 
 
 def test_offres_suisses():

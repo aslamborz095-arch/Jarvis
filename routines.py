@@ -122,6 +122,13 @@ def routine_list():
 def routine_remove(id: str):
     with _lock:
         r = _read()
+        if not any(x["id"] == id for x in r):      # par ses mots : « la routine des poubelles »
+            m = [w.rstrip("s") for w in re.findall(r"[a-z0-9]{4,}", _plain(id)) if w not in ("routine", "rappel", "supprime")]
+            c = [x for x in r if m and all(w in _plain(x["goal"]) for w in m)]
+            if len(c) == 1:
+                _write([x for x in r if x is not c[0]])
+                return f"Routine supprimée : {c[0]['goal']} ({c[0]['when']})."
+            return "Routine introuvable." if not c else "Plusieurs routines correspondent : " + " ; ".join(x["goal"][:60] for x in c)
         n = len(r)
         r = [x for x in r if x["id"] != id]
         _write(r)
@@ -181,6 +188,11 @@ def tick():
     for x in fire:
         try:
             import missions, wake
+            if x["goal"].startswith("rappel : "):      # simple rappel qui se répète : on le dit, aucune mission
+                import voice
+                wake.push("reminder", text=x["goal"][9:])
+                voice.speak_local(f"Monsieur, je vous rappelle : {x['goal'][9:]}")
+                continue
             done = direct(x["goal"])
             if done:
                 wake.push("reply", res={"reply": done, "log": [f"routine {x['id']}"], "backend": "routine"})
@@ -210,11 +222,11 @@ def start():
 
 S = {"type": "string"}
 SPECS = [
-    ("routine_add", "Programme une action récurrente, seulement si l'utilisateur l'a demandée. goal = ce qu'il faut faire. when = jours + heure EXACTS donnés par lui "
+    ("routine_add", "Programme une action récurrente, seulement si l'utilisateur l'a demandée. goal = ce qu'il faut faire ; pour un simple rappel à voix haute, commence goal par « rappel : ». when = jours + heure EXACTS donnés par lui "
      "(« tous les jours HHhMM », « en semaine HHhMM », jours séparés par des virgules + heure) ; s'il n'a pas donné l'heure, demande-la.",
      {"type": "object", "properties": {"goal": S, "when": S}, "required": ["goal", "when"]}),
     ("routine_list", "Liste les routines programmées.", {"type": "object", "properties": {}, "required": []}),
-    ("routine_remove", "Supprime une routine (id).", {"type": "object", "properties": {"id": S}, "required": ["id"]}),
+    ("routine_remove", "Supprime une routine (id, ou mots de son but).", {"type": "object", "properties": {"id": S}, "required": ["id"]}),
 ]
 FUNCS = {"routine_add": routine_add, "routine_list": routine_list, "routine_remove": routine_remove}
 DANGEROUS = set()

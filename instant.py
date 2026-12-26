@@ -737,6 +737,47 @@ def _rappel_suivant(m):
     return f"Prochain rappel : « {r[0]['text']} », le {d:%d/%m à %H:%M}, dans {dans}."
 
 
+def _minuteur(m):
+    import proactive
+    n, u, x = int(1 if m.group("n") == "une" else UN.get(m.group("n"), m.group("n"))), m.group("u"), m.group("x")
+    k = 3600 if u.startswith("h") else 60 if u.startswith("m") else 1
+    s = n * k + (int(x) * (60 if k == 3600 else 1) if x else 0)
+    if not 0 < s <= 86400:
+        return None
+    nom = "heure" if k == 3600 else "minute" if k == 60 else "seconde"
+    return proactive.timer(s, f"{n} {nom}{'s' if n > 1 else ''}" + (f" {int(x):02d}" if x else ""))
+
+
+def _minuteur_stop(m):
+    import proactive
+    return proactive.timer_stop()
+
+
+def _routine_sup(m):
+    import routines
+    r = routines.routine_remove(m.group("x"))
+    return "Je ne trouve pas cette routine. " + routines.routine_list() if r == "Routine introuvable." else r
+
+
+def _rappel_repete(m):
+    import routines
+    when, goal = m.group("w1") or m.group("w2"), m.group("g1") or m.group("g2")
+    if not routines.parse(when):
+        return None
+    r = routines.routine_add("rappel : " + _orig(m, goal), when)
+    return re.sub(r"Routine \w+ créée : (.+?) — rappel : ", r"Rappel répété, \1 : ", r) if r.startswith("Routine") else r if "existe" in r else None
+
+
+def _depense(m):
+    import money
+    return money.expense_add(m.group("n").replace(" ", ""), _orig(m, m.group("l")).strip() if m.group("l") else "")
+
+
+def _depense_fix(m):
+    import money
+    return money.expense_fix(m.group("n"))
+
+
 def _rappel_bouge(m):
     import proactive
     g = m.groupdict()
@@ -797,6 +838,12 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:musique|chanson|morceau|titre) precedente?", _media("precedent", "Morceau précédent.")),
     (r"(?:mets |passe (?:a )?)?(?:la )?(?:musique|chanson) suivante sur (?:mon|le) telephone", _phone("suivant", "Morceau suivant sur le téléphone.")),
     (r"mets (?:la )?musique (?:du|de mon|sur mon|sur le) telephone (?:en|sur) pause|mets (?:la )?musique en pause sur (?:mon|le) telephone", _phone("pause", "C'est fait, monsieur.")),
+    (rf"rappelle(?:-moi| moi) (?P<w1>{EACH}) (?:de |d'|qu'il faut )(?P<g1>.{{4,150}}?)|rappelle(?:-moi| moi) (?:de |d')(?P<g2>.{{4,150}}?) (?P<w2>{EACH})", _rappel_repete),
+    (r"(?:supprime|annule|enleve|efface|retire|arrete)(?:-moi| moi)? (?:la |ma |cette )?(?:routine|rappel repete) (?:de la |de l'|des |du |de |d'|pour |\")?(?P<x>.{3,80}?)\"?", _routine_sup),
+    (r"(?:mets?|lance|demarre|programme|regle|fais)(?:-moi| moi)? (?:un |le )?(?:minuteur|minuterie|compte a rebours|timer)(?: de| pour| sur)? (?P<n>\d{1,3}|une?|deux|trois|cinq|dix) ?(?P<u>heures?|h|minutes?|min|mn|secondes?|s)(?: ?(?:et )?(?P<x>\d{1,2})(?: ?(?:minutes?|min|secondes?|s))?)?", _minuteur),
+    (r"(?:annule|arrete|stoppe?|supprime|coupe)(?:-moi| moi)? (?:le |mon |les |mes |ce )?(?:minuteurs?|minuterie|timer|compte a rebours)", _minuteur_stop),
+    (r"(?:j'ai|je viens de) (?:depense|depenser|paye|payer) (?P<n>\d{1,5}(?:[.,]\d{1,2})?) ?(?:euros?|€|e)(?: (?:au |a la |aux |a l'|chez |en |pour |de |d'|dans )(?P<l>(?!mon |ma |mes |hier|avant).{2,50}))?", _depense),
+    (r"(?:non |euh |pardon |en fait |ah non )*(?:c'etait|c'est) (?:plutot )?(?P<n>\d{1,5}(?:[.,]\d{1,2})?) ?(?:euros?|€)(?: en fait| pas .{1,20})?", _depense_fix),
     (rf"(?P<w1>{EACH}) (?P<g1>.{{4,200}}?)|(?P<g2>.{{4,200}}?) (?P<w2>{EACH})", _routine),
     (rf"(?:combien (?:font|fait|valent|vaut) |convertis )(?P<s>\d[\d ]*(?:[.,]\d+)?) ?(?P<d1>{DEV}) en (?P<d2>{DEV})", _money),
     (r"(?:appelle|telephone a) (?P<qui>(?!moi\b|le |la |les |un |une |l'|ce |cette )[a-z][a-z' -]{1,30})", _call),

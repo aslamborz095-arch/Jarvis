@@ -594,13 +594,19 @@ def pas_francais(st, text):
     return not sus(vu) and not re.search(r"tradui|anglais|allemand|espagnol|portugais|italien|langue|dit-on|en russe|turc|polonais", vu, re.I)
 
 
+# réponse courte à un ordre : tout participe d'action compte (« Routine des poubelles supprimée. », « Minuteur en cours. », sans outil, le 26/12)
+AGI = re.compile(r"\b(?:enregistr|supprim|ajout|annul|programm|not|cré|lanc|activ|désactiv|modifi|déplac|décal|arrêt|démarr|corrig|retir|efface?|envoy|réglé?)(?:é|ée|és|ées)\b|\ben cours\b", re.I)
+
+
 def pretend(st, text):
     """25/12 : « Supprime le rappel… » → « C'est fait. », sans aucun outil. L'IA annonce une action qu'elle n'a pas faite."""
     if st.get("sub") or st.get("faits") or set(st.get("ran", [])) - {"recall", "web_search", "plus_d_outils"}:
         return False
     q = [m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str) and not m["content"].startswith("Tu n'as ")]
     q = _plain(re.sub(r"\[[^\]]*\]\s*", "", q[-1])).strip() if q else ""
-    return bool(ORDRE.search(q)) and bool(CLAIM.search(text) or FAIT.search(text))
+    if re.match(r"j'ai (?:depense|paye)|je viens de (?:depenser|payer)|rappelle-moi (?!ce que)|(?:non )?c'etait \d", q) or ORDRE.search(q):
+        return bool(CLAIM.search(text) or FAIT.search(text) or len(text) < 220 and AGI.search(text))
+    return False
 
 
 def _call_model(st):

@@ -45,7 +45,7 @@ def expense_add(amount: float, label: str = "", category: str = "", date: str = 
         return f"Date non comprise : « {date} » (exemples : hier, 21/12)."
     rentree = kind.lower().startswith(("rent", "rev", "gain", "income")) or float(str(amount).replace(",", ".")) < 0
     c = "rentrée" if rentree else _cat(label, category)
-    d["items"].append({"date": day, "amount": amt if not rentree else -amt, "label": label, "cat": c})
+    d["items"].append({"date": day, "amount": amt if not rentree else -amt, "label": label, "cat": c, "cree": datetime.datetime.now().isoformat(timespec="seconds")})
     _save(d)
     msg = f"{'Rentrée' if rentree else 'Dépense'} notée : {amt:.2f} € — {label or c} ({c})."
     lim = d["limits"].get(c)
@@ -54,6 +54,18 @@ def expense_add(amount: float, label: str = "", category: str = "", date: str = 
         if spent >= lim * 0.8:
             msg += f" Attention : {spent:.0f} € sur {lim:.0f} € de budget {c} ce mois-ci."
     return msg
+
+
+def expense_fix(amount):
+    """« Non, c'était 15 euros » : corrige la dépense notée il y a moins de 15 minutes."""
+    d = _load()
+    lim = (datetime.datetime.now() - datetime.timedelta(minutes=15)).isoformat(timespec="seconds")
+    if not d["items"] or (d["items"][-1].get("cree") or "") < lim:
+        return None
+    x = d["items"][-1]
+    avant, x["amount"] = abs(x["amount"]), float(str(amount).replace(",", ".")) * (-1 if x["amount"] < 0 else 1)
+    _save(d)
+    return f"Corrigé : {abs(x['amount']):.2f} € au lieu de {avant:.2f} € — {x['label'] or x['cat']}."
 
 
 def expense_remove():

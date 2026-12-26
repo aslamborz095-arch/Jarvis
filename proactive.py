@@ -281,6 +281,19 @@ def _dernier():
     return rec[-1] if rec else r[0] if len(r) == 1 else None
 
 
+def timer(secondes, texte):
+    """Minuteur à la seconde près (vérifié toutes les 5 s)."""
+    dt = datetime.datetime.now() + datetime.timedelta(seconds=secondes)
+    r = _load(); r.append({"text": f"minuteur de {texte} terminé", "when": dt.isoformat(timespec="seconds"), "done": False, "cree": datetime.datetime.now().isoformat(timespec="seconds")}); _save(r)
+    return f"Minuteur de {texte} lancé : fin à {dt:%H:%M:%S}."
+
+
+def timer_stop():
+    r = _load(); g = [x for x in r if not x.get("done") and x["text"].startswith("minuteur de ")]
+    _save([x for x in r if x not in g])
+    return "Aucun minuteur en cours." if not g else "Minuteur annulé." if len(g) == 1 else f"{len(g)} minuteurs annulés."
+
+
 def reminder_move(when: str, match: str = ""):
     """Change l'heure ou le jour d'un rappel prévu ; une heure seule garde le jour, un jour seul garde l'heure."""
     import re
@@ -344,7 +357,7 @@ def start():
     def loop():
         while True:
             try:
-                now = datetime.datetime.now().isoformat(timespec="minutes")
+                now = datetime.datetime.now().isoformat(timespec="seconds")
                 r, changed = _load(), False
                 for x in r:
                     if not x.get("done") and x["when"] <= now:
@@ -356,7 +369,7 @@ def start():
                     _save(r)
             except Exception:
                 pass
-            time.sleep(20)
+            time.sleep(5)
     threading.Thread(target=loop, daemon=True).start()
 
 
