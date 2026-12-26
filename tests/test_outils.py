@@ -1143,6 +1143,31 @@ def test_ancienne_erreur_retiree():
     assert "Argentine" in brain.fresh(h(), "Quelle est la capitale du Portugal ?", True)[1]["content"]
 
 
+def test_demission_voisin_batterie():
+    import instant, docmaker, news, brain, verif
+    vu, cd, nh = [], docmaker.create_document, news.news_headlines
+    docmaker.create_document = lambda t, c, f="docx", *a, **k: vu.append(c) or "Document créé : x.docx"
+    news.news_headlines = lambda s="", n=5: vu.append(s) or f"L'actualité sur {s}, selon Google Actualités :\n1. Titre"
+    try:
+        r = instant.answer("Écris-moi une lettre de démission pour l'hôpital")
+        assert "À compléter" in r and "[durée du préavis]" in vu[0] and "Paris" not in vu[0], r
+        r = instant.answer("Quelles sont les dernières nouvelles à Tours ?")
+        assert vu[-1].startswith("Tours Indre-et-Loire") and "L'actualité à Tours" in r, r
+        instant.answer("Donne-moi les infos du jour")
+        assert vu[-1] == ""
+    finally:
+        docmaker.create_document, news.news_headlines = cd, nh
+    for q, mot in (("Quel préavis pour quitter mon poste à l'hôpital public ?", "2 mois à partir de 2 ans"), ("Mon voisin fait du bruit la nuit alors que je dors le jour, que faire ?", "Conciliateur"),
+                   ("Comment recharger la batterie de ma moto en hiver ?", "borne moins d'abord")):
+        assert mot in (instant.answer(q) or ""), q
+    assert [x[1] for x in docmaker.parse("Aslambek Khankarov\n[adresse]\n\nUne longue phrase coupée au milieu par un retour à la ligne automatique du texte\nqui continue ici.")] == \
+        ["Aslambek Khankarov", "[adresse]", "Une longue phrase coupée au milieu par un retour à la ligne automatique du texte qui continue ici."]
+    a = "En hiver, retire la batterie, place-la à l'abri du froid et branche un chargeur de maintien réglé sur 12 V pendant 8 à 10 heures avant de la remonter."
+    b = "Déconnecte la batterie, mets-la à l'abri du gel et branche un chargeur de maintien 12 V ; laisse-la se charger 8 à 10 heures, puis remonte-la."
+    assert brain._dedupe(a + b) == b and brain._dedupe(a + " " + b) == a + " " + b
+    assert "repos" in verif.memo("Fais-moi un tableau de progression pompes sur 4 semaines") and "crochets" in verif.memo("Écris une lettre de résiliation")
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'

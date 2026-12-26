@@ -20,7 +20,7 @@ def _out(title, ext):
 
 def parse(md):
     """→ liste de blocs (kind, data) : h1/h2/h3, p, ul, ol, table, page."""
-    blocks, table, lst, brk = [], [], None, True
+    blocks, table, lst, brk, prec = [], [], None, True, ""
     def flush():
         nonlocal table, lst
         if table:
@@ -58,11 +58,11 @@ def parse(md):
             flush(); brk = True; continue
         if lst:
             flush()
-        if blocks and blocks[-1][0] == "p" and not brk:   # lignes consécutives = même paragraphe
+        if blocks and blocks[-1][0] == "p" and not brk and not (len(prec) < 62 and re.match(r"[A-ZÀ-Ý\d\[(]", s.strip())):   # lignes consécutives = même paragraphe, sauf lignes courtes (adresse, signature)
             blocks[-1] = ("p", blocks[-1][1] + " " + s.strip())
         else:
             blocks.append(("p", s.strip()))
-        brk = False
+        brk, prec = False, s.strip()
         continue
     flush()
     return blocks
@@ -81,7 +81,7 @@ def _docx(title, blocks):
     d = docx.Document()
     d.styles["Normal"].font.name = "Calibri"
     d.styles["Normal"].font.size = Pt(11)
-    if not blocks or blocks[0] != ("h1", title):
+    if (not blocks or blocks[0] != ("h1", title)) and not re.match(r"(?i)(lettre|courrier)\b", title):      # une lettre commence par l'expéditeur, pas par un titre
         d.add_heading(title, 0)
     for k, v in blocks:
         if k in ("h1", "h2", "h3"):

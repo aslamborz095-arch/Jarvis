@@ -919,6 +919,11 @@ def _dedupe(text):
         if re.findall(r"\d+", x) == re.findall(r"\d+", y) and difflib.SequenceMatcher(None, _plain(x), _plain(y)).ratio() > 0.8 and (d := set(mots(x)) ^ set(mots(y))) is not None \
                 and len(d) <= 3 and not d & {"ne", "n", "pas", "non", "sans"} and (set(mots(x)) <= set(mots(y)) or set(mots(y)) <= set(mots(x))):
             return x
+    colle = re.split(r"(?<=[a-zà-ÿ0-9]{2}[.!?])(?=[A-ZÀ-Ý][a-zà-ÿ])", text)      # deux versions de la réponse collées sans espace : la seconde suffit
+    if len(colle) == 2 and min(map(len, colle)) > 90 and 0.6 < len(colle[0]) / len(colle[1]) < 1.7:
+        x, y = (set(w for w in mots(c) if len(w) > 3) for c in colle)
+        if len(x & y) / max(1, min(len(x), len(y))) >= 0.5:
+            return colle[1].strip()
     out, vus = "", []
     for p, s in zip(ph, sep):
         if mots(p) and mots(p) in vus:

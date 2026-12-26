@@ -425,6 +425,22 @@ def _sos(m):
     return pratique.premiers_secours(k)
 
 
+def _demission(m):
+    import pratique
+    return pratique.lettre_demission()
+
+
+def _news_ville(m):
+    import news, proactive
+    v = m.group("v").strip()
+    if v in ("ici", "chez moi", "dans ma ville"):
+        v = toolbox.plain(proactive.CITY)
+    if re.match(r"(?:propos|la |l'|une? )", v):
+        return None
+    r = news.news_headlines("Tours Indre-et-Loire when:3d" if v == "tours" else f"{v} when:3d", 5)
+    return re.sub(r" sur [^\n]{3,60}? when:3d", f" à {v.title()}", r)
+
+
 def _manteau(m):
     import pratique, proactive
     q = m.group(0)
@@ -781,6 +797,11 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\b(?:malaise|evanoui\w*|inconscient\w*|perte de connaissance|perdu connaissance|arret cardiaque|massage cardiaque|respire (?:plus|pas)|etouffe\w*|avale de travers|hemorragie|saigne beaucoup|saignement (?:abondant|important)|brulures?|s'est brule\w*|me suis brule\w*)\b)(?!.*(?:estomac|gastri|solaire|coup de soleil|pc|ordinateur|roman|chapitre|scene|video|ssiap|formation|exercice|affiche)).{6,110}", _sos),
     (r"(?=.*\bassurances?\b)(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?=.*\b(?:obligatoire|obligation|minimum|vignette|carte verte|faut)\b)(?!.*(?:prix|moins cher|comparer|suisse)).{12,110}", _relu("assurance")),
     (r"(?=.*(?:carte grise|code de cession|certificat d'immatriculation))(?=.*\b(?:papiers?|documents?|comment|refaire|mettre a mon nom|a mon nom|perdu|sans|faut)\b)(?!.*(?:suisse|moto|prix|combien|coute|duplicata|vole)).{12,120}", _relu("cartegrise")),
+    (r"(?:ecris|redige|fais|prepare|cree)(?:-moi| moi)? (?:une |ma |la )?lettre de demission(?: (?:pour|de|a|du) (?:l'hopital|mon (?:poste|travail|employeur|boulot)))*", _demission),
+    (r"(?=.*\bpreavis\b)(?=.*\b(?:hopital|fonction publique|chu|hospitalier\w*|mon poste)\b)(?!.*(?:logement|loyer|bail|suisse)).{12,120}", _relu("preavis")),
+    (r"(?=.*\bvoisine?s?\b)(?=.*\b(?:bruit|bruyante?s?|tapage|musique|bruits)\b)(?=.*\b(?:que faire|droit|recours|comment|quoi faire|porter plainte|police)\b)(?!.*(?:lettre|courrier|ecris|suisse)).{12,150}", _relu("bruit")),
+    (r"(?=.*\bbatterie\b)(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?=.*\b(?:hiver|recharg\w*|charger|chargeur|entretenir|hivernage)\b)(?!.*(?:prix|acheter|telephone)).{12,120}", _relu("batterie")),
+    (r"(?:(?:quelles? sont|donne(?:-moi| moi)?|quoi de neuf|c'est quoi) )?(?:les |l')?(?:dernieres? |recentes? )?(?:nouvelles|actualites?|actus?|infos?)(?: locales?)?(?: du jour)? (?:a |sur )?(?P<v>ici|dans ma ville|(?<= a )[a-z' -]{3,25})", _news_ville),
     (r"(?=.*\bdeclarer\b)(?=.*\b(?:revenus?|recettes|chiffre d'affaires|argent|gains)\b)(?=.*\bcoach\w*)(?!.*(?:suisse|geneve|lausanne)).{15,120}", _relu("revenus")),
     (r"(?=.*\bnegoci\w+)(?=.*\bsalaire\b)(?=.*\b(?:suisse|geneve|lausanne|vaud|valais)\b)(?!.*\b\d{4,}\b)(?!.*(?:mail|lettre|message)).{15,130}", _relu("negocier")),
     (r"(?=.*\b(?:manteau|parapluie|m'habiller|gants|veste)\b)(?=.*\b(?:dois-je|faut-il|est-ce que|besoin|comment|je prends|quoi)\b).{8,110}", _manteau),

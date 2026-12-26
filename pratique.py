@@ -174,6 +174,17 @@ RELU = {
                   "- Pièce d'identité, justificatif de domicile de moins de 6 mois, permis, assurance.\n"
                   "Code de cession perdu ou expiré (15 jours) : demande possible sans lui, avec le numéro de formule et la date de l'ancienne carte grise. Le vendeur doit avoir déclaré la vente.\n"
                   "Délai normal : un mois ; après, amende possible.\nSource : https://www.plus.transformation.gouv.fr/experiences/4035077_perte-du-code-de-cession-dun-vehicule-ants",
+    "preavis": "Hôpital public, préavis de démission :\n- Contractuel (CDD ou CDI) : 8 jours avant 6 mois d'ancienneté, 1 mois de 6 mois à 2 ans, 2 mois à partir de 2 ans.\n"
+               "- Titulaire : pas de préavis fixe ; l'hôpital a 1 mois pour répondre et fixe la date de départ. Une fois acceptée, la démission est irrévocable.\n"
+               "Envoyez une lettre recommandée avec avis de réception. Démission : en général pas de chômage. Employé par une société de sécurité privée ? Ce sont les règles du privé : regardez votre contrat.\n"
+               "Source : https://www.justice.fr/fiche/demission-fonctionnaire-agent-contractuel",
+    "bruit": "Le bruit gênant est interdit de jour comme de nuit : répété, intense ou durable, il suffit. Dormir le jour ne vous retire aucun droit.\n1. Parlez-lui : beaucoup ignorent qu'on travaille de nuit.\n"
+             "2. Courrier simple, puis recommandé. Notez dates et heures, gardez des témoignages.\n3. Syndic ou bailleur, si c'est un immeuble. Mairie pour les arrêtés locaux.\n"
+             "4. Pendant le bruit : police ou gendarmerie, qui peuvent mettre une amende.\n5. Conciliateur de justice, gratuit, à passer avant le tribunal.\nSource : https://www.service-public.gouv.fr/particuliers/vosdroits/F612",
+    "batterie": "Batterie de moto en hiver :\n- Le mieux : un chargeur de maintien pour moto, laissé branché, dans un endroit sec et aéré. Jamais un chargeur de voiture : trop puissant.\n"
+                "- Intensité : un dixième de la capacité, soit environ 1 A pour 8 à 10 Ah.\n- Démontage : borne moins d'abord, puis plus. Au remontage : plus d'abord, puis moins.\n"
+                "- Batterie sans entretien : ne l'ouvrez pas, aucun niveau à faire. Batterie au lithium : chargeur compatible lithium seulement. Le type est écrit dessus.\n"
+                "Source : https://manualslib.fr/manual/700558/Cf-Moto-450Ss-2023.html?page=124",
     "ssiap": "SSIAP 1 : agent de sécurité incendie, 67 heures de formation au moins. SSIAP 2 : chef d'équipe, 70 heures au moins ; il dirige les agents et gère le poste de sécurité. "
              "Pour passer le SSIAP 2 : avoir le SSIAP 1, 1 607 heures d'activité comme agent sur les 24 derniers mois, un secourisme à jour et un certificat médical. "
              "Recyclage tous les 3 ans dans les deux cas.\nSource : https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf"}
@@ -194,6 +205,46 @@ SOS = {
                    "Bébé de moins d'un an : jamais au ventre, claques dans le dos puis appuis à deux doigts sur la poitrine.",
     "saignement": "1. Appuyez fort sur la plaie, sans relâcher, avec un tissu propre ; main protégée si possible.\n2. Allongez la personne, appelez le 15.\n3. Pansement serré pour garder la pression.\n"
                   "Ça coule encore, sur un bras ou une jambe : garrot au-dessus de la plaie, notez l'heure, ne le desserrez plus. Ne retirez jamais un objet planté."}
+
+
+def lettre_demission():
+    """26/12 : l'IA avait inventé « Paris », une date de départ et « deux semaines prévues par mon contrat »."""
+    import datetime, docmaker, proactive
+    M = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
+    j = datetime.date.today()
+    try:
+        ville = proactive.CITY
+    except Exception:
+        ville = "[ville]"
+    r = docmaker.create_document("Lettre de démission", f"""Aslambek Khankarov
+[adresse]
+[téléphone]
+
+[Nom de l'établissement]
+À l'attention de la direction des ressources humaines
+[adresse de l'établissement]
+
+{ville}, le {'1er' if j.day == 1 else j.day} {M[j.month - 1]} {j.year}
+
+Objet : démission
+Lettre recommandée avec avis de réception
+
+Madame, Monsieur,
+
+Je vous informe de ma décision de démissionner de mon poste d'agent de sûreté, que j'occupe depuis [date d'embauche].
+
+Mon préavis étant de [durée du préavis], je quitterai mes fonctions le [date de départ].
+
+Je vous remercie de me confirmer cette date et de me remettre, à mon départ, mon certificat de travail, mon solde de tout compte et l'attestation destinée à France Travail.
+
+Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.
+
+[signature]
+Aslambek Khankarov""", "docx")
+    if "créé" not in r:
+        return r
+    return ("C'est fait, monsieur : « Lettre de démission.docx », dans « Fichiers de Jarvis ». À compléter : adresses, date d'embauche, préavis, date de départ. "
+            "Contractuel de l'hôpital public : 8 jours, 1 mois ou 2 mois de préavis selon l'ancienneté. Ne l'envoyez qu'une fois votre nouveau contrat signé.")
 
 
 def premiers_secours(k):
