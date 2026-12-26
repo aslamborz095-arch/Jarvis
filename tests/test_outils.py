@@ -1353,6 +1353,25 @@ def test_age_et_moto():
     assert trains._joli("Geneve", "Genève") == "Genève" and trains._joli("Sion", "SION") == "Sion" and "en chiffres" in brain.system_prompt([], "x")
 
 
+def test_reprise_du_26():
+    """26/12 : chaîne « moteur en marche », deux ordres dans un rappel, « calcul impossible » entre deux dates."""
+    import instant as i, verif as v, proactive as pr, datetime as dt, pratique as p
+    vu = []; g = pr.remind, pr.reminders_list
+    pr.remind = lambda *a, **k: vu.append((a, k)) or "RAPPEL"; pr.reminders_list = lambda: "LISTE"
+    try:
+        r = i.answer("Mets un rappel demain à 9h pour vérifier la pression des pneus, puis dis-moi mes rappels")
+        assert r and r.startswith("Rappel" if "Rappel" in r else "RAPPEL") and r.endswith("LISTE") and len(vu) == 1 and "dis" not in str(vu[0]).replace("dimanche", ""), (r, vu)
+    finally:
+        pr.remind, pr.reminders_list = g
+    n = (dt.date.today() - dt.date(2026, 1, 5)).days
+    assert i.answer("Combien de jours entre le 5 janvier 2026 et aujourd'hui ?").startswith(f"{n} jours") and "10 jours" in i.answer("Combien de jours entre le 1er mars 2027 et le 11 mars 2027 ?")
+    assert "le 15" in i.answer("Quels sont les symptômes d'un AVC ?") and "massage" in i.answer("Que faire en cas de crise cardiaque ?") and i.answer("Mon oncle a eu un AVC en 2010") is None
+    r = i.answer("Compare le salaire net à Genève et à Lausanne pour 5500 francs brut"); assert "seul l'impôt change" in r and "4 950" in r and "Berne laissent" in r, r
+    q = "Quelle est la meilleure façon de nettoyer la chaîne de ma moto ?"
+    assert v.concerne(q) and any("ÉTEINT" in x[2] and v.re.search(x[0], v.__dict__.get("plain", __import__("toolbox").plain)(q)) for x in v.FICHES)
+    assert "5 h" in v.memo("Fais-moi un plan de révision en 5 points pour le recyclage SSIAP") and "aucun outil" in v.memo("Trouve un vol Paris Genève")
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)

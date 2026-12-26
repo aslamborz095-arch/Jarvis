@@ -125,6 +125,30 @@ def jours_feries(n=4):
     return auj + (f"Prochain jour férié en France : {ls[0]}, monsieur." if n == 1 else "Prochains jours fériés en France :\n" + "\n".join("- " + x for x in ls))
 
 
+def jours_entre(a, b=None):
+    """a, b : (jour, mois sans accent, année ou '')."""
+    from toolbox import plain
+    noms = [plain(x) for x in MOIS]
+    t = datetime.date.today()
+    def d(x, passe):
+        y = datetime.date(int(x[2] or t.year), noms.index(x[1]) + 1, int(x[0]))
+        return y.replace(year=y.year - 1) if passe and not x[2] and y > t else y
+    try:
+        p, q = d(a, b is None), d(b, False) if b else t
+    except ValueError:
+        return None
+    n = abs((q - p).days)
+    f = lambda x: "aujourd'hui" if x == t else f"le {'1er' if x.day == 1 else x.day} {MOIS[x.month - 1]} {x.year}"
+    return f"{n} jours entre {f(p)} et {f(q)}, soit {n // 7} semaines" + (f" et {n % 7} jour{'s' if n % 7 > 1 else ''}" if n % 7 else "") + ", monsieur."
+
+
+# Relu le 26/12/2026 : sante.gouv.fr (signes de l'AVC), HAS (infarctus du myocarde)
+SIGNES = {"avc": "Signes d'AVC, apparus brutalement : bouche déformée, faiblesse d'un côté (bras ou jambe), parole troublée ; parfois perte de vue d'un œil ou vision double. Un seul signe suffit : appelez le 15 tout de suite, "
+                 "même si les signes disparaissent. Notez l'heure de début. Rien à boire ni à manger, aucun médicament sans avis du 15.",
+          "coeur": "Signes d'infarctus : douleur qui serre la poitrine, parfois vers le bras, le dos ou la mâchoire, avec sueurs, nausées ou essoufflement. La douleur peut manquer, surtout chez les femmes, les personnes âgées ou diabétiques. "
+                   "Appelez le 15 tout de suite et ne conduisez pas. Si la personne ne réagit plus et ne respire plus normalement : 15, massage cardiaque, défibrillateur."}
+
+
 def heure_change(an=0):
     """Dernier dimanche de mars et d'octobre (règle européenne)."""
     t = datetime.date.today()

@@ -364,6 +364,10 @@ def _salaire(m):
     x = re.search(r"(\d[\d ']*\d)(?: ?(?:chf|francs?))", t)
     v = float(re.sub(r"[ ']", "", x.group(1))) if x else 0
     a = re.search(r"\b(\d\d) ans\b", t)
+    cs = re.findall(r"\b(?:geneve|vaud|valais|neuchatel|jura|berne|lausanne|sion|montreux|vevey|nyon|martigny|fribourg|zurich)\b", t)
+    if v >= 1000 and len(set(cs)) > 1:
+        r = pratique.salaire_suisse(v, int(a.group(1)) if a else 26)
+        return ("Même net avant impôt dans les deux cantons ; seul l'impôt change, monsieur. " + r + " Frontalier : Genève prélève à la source ; Vaud, Valais, Neuchâtel, Jura et Berne laissent en principe l'impôt à la France.")
     c = re.search(r"\b(?:geneve|vaud|valais|neuchatel|jura|berne|lausanne|sion|montreux|vevey|nyon|martigny|fribourg|zurich)\b", t)
     return pratique.salaire_suisse(v, int(a.group(1)) if a else 26, c.group(0) if c else "") if v >= 1000 else None
 
@@ -392,6 +396,18 @@ def _naissance(m):
     if n == ici:
         return f"Vous êtes né en {an - age} si l'anniversaire est passé, sinon en {an - age - 1}, monsieur."
     return f"Vous êtes né en {an - age - (n > ici)}, monsieur."
+
+
+def _jours_entre(m):
+    import pratique
+    g = m.groupdict()
+    a = (g["j1"], g["m1"], g["a1"] or "")
+    return pratique.jours_entre(a, (g["j2"], g["m2"], g["a2"] or "") if g["j2"] else None)
+
+
+def _signes(m):
+    import pratique
+    return pratique.SIGNES["avc" if re.search(r"avc|accident vasculaire|ait\b", m.group(0)) else "coeur"]
 
 
 def _conges(m):
@@ -697,6 +713,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
      r"(?P<c>(?:(?:sans[- ]plomb|sp) ?9[58](?:[- ]?e10)?|e10|e85|gazole|gasoil|diesel|gpl|essence|carburants?))(?: (?:le |la )?moins chere?)?(?: (?:a|vers|pres de|autour de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: aujourd'hui| en ce moment| actuellement)?", _carburant),
     (r"(?:(?:quels?|qu'est-ce qui)(?: sont)?(?: les)? ?(?:films?|seances?)?|(?:les |des )?films?|(?:les )?seances|(?:quel est )?(?:le )?programme)(?: (?:passent?|qui passent|il y a|y a-t-il|a voir|sont diffuses))? (?:du |au |de )(?:cinemas?|cine)(?: a tours)?(?: ce soir| aujourd'hui)?(?: a tours)?", _cine),
     (r"(?:quels? (?:est|sont) )?(?:les? )?prochains? jours? feries?(?: en france)?|c'est quand le prochain jour ferie", _feries),
+    (rf"combien de jours (?:y a-t-il |il y a |se sont ecoules |sont passes )?(?:entre|depuis) (?:le )?(?P<j1>\d{{1,2}})(?:er)? (?P<m1>[a-z]{{3,9}})(?: (?P<a1>20\d\d))?(?: et (?:aujourd'hui|maintenant|(?:le )?(?P<j2>\d{{1,2}})(?:er)? (?P<m2>[a-z]{{3,9}})(?: (?P<a2>20\d\d))?))?", _jours_entre),
+    (r"(?:(?:quels? sont|c'est quoi|donne(?:-moi| moi)?|comment (?:reconnaitre|savoir)|reconnaitre|que faire)(?: en cas (?:de |d')| devant )? ?(?:les |des |un |une )?)?(?:(?:signes?|symptomes?)(?: d'alerte)? ?(?:de l'|d'un |d'une |de la |d'|du )?)?(?:avc|accident vasculaire cerebral|infarctus(?: du myocarde)?|crise cardiaque)", _signes),
     (r"(?=.*\b\d{1,3} ans\b)(?=.*\b(?:quelle annee|annee de naissance)\b)(?=.*\b(?:suis-je ne|je suis ne|naissance|est-ce que je suis ne)\b).{15,160}", _naissance),
     (r"(?:combien (?:de jours )?(?:de |d')?|(?:quel est|c'est quoi) (?:le nombre de |mon droit (?:a|aux) (?:des )?)?(?:jours de )?)conges? (?:payes?|annuels?)(?: (?:ai-je|a-t-on|par an|en france|dans le prive|a l'hopital|dans la fonction publique|ai-je droit))*", _conges),
     (r"(?=.*\b(?:tele|television|tnt|tf1|tfx|tmc|m6|w9|arte|gulli|canal\+?|france ?[2345]|6ter|cstar|l'equipe)(?!\w))(?:(?:quel est |c'est quoi |donne(?:-moi| moi)? )?(?:le )?programmes?(?: de la| du)? |(?:qu'est-ce qu'il y a|qu'est-ce qui passe|il y a quoi|qu'y a-t-il|que regarder|quoi regarder|quel film(?: y a-t-il| passe)?)(?: de bien)? ).{2,50}", _tele),
@@ -756,9 +774,26 @@ SIMPLE = RULES[:11]   # réglages sans ambiguïté, seuls permis dans un ordre d
 RULES.append((re.compile("^" + PRE + r"rappelle[- ]?moi (?:de |d'|que )(?P<t2>.{3,120}?) (?:" + WHEN + ")" + POST + "$"), _remind))
 
 
+def _regle(p):
+    m0 = _norm(p)
+    return any(rx.match(m0) for rx, _ in RULES)
+
+
 def answer(message):
     if len(message) > 220:
         return None
+    # « mets un rappel demain à 9 h pour X, puis dis-moi mes rappels » : le second ordre partait dans le texte du rappel
+    suite = re.split(r",? (?:et )?(?:puis|ensuite) |,? et (?=(?:dis|montre|donne|lis|affiche)(?:-| )moi )", message)
+    if len(suite) > 1:
+        suite = [re.sub(r"^dis[- ]moi (?=mes |les |le |la |quel)", "", x.strip(" ,.")) for x in suite]
+        if not all(_regle(x) for x in suite):
+            return None if re.search(r"rappel", message, re.I) else _seul(message)
+        rs = [_seul(x) for x in suite]
+        return "\n".join(r or f"Je n'ai pas su faire la suite : {x}." for r, x in zip(rs, suite)) if any(rs) else None
+    return _seul(message)
+
+
+def _seul(message):
     m0 = _norm(message)
     parts = re.split(r" (?:et|puis|et puis|ensuite) ", re.sub("^" + PRE, "", m0))
     if len(parts) in (2, 3):   # « baisse la luminosité à 30 et verrouille le PC » : seulement si CHAQUE ordre est un réglage reconnu

@@ -109,7 +109,7 @@ def state():
 
 
 # Modèles de secours chez le même fournisseur : chaque modèle a son propre quota gratuit
-ALTS = {"groq": ["openai/gpt-oss-20b", "qwen/qwen3.6-27b", "qwen/qwen3-32b"],
+ALTS = {"groq": ["qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
         "gemini": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
         "openrouter": ["meta-llama/llama-3.3-70b-instruct:free", "deepseek/deepseek-chat-v3.1:free"]}
 # Gemini gratuit : quota par modèle et par jour (20 pour 3.5-flash). Les forts pour les questions difficiles, les légers pour le reste.

@@ -73,7 +73,7 @@ def rate(kind, name):
     return (sum(x["recent"]) + 1) / (len(x["recent"]) + 2)
 
 
-LENT, OUBLI = 12000, 1800      # ms ; secondes : une IA reléguée n'est plus essayée, donc jamais réhabilitée sans oubli
+LENT, OUBLI = 12000, 600      # ms ; secondes : une IA reléguée n'est plus essayée, donc jamais réhabilitée sans oubli
 
 
 def rank_brains(order):

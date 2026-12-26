@@ -16,7 +16,7 @@ SUJET = re.compile(
     r"casier judiciaire|autorisation d'exercer|homologu\w+|bail|preavis de logement|caution|"
     # entretien d'un véhicule, numéro de téléphone d'un service : l'IA inventait (« vidange tous les 5 000 km, jamais d'huile moteur »)
     r"vidange|pressions? (?:de |des |pour )?(?:mes |les )?pneus?|revision (?:de|pour) (?:ma|la) (?:moto|voiture|polo)|liquide de (?:frein|refroidissement)|couple de serrage|jeu (?:aux|des) soupapes|"
-    r"(?:papiers|documents|demarches|autorisation|contrat).{0,40}travailler|travailler en suisse|salaires? (?:d'|de |des |du |moyen|median)|combien gagne (?:un|une)|bougies? (?:d'allumage|de (?:ma|mon)|sur (?:ma|mon))|(?:changer|remplacer|demonter|purger|regler) .{3,40}(?:ma moto|mon coupe|ma polo|ma voiture|ma hyundai|hyundai coupe)|quelle huile|(?:graisser|tendre|lubrifier) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
+    r"(?:papiers|documents|demarches|autorisation|contrat).{0,40}travailler|travailler en suisse|salaires? (?:d'|de |des |du |moyen|median)|combien gagne (?:un|une)|bougies? (?:d'allumage|de (?:ma|mon)|sur (?:ma|mon))|(?:changer|remplacer|demonter|purger|regler) .{3,40}(?:ma moto|mon coupe|ma polo|ma voiture|ma hyundai|hyundai coupe)|quelle huile|(?:graisser|tendre|lubrifier|nettoyer|degraisser|entretenir) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
 MECA = re.compile(r"bougie|(?:changer|remplacer|demonter|purger|regler) |vidange|pneus?|revision|liquide de|couple de serrage|soupapes|quelle huile|chaine|courroie")
 VEHICULES = ((r"\bma moto\b|\bla moto\b", "CFMOTO 450SR"), (r"\bmon (?:hyundai |coupe)|\bma hyundai\b|\bhyundai coupe\b", "Hyundai Coupé GK 2.7 V6 2004"), (r"\bma (?:vw |volkswagen )?polo\b", "Volkswagen Polo 1.4 2007"))
 QUESTION = re.compile(r"\?|^(?:quel|quelle|quels|quelles|combien|comment|est-ce|faut-il|dois-je|puis-je|peut-on|ai-je|a-t-on|qu'est-ce|c'est quoi|quand|pourquoi|explique|qui)\b")
@@ -54,6 +54,10 @@ FICHES = [
      "Genève et les autres cantons : impôt payé en Suisse, à la source ; l'attestation 2041-AS ne s'y applique pas. "
      "Le salaire se déclare quand même en France, avec un crédit d'impôt contre la double imposition. "
      "Réponds en distinguant toujours ces deux groupes de cantons."),
+    (r"(?=.*chaine)(?=.*(?:nettoy|degraiss|graiss|lubrifi|entreten|entretien))(?=.*(?:moto|450 ?sr))", "https://www.lerepairedesmotards.com/technique/pratique/entretenir-transmission.php",
+     "Règle relue le 26/12/2026. SÉCURITÉ D'ABORD, à dire en premier : moteur ÉTEINT, clé retirée, point mort ; la roue se tourne À LA MAIN. Jamais moteur en marche : la chaîne arrache les doigts. "
+     "Ensuite : moto stable, roue arrière levée sur béquille d'atelier ; carton dessous, gants ; nettoyant compatible joints toriques et brosse souple, sans démonter ni immerger la chaîne ; ni essence ni nettoyeur haute pression ; essuyer ; "
+     "graisse spéciale chaîne sur la face intérieure ; laisser poser, essuyer l'excédent ; rien sur le pneu ni le disque. Tous les 600 km et après la pluie."),
     (r"(?=.*(?:450 ?sr|\bma moto\b))(?=.*(?:puissan|chevaux|\bch\b|kw|permis|a2|cylindree|couple|poids|fiche technique|vitesse max))", "https://www.lerepairedesmotards.com/technique/fiches/tech-cfmoto-450-sr.php",
      "Règle relue le 25/12/2026. CFMOTO 450SR vendue en France : 47,6 ch (35 kW), 39 Nm, 449,5 cm3, accessible au permis A2. Ignore les chiffres d'autres marchés (38 kW)."),
     (r"(?=.*ssiap)(?=.*(?:valable|validite|recycl|expir|perime|renouvel|combien de temps|remise))", "https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf",
@@ -83,6 +87,12 @@ MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|pro
 
 
 MEMOS += [
+    (re.compile(r"(?=.*ssiap)(?=.*(?:recycl|revis|programme|plan|prepar))"),
+     "Contenu réel du recyclage SSIAP 1 (14 h, arrêté du 2 mai 2005) : prévention et évolution de la réglementation, accessibilité du public (5 h) ; moyens de secours, extincteurs, SSI (3 h) ; "
+     "mises en situation : début d'incendie, fumées, évacuation, prise en charge d'une victime (6 h). Il faut aussi un secourisme à jour et 1 607 heures d'activité sur 36 mois. N'ajoute ni code du travail ni épreuve inventée."),
+    (re.compile(r"\b(?:vols?|avion)\b.{0,60}\b(?:paris|geneve|tours|lyon|pour|vers)\b|\bbillets? d'avion\b"),
+     "Tu n'as aucun outil d'horaires d'avion : ne dis jamais qu'un vol n'existe pas et ne donne ni horaire ni prix de mémoire. Donne le lien https://www.google.com/travel/flights et compte 2 h de plus pour l'aéroport. "
+     "Pour comparer au train, appelle train_search avec la vraie ville de départ et la vraie ville d'arrivée."),
     (re.compile(r"(?=.*questions?)(?=.*(?:entretien (?:chez|avec|d'embauche|pour)|recruteur))(?!.*(?:repondre|reponse))"),
      "Donne six questions précises à poser au recruteur, numérotées, une ligne chacune : planning et nuits, contrat et taux, salaire et majorations, autorisation cantonale et formation, équipe et consignes, évolution. "
      "Pas d'options à choisir, pas d'exemple entre guillemets isolé."),
