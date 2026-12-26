@@ -1372,6 +1372,36 @@ def test_reprise_du_26():
     assert "5 h" in v.memo("Fais-moi un plan de révision en 5 points pour le recyclage SSIAP") and "aucun outil" in v.memo("Trouve un vol Paris Genève")
 
 
+def test_creations_justes():
+    """26/12 : page web avec Paris, 75 € et un crédit d'impôt inventés ; budget en CHF ; réponse = chemin brut."""
+    import creator as c, docmaker as d, brain as b, habits as h, money as m, instant as i, openpyxl, tools
+    assert c._sans_prix("<p>75€ la séance, 40 € en duo, 1 200 euros</p>", "duo à 40 €") == "<p>[tarif] € la séance, 40 € en duo, [tarif] euros</p>"
+    g = c._llm, c.ROOT; vu = []; c.ROOT = TMP
+    c._llm = lambda p, *a: vu.append(p) or "<!DOCTYPE html><html><body>" + "<section>Séance 75 €, [téléphone]</section>" * 5 + "x" * 9000 + "</body></html>"
+    try:
+        r = c.create_webpage("Coach", "page coach"); assert "À compléter" in r and "téléphone" in r and "tarif" in r and any("n'invente aucun fait" in x for x in vu), r
+        assert "75" not in next((TMP / "Sites").glob("Coach*.html")).read_text(encoding="utf-8")
+    finally:
+        c._llm, c.ROOT = g
+    wb = openpyxl.Workbook(); ws = wb.active
+    for x in (["Poste", "€"], ["Loyer", 600], ["Courses", 250], ["Total", 850]): ws.append(x)
+    d._total(ws); assert ws["B4"].value == "=SUM(B2:B3)"
+    r = b.fichier_cree("Document créé : C:\\Users\\x\\Documents\\Jarvis\\Checklist moto.docx"); assert "« Checklist moto.docx »" in r and "C:" not in r, r
+    assert "dossier Images" in b.fichier_cree("Image créée : C:\\Users\\x\\Documents\\Jarvis\\Images\\a.jpg\n(lien téléphone : /api/doc/Images/a.jpg)") and b.fichier_cree("Refusé") is None
+    e = tools.execute, b.invented; got = []; tools.execute = lambda n, a: got.append(a["content"]) or "ok"; b.invented = lambda s, c: None
+    try:
+        b._exec({"messages": [{"role": "user", "content": "budget loyer 600"}], "log": []}, {"name": "create_document", "args": {"content": "| Montant (CHF) |"}}); assert "€" in got[0]
+    finally:
+        tools.execute, b.invented = e
+    f = h.FILE, m._load, m._save; h.FILE = TMP / "hab.json"; h.FILE.unlink(missing_ok=True); k = {"items": [{"date": "2026-12-26", "amount": 45.0, "label": "essence", "cat": "essence"}], "limits": {}}
+    m._load, m._save = lambda: k, lambda x: None
+    try:
+        assert "étirements" in i.answer("Crée une habitude : étirements tous les soirs") and "étirements" in h._load() and h.habits_report()
+        assert "45.00 €" in i.answer("Annule la dernière dépense") and not k["items"]
+    finally:
+        h.FILE, m._load, m._save = f
+
+
 def test_oublie_tout_sur():
     import memclean as mc, memindex as mi, instant, brain, learning, tools, json as j, pathlib
     d = TMP / "oubli"; d.mkdir(exist_ok=True)

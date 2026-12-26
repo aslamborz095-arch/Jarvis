@@ -57,6 +57,17 @@ def parse_day(s):
     return d.isoformat() if d <= t else None
 
 
+def habit_add(habit: str):
+    h = habit.strip().lower()
+    d = _load()
+    if h in d:
+        return f"« {h} » est déjà suivie, monsieur."
+    d[h] = []
+    FILE.parent.mkdir(exist_ok=True)
+    FILE.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    return f"Habitude suivie : « {h} ». Dites « j'ai fait mes {h} » ou « coche {h} » chaque jour, monsieur."
+
+
 def habit_check(habit: str, date: str = ""):
     h = habit.strip().lower()
     d = _load()

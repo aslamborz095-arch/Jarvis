@@ -169,6 +169,7 @@ def _xlsx(title, blocks):
             ws = wb.create_sheet(re.sub(r"[\[\]:*?/\\]", " ", name or f"Feuille {len(wb.sheetnames) + 1}")[:31])
             for row in v:
                 ws.append([_num(c) for c in row])
+            _total(ws)
             for c in ws[1]:
                 c.font = Font(bold=True, color="FFFFFF")
                 c.fill = PatternFill("solid", fgColor="1F4E79")
@@ -184,6 +185,19 @@ def _xlsx(title, blocks):
     p = _out(title, "xlsx")
     wb.save(p)
     return p
+
+
+def _total(ws):
+    """Ligne « Total » écrite en dur par l'IA → vraie somme, qui suit les changements."""
+    from openpyxl.utils import get_column_letter as L
+    n = ws.max_row
+    if n < 4 or not re.match(r"total", str(ws.cell(n, 1).value or ""), re.I):
+        return
+    for c in range(2, ws.max_column + 1):
+        v = [ws.cell(r, c).value for r in range(2, n)]
+        t = ws.cell(n, c).value
+        if all(isinstance(x, (int, float)) for x in v) and (isinstance(t, (int, float)) and abs(sum(v) - t) < 0.02 or t in (None, "")):
+            ws.cell(n, c).value = f"=SUM({L(c)}2:{L(c)}{n - 1})"
 
 
 def _num(c):

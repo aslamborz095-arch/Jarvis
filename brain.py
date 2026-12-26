@@ -497,6 +497,10 @@ def _exec(st, c):
     no = invented(st, c)
     if no:
         return no
+    if c["name"] == "create_document" and isinstance(c["args"], dict):      # budget en « CHF » alors qu'il vit en France
+        q = _plain(" ".join(m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str)))
+        if not re.search(r"chf|franc|suisse|geneve|lausanne|sion", q):
+            c["args"]["content"] = re.sub(r"\bCHF\b", "€", str(c["args"].get("content", "")))
     st.setdefault("ran", []).append(c["name"])
     if c["name"] == "plus_d_outils":
         return toolbox.more(str((c["args"] or {}).get("besoin", "")), tools.SPECS, st)
@@ -725,8 +729,27 @@ AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|pu
 TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 
 
+CREE = {"create_document", "generate_image", "qr_code", "create_webpage"}
+
+
+def fichier_cree(out):
+    """« C:\\Users\\…\\x.docx. » → une phrase claire."""
+    m = re.search(r"(?:créée?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
+    if not m or not re.match(r"(?:Document|Image|QR code|Page)", out):
+        return None
+    d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
+    v = re.search(r"À compléter : .+", out)
+    return (f"C'est fait, monsieur : « {m.group(1)} », dans « Fichiers de Jarvis »" + (f", dossier {d.group(1)}" if d and d.group(1) else "") + ". Dites « ouvre-le » pour le voir."
+            + (" " + v.group(0) if v else ""))
+
+
 def lisible(st):
     """Un seul outil dont le résultat est déjà la réponse, question simple : rendu tel quel. Plus vite, et l'IA ne déforme plus les chiffres."""
+    if not st.get("sub") and not st["steps"] and len(st["results"]) == 1 and st["results"][0][0]["name"] in CREE:
+        q = next((m["content"] for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
+        if not re.search(r"\b(?:puis|ensuite|envoie|mail|ouvre|montre|imprime|lis)\b", _plain(q)):
+            return fichier_cree(str(st["results"][0][1]))
+        return None
     if st.get("sub") or st["steps"] or len(st["results"]) != 1 or st["results"][0][0]["name"] not in DIRECT:
         return None
     out = str(st["results"][0][1])

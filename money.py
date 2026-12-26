@@ -56,6 +56,16 @@ def expense_add(amount: float, label: str = "", category: str = "", date: str = 
     return msg
 
 
+def expense_remove():
+    """Retire la dernière dépense notée."""
+    d = _load()
+    if not d["items"]:
+        return "Aucune dépense à retirer."
+    x = d["items"].pop()
+    _save(d)
+    return f"Dernière dépense retirée : {abs(x['amount']):.2f} € — {x['label'] or x['cat']} ({x['date'][8:10]}/{x['date'][5:7]})."
+
+
 def budget_set(category: str, monthly: float):
     d = _load()
     d["limits"][category.lower()] = float(monthly)

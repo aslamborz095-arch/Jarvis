@@ -79,7 +79,7 @@ def train_search(depart: str, arrivee: str, quand: str = ""):
         its = _get("/v5/plan", fromPlace=a, toPlace=b, time=deb.astimezone().isoformat(timespec="seconds"), numItineraries=6, transitModes="RAIL").get("itineraries") or []
     except Exception as e:
         return f"Horaires de train indisponibles pour l'instant ({type(e).__name__}). {fini}"
-    lignes, vus = [], set()
+    lignes, vus, durees = [], set(), []
     for i in its:
         legs = [l for l in i["legs"] if l["mode"] in RAIL]
         if not legs or any(l.get("cancelled") for l in legs):
@@ -91,12 +91,15 @@ def train_search(depart: str, arrivee: str, quand: str = ""):
         mn = int((z - d).total_seconds() // 60)
         ch = len(legs) - 1
         jour = f"{JOURS[d.weekday()]} " if d.date() != deb.date() else ""
+        durees.append((mn, ch))
         lignes.append((d, f"- {jour}{d:%H:%M} {legs[0]['from']['name']} → {z:%H:%M} {legs[-1]['to']['name']}, {mn // 60} h {mn % 60:02d}, "
                        + ("direct" if not ch else f"{ch} changement{'s' if ch > 1 else ''} ({', '.join(l['to']['name'] for l in legs[:-1])})")
                        + f", {' puis '.join(str(l.get('displayName') or 'train') for l in legs)}"))
     if not lignes:
         return f"Aucun train trouvé {na} → {nb} sur ce créneau. {fini}"
-    return (f"Trains {_joli(depart, na)} → {_joli(arrivee, nb)}, {JOURS[deb.weekday()]} {deb:%d/%m} :\n" + "\n".join(x for _, x in sorted(lignes)[:6])
+    mn, ch = min(durees)
+    vite = f"Le plus rapide : {mn // 60} h {mn % 60:02d}, " + ("direct" if not ch else f"{ch} changement{'s' if ch > 1 else ''}") + ("." if any(not c for _, c in durees) else ", aucun train direct.") + "\n"
+    return (vite + f"Trains {_joli(depart, na)} → {_joli(arrivee, nb)}, {JOURS[deb.weekday()]} {deb:%d/%m} :\n" + "\n".join(x for _, x in sorted(lignes)[:6])
             + f"\nHoraires prévus, sans les retards. {fini}")
 
 

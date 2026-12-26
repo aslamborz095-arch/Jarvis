@@ -114,24 +114,48 @@ def _html(txt):
     return m.group(0) if m else ""
 
 
+VRAI = """
+RÈGLE ABSOLUE, avant toute autre : n'invente aucun fait sur l'activité. Ville, tarifs, téléphone, adresse, horaires, délai de réponse, diplômes, nombre de clients, avantage fiscal (crédit d'impôt, service à la personne) :
+seulement s'ils figurent dans la demande ou dans les faits connus. Sinon écris un repère entre crochets, par exemple [tarif], [téléphone], [ville], [e-mail]. Pas de nom de marque inventé : [nom de l'activité].
+Ne parle ni de son employeur, ni de sa famille, ni de sa vie privée.
+Faits connus sur l'utilisateur, à utiliser seulement s'ils servent la page :
+{f}"""
+
+
+def _faits():
+    import tools
+    n = [x["note"] for x in tools.load_notes()]
+    return "\n".join("- " + x for x in n if re.search(r"coach|lutte|dipl[ôo]m|licence|arbitre|vit [àa]|roman", x, re.I)) or "- (aucun)"
+
+
+def _sans_prix(html, brief):
+    """Un prix absent de la demande est une invention (« 75 € la séance » le 26/12)."""
+    ok = {re.sub(r"\D", "", x) for x in re.findall(r"\d[\d  .,]*", brief)}
+    return re.sub(r"\d[\d\u202f\xa0 ]*(?:[.,]\d\d?)?(?=\s?(?:€|&euro;|euros?\b))", lambda m: m.group(0) if re.sub(r"\D", "", m.group(0)) in ok else "[tarif] ", html)
+
+
 def create_webpage(title: str, brief: str):
     """3 passes : plan (IA rapide) → page (IA puissante) → enrichissement si la page est trop maigre."""
+    demande = brief
+    brief += VRAI.format(f=_faits())
     plan = _llm(PLAN.format(t=title, b=brief), 900, True) or "(libre)"
     html = _html(_llm(PAGE.format(t=title, b=brief, plan=plan[:2500]), 12000, False))
     if not html:
         return "Page impossible : l'IA n'a pas rendu de HTML (quota ?). Réessaie dans un moment."
     if len(html) < 9000 or html.lower().count("<section") < 5:
-        better = _html(_llm(ENRICH.format(html=html[:20000]), 14000, False))
+        better = _html(_llm(ENRICH.format(html=html[:20000]) + VRAI.format(f=_faits()), 14000, False))
         if len(better) > len(html):
             html = better
     html = re.sub(r'(?is)<(script|link)[^>]+(src|href)="https?://[^"]+"[^>]*>(\s*</script>)?', "", html)   # aucune ressource externe
+    html = _sans_prix(html, demande)
+    vides = sorted({x.lower() for x in re.findall(r"\[([A-Za-zÀ-ÿ' -]{3,40})\]", re.sub(r"(?is)<(script|style).*?</\1>", "", html))})[:8]
     d = ROOT / "Sites"
     d.mkdir(parents=True, exist_ok=True)
     p = d / f"{_slug(title)}.html"
     if p.exists():
         p = d / f"{_slug(title)}-{time.strftime('%H%M%S')}.html"
     p.write_text(html, encoding="utf-8")
-    return f"Page créée : {p} ({len(html) // 1024} Ko)\n(lien téléphone : /api/doc/Sites/{p.name}) — ouvre-la avec open_target si l'utilisateur veut la voir."
+    return f"Page créée : {p} ({len(html) // 1024} Ko)\n(lien téléphone : /api/doc/Sites/{p.name}) — ouvre-la avec open_target si l'utilisateur veut la voir." + (f"\nÀ compléter : {', '.join(vides)}." if vides else "")
 
 
 S = {"type": "string"}

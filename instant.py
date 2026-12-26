@@ -410,6 +410,28 @@ def _signes(m):
     return pratique.SIGNES["avc" if re.search(r"avc|accident vasculaire|ait\b", m.group(0)) else "coeur"]
 
 
+def _depense_sup(m):
+    import money
+    return money.expense_remove()
+
+
+def _habitude(m):
+    import habits
+    return habits.habit_add(_orig(m, m.group("x").strip()))
+
+
+def _crees(m):
+    """Fichiers rangés aujourd'hui dans Documents\\Jarvis."""
+    import datetime, pathlib
+    r = pathlib.Path.home() / "Documents" / "Jarvis"
+    t = datetime.datetime.combine(datetime.date.today(), datetime.time()).timestamp()
+    ls = sorted(((p.stat().st_mtime, p) for p in r.rglob("*") if p.is_file() and not p.name.startswith("~$")), reverse=True) if r.exists() else []
+    ls = [(s, p) for s, p in ls if s >= t]
+    if not ls:
+        return "Aucun fichier créé aujourd'hui, monsieur."
+    return f"{len(ls)} fichier{'s' if len(ls) > 1 else ''} aujourd'hui, monsieur :\n" + "\n".join(f"- {datetime.datetime.fromtimestamp(s):%H:%M} {p.name}" for s, p in ls[:12])
+
+
 def _conges(m):
     return ("Privé : 30 jours ouvrables par an, soit 5 semaines (2,5 par mois). Fonction publique, hôpital public compris : 25 jours ouvrés pour un temps plein sur 5 jours. "
             "À l'hôpital public, 1 jour de plus pour 3 à 5 jours pris hors du 1er mai au 31 octobre, 2 jours à partir de 6. Source : https://www.service-public.gouv.fr/particuliers/vosdroits/F488")
@@ -713,6 +735,9 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
      r"(?P<c>(?:(?:sans[- ]plomb|sp) ?9[58](?:[- ]?e10)?|e10|e85|gazole|gasoil|diesel|gpl|essence|carburants?))(?: (?:le |la )?moins chere?)?(?: (?:a|vers|pres de|autour de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: aujourd'hui| en ce moment| actuellement)?", _carburant),
     (r"(?:(?:quels?|qu'est-ce qui)(?: sont)?(?: les)? ?(?:films?|seances?)?|(?:les |des )?films?|(?:les )?seances|(?:quel est )?(?:le )?programme)(?: (?:passent?|qui passent|il y a|y a-t-il|a voir|sont diffuses))? (?:du |au |de )(?:cinemas?|cine)(?: a tours)?(?: ce soir| aujourd'hui)?(?: a tours)?", _cine),
     (r"(?:quels? (?:est|sont) )?(?:les? )?prochains? jours? feries?(?: en france)?|c'est quand le prochain jour ferie", _feries),
+    (r"(?:supprime|annule|enleve|efface|retire)(?:-moi| moi)? (?:la |ma )derniere depense", _depense_sup),
+    (r"(?:cree|ajoute|commence|suis|note)(?:-moi| moi)? (?:une |la |l')?(?:nouvelle )?habitude ?(?:: ?|de |d')?(?P<x>[a-z][a-z' -]{2,40}?)(?: (?:tous les|chaque) (?:jours?|soirs?|matins?))?", _habitude),
+    (r"(?:quels? (?:documents?|fichiers?)|qu'est-ce que|quoi)(?: est-ce que)? (?:as-tu|tu as) (?:crees?|faits?|fait comme fichiers?)(?: aujourd'hui)", _crees),
     (rf"combien de jours (?:y a-t-il |il y a |se sont ecoules |sont passes )?(?:entre|depuis) (?:le )?(?P<j1>\d{{1,2}})(?:er)? (?P<m1>[a-z]{{3,9}})(?: (?P<a1>20\d\d))?(?: et (?:aujourd'hui|maintenant|(?:le )?(?P<j2>\d{{1,2}})(?:er)? (?P<m2>[a-z]{{3,9}})(?: (?P<a2>20\d\d))?))?", _jours_entre),
     (r"(?:(?:quels? sont|c'est quoi|donne(?:-moi| moi)?|comment (?:reconnaitre|savoir)|reconnaitre|que faire)(?: en cas (?:de |d')| devant )? ?(?:les |des |un |une )?)?(?:(?:signes?|symptomes?)(?: d'alerte)? ?(?:de l'|d'un |d'une |de la |d'|du )?)?(?:avc|accident vasculaire cerebral|infarctus(?: du myocarde)?|crise cardiaque)", _signes),
     (r"(?=.*\b\d{1,3} ans\b)(?=.*\b(?:quelle annee|annee de naissance)\b)(?=.*\b(?:suis-je ne|je suis ne|naissance|est-ce que je suis ne)\b).{15,160}", _naissance),
