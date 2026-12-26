@@ -457,6 +457,11 @@ def _news_ville(m):
     return re.sub(r" sur [^\n]{3,60}? when:3d", f" à {v.title()}", r)
 
 
+def _gros(m):
+    import diskscan
+    return diskscan.disk_report()
+
+
 def _matchs_jour(m):
     import sport
     r = sport.matchs_du_jour(m.group("j") or "aujourd'hui")
@@ -910,6 +915,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\b(?:autorisations?|carte|conditions?|permis|papiers?|diplomes?|faut-il)\b)(?=.*\b(?:securite|surete)\b)(?=.*\b(?:geneve|lausanne|vaud|valais|sion|fribourg|neuchatel|jura|suisse(?: romande)?)\b)(?=.*\b(?:travailler|agent|exercer|bosser|metier)\b)(?!.*(?:sociale|salaire|lettre|mail|offres?)).{20,140}", _relu("securite_ge")),
     (r"(?:(?:est-ce qu'|est-ce que )?(?:il y a|y a-t-il|y a t il|y a)|quels? (?:sont les |est le )?|c'est quoi les |les |donne(?:-moi| moi)? les )? ?(?:un |des |du |les )?(?:matche?s?|foot)(?: de foot(?:ball)?)?(?: (?:a la tele|importants?))? ?(?P<j>ce soir|aujourd'hui|demain soir|demain|du jour)", _matchs_jour),
     (r"(?=.*\b(?:control\w+|oubli\w+|police|gendarme\w*)\b)(?=.*\b(?:sans (?:mon |le )?permis|oublie (?:mon |le )?permis|permis (?:oublie|sur moi|chez moi))\b)(?!.*(?:suspendu|annule|retire|jamais eu|pas le permis|travail|sejour)).{15,130}", _relu("permis_oubli")),
+    (r"(?:(?:quels?|quelles?) (?:sont (?:les |mes )?)?(?:(?:plus )?gros|lourds) (?:fichiers?|dossiers?)|(?:qu'est-ce qui|ce qui|quoi)) (?:me )?(?:prend|prennent|occupent?|mange(?:nt)?) (?:de la |le plus de |toute la |tant de )place(?: (?:sur|dans) (?:le |mon )?(?:pc|disque|ordinateur))?|(?:quels sont )?(?:les |mes )plus gros (?:fichiers|dossiers)(?: du pc| sur le pc)?", _gros),
     (r"(?=.*\bdeclarer\b)(?=.*\b(?:revenus?|recettes|chiffre d'affaires|argent|gains)\b)(?=.*\bcoach\w*)(?!.*(?:suisse|geneve|lausanne)).{15,120}", _relu("revenus")),
     (r"(?=.*\bnegoci\w+)(?=.*\bsalaire\b)(?=.*\b(?:suisse|geneve|lausanne|vaud|valais)\b)(?!.*\b\d{4,}\b)(?!.*(?:mail|lettre|message)).{15,130}", _relu("negocier")),
     (r"(?=.*\b(?:manteau|parapluie|m'habiller|gants|veste)\b)(?=.*\b(?:dois-je|faut-il|est-ce que|besoin|comment|je prends|quoi)\b).{8,110}", _manteau),

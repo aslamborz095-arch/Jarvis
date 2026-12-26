@@ -1301,6 +1301,13 @@ def test_matchs_permis_gateau():
 
 
 def test_dates_meteo_et_suites():
+    import instant, diskscan
+    o = diskscan.disk_report; diskscan.disk_report = lambda *x, **k: "Il reste 175 Go"
+    try:
+        for q in ("Quels gros fichiers prennent de la place ?", "Qu'est-ce qui prend de la place sur mon disque ?", "Quels sont les plus gros fichiers ?"):
+            assert instant.answer(q) == "Il reste 175 Go", q
+    finally:
+        diskscan.disk_report = o
     import proactive as p, verif, datetime
     t = datetime.date.today(); MO = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
     d = t + datetime.timedelta(days=5)
