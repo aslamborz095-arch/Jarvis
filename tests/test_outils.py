@@ -1081,6 +1081,36 @@ def test_demandes_legeres_et_en_francais():
         assert not brain.pas_francais(st(q), r)
 
 
+def test_appartements_et_relus():
+    import appart as ap, instant, pratique, proactive, verif
+    f = lambda pk, prix, **k: {"pk": pk, "offer_type": "RENT", "object_category": "APARTMENT", "price_unit": "monthly", "rent_gross": prix, "number_of_rooms": "2.5", "surface_living": 50,
+                               "public_address": "Rue X 1, 1004 Lausanne", "url": f"/fr/flat/x/{pk}/", "published": f"2026-12-{pk:02d}", **k}
+    vrai, vu = ap._get, []
+    ap._get = lambda c, p: vu.append((c, p)) or ([{"pk": k, "price_display": 1200} for k in (1, 2, 3)] + [{"pk": 9, "price_display": 2500}] if c == "/pin/" else [f(1, 1200), f(2, 1450), f(3, 1600), f(7, 900)])
+    try:
+        r = instant.answer("Trouve-moi un appartement à louer à Lausanne à moins de 1500 francs")
+        assert r and r.startswith("2 appartements à Lausanne") and "2,5 pièces, 50 m², 1450 francs charges comprises" in r and "1600" not in r and "https://flatfox.ch/fr/flat/x/2/" in r, r
+        assert vu[0][1]["max_price"] == 1500 and ("pk", 9) not in vu[1][1]
+        assert instant.answer("Je cherche un appartement de 3 pièces à Genève").startswith("Aucun appartement") and instant.answer("trouve un appartement à louer à Tours") is None
+        def casse(*a):
+            raise OSError("x")
+        ap._get = casse
+        assert "aucune annonce" in ap.rent_search("Sion", 1200)
+    finally:
+        ap._get = vrai
+    for q, mot in (("Quels pneus pour ma CFMOTO 450SR ?", "150/60 R17"), ("Quelles sont les règles pour faire voler un drone de moins de 250 g en France ?", "AlphaTango"),
+                   ("Je travaille de nuit, comment organiser mon sommeil ?", "INRS".lower()), ("Explique-moi la différence entre SSIAP 1 et SSIAP 2", "70 heures")):
+        assert mot in (instant.answer(q) or ""), q
+    assert instant.answer("Quelle pression pour les pneus de ma moto ?") is None or "110/70" not in instant.answer("Quelle pression pour les pneus de ma moto ?")
+    w = proactive.weather_forecast; proactive.weather_forecast = lambda j="", v="": f"{v} {j} : brouillard, 1° à 7°, pas de pluie."
+    try:
+        r = instant.answer("Il fait combien à Genève et est-ce que je dois prendre un manteau ?")
+        assert r and r.startswith("Manteau chaud, gants et bonnet. Geneve"), r
+    finally:
+        proactive.weather_forecast = w
+    assert "parapluie" in pratique.manteau("pluie, entre 8 et 12 °C, 70 % de risque de pluie") and "parapluie" not in pratique.manteau("couvert, entre 8 et 12 °C, 5 % de risque de pluie") and pratique.manteau("Tours, ce soir : pas de pluie attendue (0 % de risque), couvert, entre 2 et 9 °C") == "Manteau chaud, gants et bonnet." and "srsltid" not in verif.signe("Tous les 30 000 km.", [("a.fr", "https://a.fr/p?srsltid=AY6", "30 000 km")])
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'

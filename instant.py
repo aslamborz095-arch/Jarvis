@@ -410,6 +410,35 @@ def _signes(m):
     return pratique.SIGNES["avc" if re.search(r"avc|accident vasculaire|ait\b", m.group(0)) else "coeur"]
 
 
+def _relu(k):
+    def f(m):
+        import pratique
+        return pratique.RELU[k]
+    return f
+
+
+def _manteau(m):
+    import pratique, proactive
+    q = m.group(0)
+    j = next((x for x in ("demain matin", "demain soir", "demain", "ce soir", "cette nuit") if x in q), "aujourd'hui")
+    v = re.search(r"\b(?:a|pour) (geneve|lausanne|paris|lyon|sion|fribourg|neuchatel|berne|zurich|annecy|grenoble|clermont-ferrand)\b", q)
+    r = proactive.weather_forecast(j, v.group(1).title() if v else "")
+    c = pratique.manteau(r or "")
+    return f"{c} {r}" if c else None
+
+
+def _appart(m):
+    import appart
+    v = m.group("v").strip()
+    if toolbox.plain(v) not in appart.ZONES:
+        return None
+    x = m.group(0)
+    p = re.search(r"(\d[\d ']{2,6})\s*(?:francs?|chf|fr\b)", x)
+    n = re.search(r"(\d(?:[.,]5)?)\s*pieces?", x)
+    v = {"geneve": "Genève", "neuchatel": "Neuchâtel", "delemont": "Delémont", "bale": "Bâle"}.get(v, v.title())
+    return appart.rent_search(v, int(re.sub(r"\D", "", p.group(1))) if p else 0, float(n.group(1).replace(",", ".")) if n else 0)
+
+
 def _depense_sup(m):
     import money
     return money.expense_remove()
@@ -735,6 +764,12 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
      r"(?P<c>(?:(?:sans[- ]plomb|sp) ?9[58](?:[- ]?e10)?|e10|e85|gazole|gasoil|diesel|gpl|essence|carburants?))(?: (?:le |la )?moins chere?)?(?: (?:a|vers|pres de|autour de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: aujourd'hui| en ce moment| actuellement)?", _carburant),
     (r"(?:(?:quels?|qu'est-ce qui)(?: sont)?(?: les)? ?(?:films?|seances?)?|(?:les |des )?films?|(?:les )?seances|(?:quel est )?(?:le )?programme)(?: (?:passent?|qui passent|il y a|y a-t-il|a voir|sont diffuses))? (?:du |au |de )(?:cinemas?|cine)(?: a tours)?(?: ce soir| aujourd'hui)?(?: a tours)?", _cine),
     (r"(?:quels? (?:est|sont) )?(?:les? )?prochains? jours? feries?(?: en france)?|c'est quand le prochain jour ferie", _feries),
+    (r"(?=.*\b(?:quels?|quelles?|dimensions?|tailles?|changer)\b)(?=.*\bpneus?\b)(?=.*(?:450 ?sr|cfmoto|\bma moto\b))(?!.*\b(?:pressions?|prix|coute|gonfl\w*|polo|coupe|quand|comment|us[ea]\w*)\b).{8,90}", _relu("pneus")),
+    (r"(?=.*\bdrones?\b)(?=.*(?:250 ?g|mini|leger))(?=.*(?:regles?|droit|loi|reglementation|permis|enregistr|obligat|autoris))(?!.*(?:suisse|professionnel)).{12,140}", _relu("drone")),
+    (r"(?=.*(?:travaille? (?:de|la) nuit|apres (?:une|ma) nuit de travail|poste de nuit))(?=.*(?:sommeil|dormir|sieste|dors))(?=.*(?:comment|conseils?|organiser|mieux)).{15,140}", _relu("sommeil")),
+    (r"(?=.*\bssiap ?1\b)(?=.*(?:ssiap ?2|\bet (?:le )?2\b))(?=.*(?:difference|compar|passer d)).{12,110}", _relu("ssiap")),
+    (r"(?=.*\b(?:manteau|parapluie|m'habiller|gants|veste)\b)(?=.*\b(?:dois-je|faut-il|est-ce que|besoin|comment|je prends|quoi)\b).{8,110}", _manteau),
+    (r"(?:(?:trouve|cherche|montre)(?:-moi| moi)?|je cherche|y a-t-il|il y a) (?:un |une |des |les )?(?:appartements?|apparts?|logements?|studios?)(?: (?:de )?\d(?:[.,]5)? pieces?)?(?: a louer| en location| libres?)? (?:a|sur|vers) (?P<v>[a-z' -]{3,20}?)(?:,? (?:a |pour |de )?(?:moins de|maximum|max|jusqu'a|sous)? ?\d[\d ']{2,6} ?(?:francs?|chf|fr)(?: (?:max(?:imum)?|par mois))?)?", _appart),
     (r"(?:supprime|annule|enleve|efface|retire)(?:-moi| moi)? (?:la |ma )derniere depense", _depense_sup),
     (r"(?:cree|ajoute|commence|suis|note)(?:-moi| moi)? (?:une |la |l')?(?:nouvelle )?habitude ?(?:: ?|de |d')?(?P<x>[a-z][a-z' -]{2,40}?)(?: (?:tous les|chaque) (?:jours?|soirs?|matins?))?", _habitude),
     (r"(?:quels? (?:documents?|fichiers?)|qu'est-ce que|quoi)(?: est-ce que)? (?:as-tu|tu as) (?:crees?|faits?|fait comme fichiers?)(?: aujourd'hui)", _crees),

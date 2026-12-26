@@ -149,6 +149,36 @@ SIGNES = {"avc": "Signes d'AVC, apparus brutalement : bouche déformée, faibles
                    "Appelez le 15 tout de suite et ne conduisez pas. Si la personne ne réagit plus et ne respire plus normalement : 15, massage cardiaque, défibrillateur."}
 
 
+# Réponses relues le 26/12/2026 : l'IA donnait des dimensions de moto tout-terrain, « aucun enregistrement » pour un drone à caméra, et « dormir juste avant le poste »
+RELU = {
+    "pneus": "CFMOTO 450SR : 110/70 R17 à l'avant, 150/60 R17 à l'arrière. D'origine, des CST Adreno. Pression à froid : 2,25 bar devant, 2,45 bar derrière. "
+             "Comparez avec le flanc de vos pneus avant d'acheter.\nSource : https://www.lerepairedesmotards.com/technique/fiches/tech-cfmoto-450-sr.php",
+    "drone": "Drone de moins de 250 g, loisir, en France :\n- Avec caméra : enregistrement gratuit obligatoire sur AlphaTango, numéro d'exploitant collé sur le drone (750 € d'amende sinon).\n"
+             "- Formation : pas obligatoire, conseillée. Âge : 14 ans, ou accompagné.\n- 120 m de haut au plus, moins près des aérodromes. Toujours à vue. Jamais la nuit.\n"
+             "- Pas au-dessus de l'espace public en ville, ni d'un rassemblement.\n- Vérifiez la carte Géoportail avant chaque vol, et ne filmez personne sans accord.\n"
+             "Source : https://www.service-public.gouv.fr/particuliers/vosdroits/F35675",
+    "sommeil": "Après une nuit de travail :\n- Fin de poste et trajet : le moins de lumière possible.\n- Couchez-vous en rentrant : noir total, silence, téléphone coupé.\n"
+               "- Café : trois tasses au plus, en début de poste ; rien dans les 6 heures avant le coucher.\n- Sieste au travail, si c'est permis : moins de 20 minutes. Sieste longue, 1 h 30 : plutôt en repos.\n"
+               "- Lumière forte avant ou au début du poste.\n- Trois repas réguliers, collation légère la nuit.\nSomnolent au volant : ne conduisez pas. Si le sommeil reste mauvais, parlez-en au médecin du travail.\n"
+               "Source : https://www.inrs.fr/risques/travail-horaires-atypiques/demarche-de-prevention.html",
+    "ssiap": "SSIAP 1 : agent de sécurité incendie, 67 heures de formation au moins. SSIAP 2 : chef d'équipe, 70 heures au moins ; il dirige les agents et gère le poste de sécurité. "
+             "Pour passer le SSIAP 2 : avoir le SSIAP 1, 1 607 heures d'activité comme agent sur les 24 derniers mois, un secourisme à jour et un certificat médical. "
+             "Recyclage tous les 3 ans dans les deux cas.\nSource : https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf"}
+
+
+def manteau(prevision):
+    """Conseil calculé sur les températures annoncées, pas deviné (« manteau léger » conseillé pour 1 à 7° le 26/12)."""
+    t = [int(x) for x in re.findall(r"(-?\d+)\s?°", prevision)] + [int(x) for x in re.findall(r"entre (-?\d+) et", prevision)]
+    if not t:
+        return ""
+    b = min(t)
+    c = "Manteau chaud, gants et bonnet" if b <= 3 else "Manteau" if b <= 10 else "Veste" if b <= 16 else "Rien de chaud, un haut léger suffit"
+    p = re.search(r"(\d+) % de risque", prevision)
+    if int(p.group(1)) >= 40 if p else re.search(r"averses?|bruine|orage|(?<!de )pluie (?!attendue)", prevision):
+        c += ", et un parapluie"
+    return c + "."
+
+
 def heure_change(an=0):
     """Dernier dimanche de mars et d'octobre (règle européenne)."""
     t = datetime.date.today()

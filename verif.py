@@ -15,7 +15,7 @@ SUJET = re.compile(
     r"droits? (?:au|aux|a la|du)|controle technique|micro-entreprise|auto-?entrepreneur|urssaf|tva|visa|passeport|carte d'identite|naturalisation|retraite|succession|"
     r"casier judiciaire|autorisation d'exercer|homologu\w+|bail|preavis de logement|caution|"
     # entretien d'un véhicule, numéro de téléphone d'un service : l'IA inventait (« vidange tous les 5 000 km, jamais d'huile moteur »)
-    r"vidange|pressions? (?:de |des |pour )?(?:mes |les )?pneus?|revision (?:de|pour) (?:ma|la) (?:moto|voiture|polo)|liquide de (?:frein|refroidissement)|couple de serrage|jeu (?:aux|des) soupapes|"
+    r"drones?|pneus? (?:pour|de|sur) (?:ma|mon|la)|dimensions? (?:de|des) (?:mes |les )?pneus?|vidange|pressions? (?:de |des |pour )?(?:mes |les )?pneus?|revision (?:de|pour) (?:ma|la) (?:moto|voiture|polo)|liquide de (?:frein|refroidissement)|couple de serrage|jeu (?:aux|des) soupapes|"
     r"(?:papiers|documents|demarches|autorisation|contrat).{0,40}travailler|travailler en suisse|salaires? (?:d'|de |des |du |moyen|median)|combien gagne (?:un|une)|bougies? (?:d'allumage|de (?:ma|mon)|sur (?:ma|mon))|(?:changer|remplacer|demonter|purger|regler) .{3,40}(?:ma moto|mon coupe|ma polo|ma voiture|ma hyundai|hyundai coupe)|quelle huile|(?:graisser|tendre|lubrifier|nettoyer|degraisser|entretenir) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
 MECA = re.compile(r"bougie|(?:changer|remplacer|demonter|purger|regler) |vidange|pneus?|revision|liquide de|couple de serrage|soupapes|quelle huile|chaine|courroie")
 VEHICULES = ((r"\bma moto\b|\bla moto\b", "CFMOTO 450SR"), (r"\bmon (?:hyundai |coupe)|\bma hyundai\b|\bhyundai coupe\b", "Hyundai Coupé GK 2.7 V6 2004"), (r"\bma (?:vw |volkswagen )?polo\b", "Volkswagen Polo 1.4 2007"))
@@ -76,6 +76,7 @@ FICHES = [
      "CFMOTO 450SR, relu le 25/12/2026. CFMOTO France : première révision à 1 000 km, puis tous les 5 000 km ou une fois par an. Vidange avec filtre à huile : tous les 5 000 km ; en temps, le programme américain du manuel dit 6 mois, CFMOTO France dit un an : donne les deux si on demande quand. "
      "Huile moteur 10W-40, norme JASO MA2. Chaîne : nettoyer et graisser tous les 600 km, et après la pluie ou un lavage ; tension à contrôler tous les 1 000 km. "
      "Pression des pneus à froid : avant 2,25 bar, arrière 2,45 bar. Liquide de frein DOT 4 et liquide de refroidissement : tous les 2 ans. Jeu aux soupapes : tous les 40 000 km. "
+     "Pneus : 110/70 R17 à l'avant, 150/60 R17 à l'arrière, d'origine CST Adreno ; aucune autre dimension. "
      "Ne donne que ce qui est demandé ; le carnet d'entretien de la moto fait foi."),
 ]
 
@@ -96,6 +97,10 @@ MEMOS += [
     (re.compile(r"(?=.*questions?)(?=.*(?:entretien (?:chez|avec|d'embauche|pour)|recruteur))(?!.*(?:repondre|reponse))"),
      "Donne six questions précises à poser au recruteur, numérotées, une ligne chacune : planning et nuits, contrat et taux, salaire et majorations, autorisation cantonale et formation, équipe et consignes, évolution. "
      "Pas d'options à choisir, pas d'exemple entre guillemets isolé."),
+    (re.compile(r"\b(?:appartements?|logements?|studio)\b.{0,60}\b(?:louer|location|francs?|euros?|loyer|suisse|lausanne|geneve|tours)\b"),
+     "En Suisse, appelle rent_search. Ne donne jamais un nombre d'annonces ni une annonce que tu n'as pas lue : sinon, donne seulement les sites où chercher."),
+    (re.compile(r"\b(?:seance|entrainement|circuit|renforcement|echauffement)\b"),
+     "Termine à la fin de la séance : ne propose ni rappel ni pause écran. Durées et séries doivent remplir la durée demandée ; compte-les."),
     (re.compile(r"cout de la vie|(?:plus|moins) cher(?:e)? (?:a|en|que)"),
      "Ne compare que des chiffres de même nature (même logement, même panier) et vérifie le calcul : si l'un est 2,4 fois l'autre, ce n'est pas « 60 % plus cher ». Donne loyer, courses et transport séparément, sinon dis ce qui manque."),
     (re.compile(r"\b(?:sprawls?|single leg|double leg|takedown|amenee au sol|pont de lutteur|clinch)\b"),
@@ -271,4 +276,4 @@ def signe(reply, src):
         if x[0] not in [y[0] for y in top]:
             top.append(x)
     top = [x for i, x in enumerate(top[:2]) if x[1] not in reply and (i == 0 or note(x) >= max(3, 0.6 * note(top[0])))]
-    return reply.rstrip() + "".join(f"\nSource : {x[1]}" for x in top)
+    return reply.rstrip() + "".join(f"\nSource : {re.sub(r'[?&](?:srsltid|utm_[a-z]+|gclid|fbclid)=[^&]*', '', x[1])}" for x in top)
