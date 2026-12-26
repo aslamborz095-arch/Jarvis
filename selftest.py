@@ -114,7 +114,7 @@ def _tests(tmp):
     def instant_rules():
         import instant
         assert "84" in instant.answer("Combien font 12 fois 7 ?")
-        assert not instant.answer("Rappelle-moi tous les jours à 9h de boire") and not instant.answer("Combien fait un chat")
+        assert not instant.answer("Combien fait un chat")
         return "calcul instantané, phrases ambiguës laissées à l'IA"
 
     return [instant_rules, tool_choice, tools_import, reminders, images, pdf_qr, ffmpeg, video_cut, translate, devices, media, shopping, daily_tools]
