@@ -1141,6 +1141,8 @@ def test_ancienne_erreur_retiree():
     q = "Qui a gagné la dernière Coupe du monde de football ?"
     assert "Argentine" not in brain.fresh(h(), q, True)[1]["content"] and "Argentine" in brain.fresh(h(), q)[1]["content"]
     assert "Argentine" in brain.fresh(h(), "Quelle est la capitale du Portugal ?", True)[1]["content"]
+    l = [{"role": "user", "content": "Résume le chapitre 1 de mon livre"}, {"role": "assistant", "content": "Je ne trouve pas votre roman sur le PC."}, {"role": "user", "content": "x"}]
+    assert "trouve pas" not in brain.fresh(l, "Résume en trois points le chapitre 1 de mon livre")[1]["content"]
 
 
 def test_demission_voisin_batterie():

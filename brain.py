@@ -988,6 +988,9 @@ def same_live(a, b):
     return bool(a and b and LIVE.search(" ".join(a)) and LIVE.search(" ".join(b)) and len(a & b) / len(a | b) >= 0.6)
 
 
+RATE = re.compile(r"\b(?:je ne trouve pas|je n['’]ai (?:pas|rien) (?:trouvé|pu|réussi|cette)|introuvable|aucun (?:document|fichier|résultat)|je ne peux pas|désolé)", re.I)      # échec passé : l'IA le recopiait sans réessayer
+
+
 def _meme(a, b):
     """Même question de culture ou de droit : l'IA recopiait son ancienne erreur malgré les sources lues (Coupe du monde, 26/12)."""
     a, b = _words(a), _words(b)
@@ -997,7 +1000,7 @@ def _meme(a, b):
 def fresh(msgs, message, verifie=False):
     """Retire de l'historique envoyé les anciennes réponses à la même question : l'IA les recopiait."""
     for q, r in zip(msgs[:-1], msgs[1:]):
-        if q["role"] == "user" and r["role"] == "assistant" and (same_live(q["content"], message) or verifie and _meme(q["content"], message)):
+        if q["role"] == "user" and r["role"] == "assistant" and (same_live(q["content"], message) or (verifie or RATE.search(r["content"][:160])) and _meme(q["content"], message)):
             r["content"] = "(ancienne réponse périmée : vérifie à nouveau avec l'outil)" if not verifie else "(ancienne réponse retirée : elle pouvait être fausse, sers-toi des extraits)"
     return msgs
 
