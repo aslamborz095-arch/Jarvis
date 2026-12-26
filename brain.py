@@ -855,8 +855,20 @@ def _sensible(st, c):
 ECHEC = re.compile(r"Jour non compris|Horaires de train indisponibles|Aucun train|Service météo injoignable|Prix des carburants indisponibles|Horaires du soleil indisponibles|jobup\.ch ne répond pas")
 
 
+def _courrier(c):
+    """Texte à écrire demandé par l'utilisateur : document dans son dossier Jarvis, au lieu d'un fichier brut à valider à l'écran."""
+    a = c.get("args") or {}
+    p, t = str(a.get("path") or ""), str(a.get("content") or "")
+    m = re.search(r"([^\\/]+)\.(txt|md|docx?|pdf)$", p, re.I)
+    if c["name"] == "write_file" and m and len(t) > 200 and not a.get("append") and not pathlib.Path(p).exists() and not re.search(r"(?i)readme|requirements|config|log", m.group(1)):
+        c["name"], c["args"] = "create_document", {"title": re.sub(r"[_]+", " ", m.group(1)).strip(), "content": t, "format": "pdf" if m.group(2).lower() == "pdf" else "docx"}
+    return c
+
+
 def _loop(st):
     while True:
+        for c in st["queue"]:
+            _courrier(c)
         safe = [c for c in st["queue"] if not (CONFIRM and _sensible(st, c) and not c.get("approved"))]
         for c in safe:
             emit({"t": "tool", "name": c["name"]})
@@ -1228,10 +1240,15 @@ def resume(pid, approve):
         st["queue"].pop(0)
         st["results"].append((c, "Refusé par l'utilisateur."))
         st["log"].append(f"{c['name']} → refusé")
+        if not st["queue"] and len(st["log"]) == 1:      # rien d'autre à faire : pas besoin d'une IA pour le dire (26/12 : « gemini 503 : [{… » affiché après un refus)
+            return {**_brut(st["log"], "Bien, monsieur. Je ne l'ai pas fait."), "backend": st["backend"]}
     try:
         return _loop(st)
     except Exception as e:
-        return {"reply": f"Je rencontre un problème, monsieur : {str(e)[:200]}", "log": st["log"]}
+        print(f"[brain] après validation : {type(e).__name__} {str(e)[:300]}", flush=True)
+        if approve and st.get("dernier_outil"):      # l'action a eu lieu, seule la phrase finale de l'IA manque
+            return {**_brut(st["log"], f"Action terminée, monsieur : {st['dernier_outil'][:300]}"), "backend": st["backend"]}
+        return {"reply": "Les IA en ligne sont occupées, monsieur. Réessayez dans une minute.", "log": st["log"]}
 
 
 def local_bench(question):

@@ -1168,6 +1168,16 @@ def test_demission_voisin_batterie():
     assert "repos" in verif.memo("Fais-moi un tableau de progression pompes sur 4 semaines") and "crochets" in verif.memo("Écris une lettre de résiliation")
 
 
+def test_courrier_sans_validation():
+    import brain
+    c = brain._courrier({"name": "write_file", "args": {"path": "C:\\\\x\\\\Documents\\\\Courrier_Resiliation.txt", "content": "Madame, " * 40}})
+    assert c["name"] == "create_document" and c["args"]["title"] == "Courrier Resiliation" and c["args"]["format"] == "docx", c
+    assert brain._courrier({"name": "write_file", "args": {"path": "C:\\\\x\\\\a.py", "content": "x" * 400}})["name"] == "write_file"
+    brain.PENDING["t1"] = {"queue": [{"name": "write_file", "args": {}, "id": "1"}], "results": [], "log": [], "backend": "oa:gemini"}
+    r = brain.resume("t1", False)
+    assert r["reply"] == "Bien, monsieur. Je ne l'ai pas fait." and "write_file → refusé" in r["log"]
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'

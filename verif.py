@@ -102,7 +102,7 @@ MEMOS += [
     (re.compile(r"\b(?:seance|entrainement|circuit|renforcement|echauffement)\b"),
      "Termine à la fin de la séance : ne propose ni rappel ni pause écran. Durées et séries doivent remplir la durée demandée ; compte-les."),
     (re.compile(r"\b(?:lettre|courrier|attestation|contrat|resiliation|reclamation)\b"),
-     "N'invente rien dans un courrier : ni ville (il habite Tours), ni date de départ, durée, montant, numéro, adresse ou clause de contrat. Mets un repère entre crochets, comme [date de départ], et liste à la fin ce qu'il doit compléter."),
+     "N'invente rien dans un courrier : ni ville (il habite Tours), ni date de départ, durée, montant, numéro, adresse ou clause de contrat. Mets un repère entre crochets, comme [date de départ], et liste dans ta réponse, pas dans le courrier, ce qu'il doit compléter. Expéditeur : Aslambek Khankarov. Mets la date du jour en toutes lettres. Utilise create_document (docx), jamais write_file."),
     (re.compile(r"(?=.*\b(?:progression|programme|planning|tableau)\b)(?=.*\b(?:pompes|tractions|squats|musculation|renforcement|sport|entrainement)\b)"),
      "Prévois des jours de repos : au plus 3 à 4 séances par semaine pour un même muscle, jamais 7 jours sur 7. Progression douce d'une semaine à l'autre."),
     (re.compile(r"(?=.*\bpetg\b)"),
