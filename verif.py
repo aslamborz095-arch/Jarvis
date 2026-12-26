@@ -199,7 +199,7 @@ def factuel(message):
     q = plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", message or "")).strip()
     if re.match(r"(?:peut-on|faut-il|est-ce qu(?:e|'on)) .*(?:450 ?sr|permis)", q):
         return True
-    return 12 < len(q) < 160 and bool(FAIT.search(q)) and not PERSO.search(q) and not re.search(r"\d.*\d.*\d.*\d", q)
+    return 12 < len(q) < 160 and bool(FAIT.search(q)) and not PERSO.search(q) and not re.search(r"\d.*\d.*\d.*\d", re.sub(r"\b(?:1[5-9]\d\d|20[0-3]\d)\b", "", q))      # une année n'est pas un calcul
 
 
 def _wiki(q):

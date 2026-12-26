@@ -686,11 +686,11 @@ def _call_model(st):
         st["redit"] = True
         st["messages"].append({"role": "user", "content": "Tu n'as pas répondu entièrement en français. Recommence la réponse à ma demande, uniquement en français, juste et adaptée à la France."})
         return _call_model(st)
-    if not calls and text and not st.get("relance") and re.search(r"reformule[rz]? (?:ta|votre) (?:demande|question)|(?:outils?|options?) (?:de plus|suppl[ée]mentaires?).{0,40}(?:reformul|redemand)", text, re.I):
+    if not calls and text and not st.get("relance") and re.search(r"reformule[rz]? (?:ta|votre) (?:demande|question)|(?:outils?|options?) (?:de plus|suppl[ée]mentaires?).{0,40}(?:reformul|redemand)|^(?:je suis )?d[ée]sol[ée].{0,12}je n(?:'|’)ai pas (?:cette|l'|l’) ?information\.?$|^(?:je suis )?d[ée]sol[ée].{0,12}je ne (?:peux|suis) pas (?:en mesure de |capable de )?(?:r[ée]pondre|vous aider|t'aider)[^.]{0,40}\.?$", text.strip(), re.I):
         if st.pop("streamed", False):      # 25/12 : « je viens d'obtenir quelques outils de plus ; reformule ta demande »
             emit({"t": "reset"})
         st["relance"] = True
-        st["messages"].append({"role": "user", "content": "Ne me demande pas de reformuler : réponds à ma demande maintenant, avec tes outils. Si c'est impossible, dis pourquoi en une phrase."})
+        st["messages"].append({"role": "user", "content": "Ne me demande pas de reformuler et ne refuse pas une question ordinaire : cherche avec web_search si tu ne sais pas, puis réponds à ma demande maintenant, avec tes outils. Si c'est impossible, dis pourquoi en une phrase."})
         return _call_model(st)
     if not calls and text and pretend(st, text):
         if st.pop("streamed", False):
@@ -953,11 +953,17 @@ def same_live(a, b):
     return bool(a and b and LIVE.search(" ".join(a)) and LIVE.search(" ".join(b)) and len(a & b) / len(a | b) >= 0.6)
 
 
-def fresh(msgs, message):
+def _meme(a, b):
+    """Même question de culture ou de droit : l'IA recopiait son ancienne erreur malgré les sources lues (Coupe du monde, 26/12)."""
+    a, b = _words(a), _words(b)
+    return bool(a and b and len(a & b) / len(a | b) >= 0.5)
+
+
+def fresh(msgs, message, verifie=False):
     """Retire de l'historique envoyé les anciennes réponses à la même question : l'IA les recopiait."""
     for q, r in zip(msgs[:-1], msgs[1:]):
-        if q["role"] == "user" and r["role"] == "assistant" and same_live(q["content"], message):
-            r["content"] = "(ancienne réponse périmée : vérifie à nouveau avec l'outil)"
+        if q["role"] == "user" and r["role"] == "assistant" and (same_live(q["content"], message) or verifie and _meme(q["content"], message)):
+            r["content"] = "(ancienne réponse périmée : vérifie à nouveau avec l'outil)" if not verifie else "(ancienne réponse retirée : elle pouvait être fausse, sers-toi des extraits)"
     return msgs
 
 
@@ -1057,7 +1063,7 @@ def ask(message):
         keep = 30 if backend in ("claude", "ollama") else 12
         # jusqu'à CETTE demande : une autre, posée en même temps, peut avoir ajouté des messages après
         fin = next((i + 1 for i in range(len(HISTORY) - 1, -1, -1) if HISTORY[i] is mine), None)
-        msgs = fresh([dict(m) for m in (HISTORY[:fin][-keep:] if fin else [mine])], message)
+        msgs = fresh([dict(m) for m in (HISTORY[:fin][-keep:] if fin else [mine])], message, bool(src or doux))
         if keep == 12:
             msgs = alleger(msgs)
         if lessons:

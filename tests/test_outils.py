@@ -1131,6 +1131,16 @@ def test_premiers_secours():
         verif._cherche, verif._wiki = a, b
 
 
+def test_ancienne_erreur_retiree():
+    import brain
+    import verif
+    assert verif.factuel("Quel pays a remporté le Mondial de foot 2026 ?") and not verif.factuel("Combien font 12 fois 34 plus 5 ?")
+    h = lambda: [{"role": "user", "content": "[samedi 26/12/2026 13:20] Qui a gagné la dernière Coupe du monde de football ?"}, {"role": "assistant", "content": "L'Argentine"}, {"role": "user", "content": "Qui a gagné la dernière Coupe du monde de football ?"}]
+    q = "Qui a gagné la dernière Coupe du monde de football ?"
+    assert "Argentine" not in brain.fresh(h(), q, True)[1]["content"] and "Argentine" in brain.fresh(h(), q)[1]["content"]
+    assert "Argentine" in brain.fresh(h(), "Quelle est la capitale du Portugal ?", True)[1]["content"]
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'
