@@ -31,6 +31,8 @@ CACHE = {}
 def concerne(message):
     from toolbox import plain
     q = plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", message or "")).strip()
+    if re.match(r"(?:explique(?:-moi| moi)?|c'est quoi|definis|definition)\b.{0,60}$", q) and not re.search(r"\b(?:combien|taux|salaires?|prix|montants?|delais?|permis|preavis|conges?|chomage|suisse|geneve|vaud|valais|fribourg|droits?|obligatoire|conditions?)\b", q):      # simple définition : pas besoin de six pages (25 s)
+        return False
     if re.match(r"(?:ou en (?:est|sont)|aide-moi|pourquoi (?:voulez|veux))", q) or "entretien :" in q:
         return False
     return len(q) < 300 and "[document envoye" not in q and bool(SUJET.search(q)) and bool(QUESTION.search(q)) and not ACTION.search(q) and not MIEN.search(q)
@@ -109,6 +111,10 @@ MEMOS += [
      "N'invente rien dans un courrier : ni ville (il habite Tours), ni date de départ, durée, montant, numéro, adresse ou clause de contrat. Mets un repère entre crochets, comme [date de départ], et liste dans ta réponse, pas dans le courrier, ce qu'il doit compléter. Expéditeur : Aslambek Khankarov. Mets la date du jour en toutes lettres. Utilise create_document (docx), jamais write_file."),
     (re.compile(r"(?=.*\b(?:progression|programme|planning|tableau)\b)(?=.*\b(?:pompes|tractions|squats|musculation|renforcement|sport|entrainement)\b)"),
      "Prévois des jours de repos : au plus 3 à 4 séances par semaine pour un même muscle, jamais 7 jours sur 7. Progression douce d'une semaine à l'autre."),
+    (re.compile(r"\b(?:en liste|sous forme de liste|en (?:deux|trois|quatre|cinq|six|sept|huit|dix|\d{1,2}) (?:points?|etapes?|lignes?)|(?:deux|trois|quatre|cinq|six|sept|huit|dix|\d{1,2}) (?:idees?|conseils?|exemples?|exercices?|astuces?|raisons?))\b"),
+     "Réponds en liste numérotée, un élément par ligne (1. … 2. …), exactement le nombre demandé. Pas de question à la fin."),
+    (re.compile(r"\bjournee type\b|\bemploi du temps\b|\bplanning\b(?!.*(?:fichier|document|pdf|word|excel|imprim))"),
+     "Donne l'emploi du temps directement dans ta réponse, une ligne par créneau avec l'heure, sans créer de document."),
     (re.compile(r"(?=.*\bpetg\b)"),
      "Repères PETG sur Bambu A1 : profil « Generic PETG » (ou celui de la marque) dans Bambu Studio ; buse 230 à 260 °C selon l'étiquette ; plateau PEI texturé vers 70 °C, propre ; filament bien sec, sinon fils et bulles ; "
      "réduire la vitesse et le débit volumétrique si la pièce est fragile ; laisser refroidir avant de décoller. Donne ces chiffres, en français correct."),

@@ -1257,6 +1257,25 @@ def test_actions_vraies():
     assert not f("Quelle est la date ?", "Nous sommes samedi.") and not f("Mets-moi en condition pour courir", "Commence par marcher dix minutes.")
 
 
+def test_soir_du_26():
+    import instant, routes, verif, proactive
+    vu = []; o = routes.route_plan
+    routes.route_plan = lambda a, b, m="voiture", *x: vu.append((a, b, m)) or "Tours → Lausanne : 700 km"
+    try:
+        assert "700" in instant.answer("Combien de temps faut-il pour aller à Lausanne en voiture ?") and vu[0][0] == proactive.CITY and vu[0][1] == "Lausanne", vu
+    finally:
+        routes.route_plan = o
+    g = routes._geo; routes._geo = lambda x: vu.append(x) or 1 / 0
+    try:
+        routes.route_plan("France", "Lausanne"); assert vu[-1] == proactive.CITY
+    finally:
+        routes._geo = g
+    r = instant.answer("Quelles autorisations faut-il pour travailler dans la sécurité à Genève ?"); assert "carte de légitimation" in r and "deux ans" in r
+    assert "vomissements répétés" in instant.answer("Quels sont les symptômes d'une commotion cérébrale ?")
+    assert not verif.concerne("Explique en deux phrases ce qu'est la TVA") and verif.concerne("Quel est le taux de TVA pour un livre ?")
+    assert "liste numérotée" in verif.memo("Résume en trois points le chapitre 1 de mon livre") and "sans créer de document" in verif.memo("Donne-moi le programme d'une journée type")
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'

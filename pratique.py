@@ -198,6 +198,11 @@ RELU = {
     "capacites": "Voici ce que je fais, monsieur :\n- Mails, agenda, rappels, tâches, briefing.\n- Recherche avec sources, météo, trains, carburants, cinéma, télé, actualité, appartements et emplois en Suisse.\n"
                  "- Documents Word, Excel, PDF, lettres, pages web, images, vidéos, objets 3D.\n- Vos fichiers, vos photos, votre manuscrit.\n- Le PC : applications, volume, réglages, rangement.\n- Budget, dépenses, habitudes, projets.\n"
                  "- Traduction en direct, premiers secours, calculs.\nJe demande votre accord avant toute action sensible. Je ne vois pas les horaires d'avion, et je peux me tromper : les sources sont là pour vérifier.",
+    "securite_ge": "Agent de sécurité privée à Genève, et en Suisse romande (Fribourg, Vaud, Valais, Neuchâtel, Genève, Jura) :\n"
+                   "- Autorisation obligatoire, demandée par l'employeur, pas par vous. L'agent reçoit une carte de légitimation de la police cantonale.\n"
+                   "- Nationalité : suisse, Union européenne ou AELE. Sinon : permis d'établissement, ou permis de séjour depuis deux ans au moins.\n- Antécédents et comportement sans reproche, exercice des droits civils.\n"
+                   "- L'examen de législation vise les responsables d'entreprise et chefs de succursale.\nEn plus : le permis de travail (L, B ou G). La carte professionnelle française et le SSIAP ne remplacent pas cette autorisation, mais aident au recrutement. "
+                   "Demandez un extrait de casier judiciaire récent dès maintenant.\nSource : https://silgeneve.ch/legis/data/rsg_I2_14.htm",
     "ssiap": "SSIAP 1 : agent de sécurité incendie, 67 heures de formation au moins. SSIAP 2 : chef d'équipe, 70 heures au moins ; il dirige les agents et gère le poste de sécurité. "
              "Pour passer le SSIAP 2 : avoir le SSIAP 1, 1 607 heures d'activité comme agent sur les 24 derniers mois, un secourisme à jour et un certificat médical. "
              "Recyclage tous les 3 ans dans les deux cas.\nSource : https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf"}
@@ -216,6 +221,9 @@ SOS = {
     "etouffement": "Il tousse ou parle ? Ne tapez pas : faites-le tousser, appelez le 15.\nIl ne peut plus parler, tousser ni respirer ?\n1. Penché en avant, jusqu'à 5 claques fortes entre les omoplates.\n"
                    "2. Sinon, jusqu'à 5 poussées au creux de l'estomac, vers vous et vers le haut. Femme enceinte ou personne très corpulente : au milieu de la poitrine.\n3. Alternez. Faites appeler le 15.\nS'il perd connaissance : 15 et massage cardiaque. "
                    "Bébé de moins d'un an : jamais au ventre, claques dans le dos puis appuis à deux doigts sur la poitrine.",
+    "commotion": "Commotion : arrêt du sport tout de suite, même sans perte de connaissance.\n- Signes : mal de tête, vertiges, nausées, vision floue, confusion, trou de mémoire, gêne à la lumière ou au bruit. Ils peuvent apparaître jusqu'à 48 heures après.\n"
+                 "- Appelez le 15 : perte de connaissance, vomissements répétés, mal de tête qui empire, somnolence anormale, confusion, convulsions, faiblesse d'un membre, forte douleur au cou.\n"
+                 "- Pendant 48 heures : repos, jamais seul, ni alcool, ni conduite, ni sport.\n- Reprise par étapes, après avis médical. Un second choc avant guérison peut être mortel.",
     "saignement": "1. Appuyez fort sur la plaie, sans relâcher, avec un tissu propre ; main protégée si possible.\n2. Allongez la personne, appelez le 15.\n3. Pansement serré pour garder la pression.\n"
                   "Ça coule encore, sur un bras ou une jambe : garrot au-dessus de la plaie, notez l'heure, ne le desserrez plus. Ne retirez jamais un objet planté."}
 

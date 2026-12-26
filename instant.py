@@ -420,7 +420,7 @@ def _relu(k):
 def _sos(m):
     import pratique
     q = m.group(0)
-    k = ("etouffement" if re.search(r"etouff|avale de travers", q) else "arret" if re.search(r"arret cardiaque|respire (?:plus|pas)|massage", q) else "saignement" if re.search(r"saign|hemorrag", q) else "brul" in q and "brulure"
+    k = ("commotion" if "commotion" in q else "etouffement" if re.search(r"etouff|avale de travers", q) else "arret" if re.search(r"arret cardiaque|respire (?:plus|pas)|massage", q) else "saignement" if re.search(r"saign|hemorrag", q) else "brul" in q and "brulure"
          or "malaise")
     return pratique.premiers_secours(k)
 
@@ -864,7 +864,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"qu'est-ce qui (?:prend|occupe)(?: autant| toute| tant)?(?: de)?(?: la)? place(?: sur (?:le |mon )?(?:disque|pc|ordinateur|ordi))?|(?:analyse|verifie) (?:le |mon )?disque|combien (?:il |me )?(?:reste-t-il|reste t-il|il reste|reste) (?:de place|d'espace)(?: sur (?:le |mon )?(?:disque|pc|ordinateur|ordi))?", _disk),
     (r"quelle heure (?:est-il|est il|il est|fait-il) (?:a|au) (?P<v>[a-z][a-z ]{2,20})", _clock),
     (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree)|quel (?:trajet|itineraire)|itineraire|trajet|distance)(?: (?:pour aller|y a-t-il|y a t il|il y a|faut-il pour aller|faut il pour aller|en voiture))? (?:de |d'|entre |depuis )(?P<a>[a-z][a-z' -]{1,30}?) (?:a|et|jusqu'a|vers) (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route),
-    (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree))(?: (?P<m2>en voiture|en moto|a moto|en velo|a velo|a pied))? (?:pour (?:aller|rejoindre)|jusqu')(?: a| en| au)? (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route_ici),
+    (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree))(?: faut-il| il faut| ca prend| met-on)?(?: (?P<m2>en voiture|en moto|a moto|en velo|a velo|a pied))? (?:pour (?:aller|rejoindre)|jusqu')(?: a| en| au)? (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route_ici),
     (rf"(?:quel est )?(?:le )?(?:cours|taux(?: de change)?) (?:de |du |de l')(?P<d1>{DEV})(?: (?:en|contre(?: le)?|par rapport au|/) (?P<d2>{DEV}))?", _taux),
     (r"(?:(?:donne|dis|lis|resume|montre)(?:-moi| moi)? )?(?:les |l'|mes )?(?:actualites?|actus?|infos?|informations|nouvelles|titres)(?: du jour| d'aujourd'hui| du matin)(?: en (?P<n>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) (?:points?|titres?|lignes?|phrases?))?|(?:donne|dis|lis)(?:-moi| moi)? (?:les actualites|les actus|les infos|les nouvelles)|quoi de (?:neuf|9) dans (?:le monde|l'actualite)|(?:que |qu'est-ce qui |qu'est-ce qu'il )(?:s'est-il passe|s'est passe|se passe(?:-t-il)?)(?: dans le monde| en france)?(?: aujourd'hui)", _news),
     (r"(?:(?:resume|lis|montre|donne)(?:-moi| moi)?|que disent|quels sont|qu'est-ce que disent) (?:mes |les )(?:(?P<k>\d{1,2}|deux|trois|quatre|cinq|six|sept|huit|dix) )?derniers (?:e-?mails|mails|courriels)(?: recus)?", _last_mails),
@@ -877,7 +877,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\bdrones?\b)(?=.*(?:250 ?g|mini|leger))(?=.*(?:regles?|droit|loi|reglementation|permis|enregistr|obligat|autoris))(?!.*(?:suisse|professionnel)).{12,140}", _relu("drone")),
     (r"(?=.*(?:travaille? (?:de|la) nuit|apres (?:une|ma) nuit de travail|poste de nuit))(?=.*(?:sommeil|dormir|sieste|dors))(?=.*(?:comment|conseils?|organiser|mieux)).{15,140}", _relu("sommeil")),
     (r"(?=.*\bssiap ?1\b)(?=.*(?:ssiap ?2|\bet (?:le )?2\b))(?=.*(?:difference|compar|passer d)).{12,110}", _relu("ssiap")),
-    (r"(?=.*\b(?:malaise|evanoui\w*|inconscient\w*|perte de connaissance|perdu connaissance|arret cardiaque|massage cardiaque|respire (?:plus|pas)|etouffe\w*|avale de travers|hemorragie|saigne beaucoup|saignement (?:abondant|important)|brulures?|s'est brule\w*|me suis brule\w*)\b)(?!.*(?:estomac|gastri|solaire|coup de soleil|pc|ordinateur|roman|chapitre|scene|video|ssiap|formation|exercice|affiche)).{6,110}", _sos),
+    (r"(?=.*\b(?:malaise|evanoui\w*|inconscient\w*|perte de connaissance|perdu connaissance|arret cardiaque|massage cardiaque|respire (?:plus|pas)|etouffe\w*|avale de travers|hemorragie|saigne beaucoup|saignement (?:abondant|important)|brulures?|s'est brule\w*|me suis brule\w*|commotions?)\b)(?!.*(?:estomac|gastri|solaire|coup de soleil|pc|ordinateur|roman|chapitre|scene|video|ssiap|formation|exercice|affiche)).{6,110}", _sos),
     (r"(?=.*\bassurances?\b)(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?=.*\b(?:obligatoire|obligation|minimum|vignette|carte verte|faut)\b)(?!.*(?:prix|moins cher|comparer|suisse)).{12,110}", _relu("assurance")),
     (r"(?=.*(?:carte grise|code de cession|certificat d'immatriculation))(?=.*\b(?:papiers?|documents?|comment|refaire|mettre a mon nom|a mon nom|perdu|sans|faut)\b)(?!.*(?:suisse|moto|prix|combien|coute|duplicata|vole)).{12,120}", _relu("cartegrise")),
     (r"(?:ecris|redige|fais|prepare|cree)(?:-moi| moi)? (?:une |ma |la )?lettre de demission(?: (?:pour|de|a|du) (?:l'hopital|mon (?:poste|travail|employeur|boulot)))*", _demission),
@@ -891,6 +891,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\btiktok\b)(?=.*\bcompte\b)(?=.*\b(?:pro|professionnel|entreprise|business)\b)(?=.*\b(?:comment|creer|passer|ouvrir|faire)\b).{15,110}", _relu("tiktok")),
     (r"(?:mais )?(?:qu'est-ce que tu (?:sais|peux) faire|que (?:sais|peux)-tu faire|tu (?:sais|peux) faire quoi|quelles sont tes (?:capacites|fonctions)|a quoi tu sers|aide)(?: pour moi)?", _relu("capacites")),
     (r"(?=.*\bmal (?:au|de) dos\b)(?=.*\b(?:que faire|quoi faire|comment|soulager|conseils?|j'ai)\b)(?!.*(?:exercices?|seance|video|roman|poitrine|jambe|fievre)).{10,120}", _relu("dos")),
+    (r"(?=.*\b(?:autorisations?|carte|conditions?|permis|papiers?|diplomes?|faut-il)\b)(?=.*\b(?:securite|surete)\b)(?=.*\b(?:geneve|lausanne|vaud|valais|sion|fribourg|neuchatel|jura|suisse(?: romande)?)\b)(?=.*\b(?:travailler|agent|exercer|bosser|metier)\b)(?!.*(?:sociale|salaire|lettre|mail|offres?)).{20,140}", _relu("securite_ge")),
     (r"(?=.*\bdeclarer\b)(?=.*\b(?:revenus?|recettes|chiffre d'affaires|argent|gains)\b)(?=.*\bcoach\w*)(?!.*(?:suisse|geneve|lausanne)).{15,120}", _relu("revenus")),
     (r"(?=.*\bnegoci\w+)(?=.*\bsalaire\b)(?=.*\b(?:suisse|geneve|lausanne|vaud|valais)\b)(?!.*\b\d{4,}\b)(?!.*(?:mail|lettre|message)).{15,130}", _relu("negocier")),
     (r"(?=.*\b(?:manteau|parapluie|m'habiller|gants|veste)\b)(?=.*\b(?:dois-je|faut-il|est-ce que|besoin|comment|je prends|quoi)\b).{8,110}", _manteau),

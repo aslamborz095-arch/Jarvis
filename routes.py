@@ -30,6 +30,9 @@ def _dur(s):
 
 def route_plan(origin: str, destination: str, mode: str = "voiture", avoid_highways: bool = False):
     import httpx
+    if (origin or "").strip().lower() in ("", "france", "ici", "chez moi", "ma position", "domicile", "maison", "actuelle", "position actuelle"):      # 26/12 : trajet calculé depuis le centre de la France
+        import proactive
+        origin = proactive.CITY
     try:
         a, b = _geo(origin), _geo(destination)
     except Exception as e:
