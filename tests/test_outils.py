@@ -1300,6 +1300,19 @@ def test_matchs_permis_gateau():
     assert "moins de 3 jours" in verif.memo("Combien de temps se garde un gâteau d'anniversaire au frigo ?")
 
 
+def test_dates_meteo_et_suites():
+    import proactive as p, verif, datetime
+    t = datetime.date.today(); MO = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
+    d = t + datetime.timedelta(days=5)
+    assert p._jours(d.isoformat()) == [5] and p._jours(f"{d.day} {MO[d.month - 1]}") == [5] and p._jours(f"{d:%d/%m}") == [5] and p._jours("le " + f"{d.day} {MO[d.month - 1]}") == [5]
+    assert p._jours((t + datetime.timedelta(days=40)).isoformat()) == [] and "14 jours" in p.weather_forecast((t + datetime.timedelta(days=40)).isoformat())
+    assert p._jours("demain") == [1] and p._jours("après-demain") == [2] and p._jours("n'importe quoi") == [] and p._date_dite("nouvel an").month == 1
+    for q in ("Et combien de temps il est valable ?", "Combien de temps il est valable ?", "Quels gros fichiers prennent de la place ?"):
+        assert not verif.factuel(q) and not verif.concerne(q), q
+    for q in ("Quelle est la population de Lausanne ?", "Qui est le Premier ministre actuel ?", "Quelle est la durée de validité du permis moto ?"):
+        assert verif.factuel(q) or verif.concerne(q), q
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'

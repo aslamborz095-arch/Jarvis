@@ -31,6 +31,8 @@ CACHE = {}
 def concerne(message):
     from toolbox import plain
     q = plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", message or "")).strip()
+    if _suite(q):
+        return False
     if re.match(r"(?:explique(?:-moi| moi)?|c'est quoi|definis|definition)\b.{0,60}$", q) and not re.search(r"\b(?:combien|taux|salaires?|prix|montants?|delais?|permis|preavis|conges?|chomage|suisse|geneve|vaud|valais|fribourg|droits?|obligatoire|conditions?)\b", q):      # simple définition : pas besoin de six pages (25 s)
         return False
     if re.match(r"(?:ou en (?:est|sont)|aide-moi|pourquoi (?:voulez|veux))", q) or "entretien :" in q:
@@ -209,12 +211,19 @@ FAIT = re.compile(r"^(?:et )?(?:quel(?:le|s|les)? |combien |quand |en quelle ann
 PERSO = re.compile(r"\b(?:mes|mon|ma|je|j'ai|ai-je|moi|m'|tu|toi|te|nous|notre|nos|ce soir|demain|hier|idees?|conseill\w*|cadeau|exercices?|recettes?|jarvis|pc|telephone|musique|calcule|heure est)\b")
 
 
+def _suite(q):
+    """« Et combien de temps il est valable ? » : sans la question d'avant, la recherche partait sur le permis moto français (26/12)."""
+    return bool(re.match(r"et\b", q)) or len(q) < 70 and bool(re.search(r"\b(?:il|elle|ils|elles) (?:est|sont|a|ont|dure|coute|vaut|faut-il|marche)\b|\b(?:celui|celle|ceux)-(?:ci|la)\b|(?:est|sont|dure|coute|vaut)-(?:il|elle|ils|elles)\b", q)) and not re.search(r"\b(?:heure|temps|jour) est-il\b|\bil (?:faut|y a)\b", q) and len(re.findall(r"\b(?!combien|temps|quelle|quels|comment|quand)[a-z]{5,}", q)) <= 1
+
+
 def factuel(message):
     """Question de culture ou de fait précis : l'IA se trompait de mémoire (« 100 km/h sur autoroute en Suisse »)."""
     from toolbox import plain
     q = plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", message or "")).strip()
     if re.match(r"(?:peut-on|faut-il|est-ce qu(?:e|'on)) .*(?:450 ?sr|permis)", q):
         return True
+    if _suite(q) or re.search(r"\b(?:gros|lourds?|volumineux) (?:fichiers?|dossiers?)|prennent? de la place|espace disque|mon disque\b", q):
+        return False
     return 12 < len(q) < 160 and bool(FAIT.search(q)) and not PERSO.search(q) and not re.search(r"\d.*\d.*\d.*\d", re.sub(r"\b(?:1[5-9]\d\d|20[0-3]\d)\b", "", q))      # une année n'est pas un calcul
 
 

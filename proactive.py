@@ -39,6 +39,10 @@ def _jours(quand):
     """« demain », « samedi », « week-end », « semaine » → numéros de jours à partir d'aujourd'hui ; [] si pas compris."""
     q = unicodedata.normalize("NFKD", quand or "").encode("ascii", "ignore").decode().lower().replace("-", " ").strip()
     w = datetime.date.today().weekday()
+    d = _date_dite(q)
+    if d:
+        n = (d - datetime.date.today()).days
+        return [n] if 0 <= n <= 14 else []
     if q in ("", "aujourd'hui", "ce jour", "maintenant"):
         return [0]
     if "apres demain" in q:
@@ -52,11 +56,34 @@ def _jours(quand):
     for i, j in enumerate(JOURS):
         if j in q:
             return [(i - w) % 7 or 7]
+    return []
+
+
+def _date_dite(q):
+    """« 31 decembre », « 31/12 », « 2026 12 31 », « nouvel an », « reveillon » → date à venir, sinon None."""
+    import re
+    t = datetime.date.today()
+    MO = "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split()
     try:
-        n = (datetime.date.fromisoformat(q) - datetime.date.today()).days
-        return [n] if 0 <= n <= 14 else []
+        m = re.search(r"\b(20\d\d) (\d{1,2}) (\d{1,2})\b", q)
+        if m:
+            return datetime.date(*map(int, m.groups()))
+        m = re.search(r"\b(\d{1,2})(?:er)? (" + "|".join(MO) + r")\b(?: (20\d\d))?", q)
+        if m:
+            j, mo, a = int(m.group(1)), MO.index(m.group(2)) + 1, m.group(3)
+        elif re.search(r"\b\d{1,2}/\d{1,2}\b", q):
+            m = re.search(r"\b(\d{1,2})/(\d{1,2})(?:/(20\d\d))?\b", q)
+            j, mo, a = int(m.group(1)), int(m.group(2)), m.group(3)
+        elif re.search(r"reveillon du nouvel an|saint sylvestre", q):
+            j, mo, a = 31, 12, None
+        elif re.search(r"nouvel an|jour de l'an", q):
+            j, mo, a = 1, 1, None
+        else:
+            return None
+        d = datetime.date(int(a or t.year), mo, j)
+        return d if a or d >= t else datetime.date(t.year + 1, mo, j)
     except ValueError:
-        return []
+        return None
 
 
 def sun(quand="", ville=""):
@@ -126,6 +153,9 @@ def weather_forecast(quand: str = "", ville: str = ""):
         return f"Service météo injoignable ({type(e).__name__})."
     days = _jours(quand)
     if not days:
+        d = _date_dite(unicodedata.normalize("NFKD", quand or "").encode("ascii", "ignore").decode().lower().replace("-", " "))
+        if d:
+            return f"Pas encore de prévision pour le {d:%d/%m/%Y}, monsieur : 14 jours au plus."
         return "Jour non compris : aujourd'hui, demain, samedi, week-end, semaine ou AAAA-MM-JJ (14 jours au plus)."
     lat, lon, nom = LAT, LON, CITY
     try:
