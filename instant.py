@@ -436,6 +436,12 @@ def _moto_temps(m):
     return f"{c} {r}" if c else None
 
 
+def _habitants(m):
+    import pratique
+    v = next(x for x in m.groups() if x)
+    return None if re.search(r"\b(?:suisse|france|canton|europe|monde|departement|region)\b", v) else pratique.habitants(v)
+
+
 def _dimanche(m):
     import pratique, proactive
     return pratique.dimanche(proactive.CITY)
@@ -907,6 +913,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\bbatterie\b)(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?=.*\b(?:hiver|recharg\w*|charger|chargeur|entretenir|hivernage)\b)(?!.*(?:prix|acheter|telephone)).{12,120}", _relu("batterie")),
     (r"(?:(?:quelles? sont|donne(?:-moi| moi)?|quoi de neuf|c'est quoi) )?(?:les |l')?(?:dernieres? |recentes? )?(?:nouvelles|actualites?|actus?|infos?)(?: locales?)?(?: du jour)? (?:a |sur )?(?P<v>ici|dans ma ville|(?<= a )[a-z' -]{3,25})", _news_ville),
     (r"(?=.*\b(?:temps|meteo|conditions?|puis-je|je peux|bon jour)\b)(?=.*\b(?:faire de la moto|rouler (?:en|a) moto|sortir la moto|prendre la moto|balade (?:en|a) moto)\b)(?!.*(?:permis|assurance|prix|combien)).{12,110}", _moto_temps),
+    (r"combien (?:d'habitants?|y a-t-il d'habitants?|il y a d'habitants?|de personnes habitent)(?: y a-t-il| il y a| compte)? (?:a |au |aux )?([a-z][a-z' -]{1,35})|(?:quelle est |donne(?:-moi| moi)? )?(?:la )?(?:population|nombre d'habitants) (?:de |d'|du |a )(?:la ville de )?([a-z][a-z' -]{1,35})", _habitants),
+    (r"(?=.*\b(?:calculer|estimer|mesurer|connaitre|formule)\b)(?=.*\b(?:masse grasse|masse graisseuse|taux de graisse)\b)(?!.*\d).{12,90}", _relu("graisse")),
     (r"(?=.*\b(?:magasins?|commerces?|supermarches?|centres? commercia\w+)\b)(?=.*\bouverts?\b)(?=.*\bdimanche\b)(?!.*(?:suisse|geneve|lausanne|loi|code du travail)).{15,110}", _dimanche),
     (r"(?=.*\b(?:vidange|huile)\b)(?=.*\b(?:coupe|hyundai|v6)\b)(?=.*\b(?:quand|quelle|combien|frequence|intervalle|tous les)\b)(?!.*(?:prix|coute|boite)).{12,120}", _relu("vidange")),
     (r"(?=.*\btiktok\b)(?=.*\bcompte\b)(?=.*\b(?:pro|professionnel|entreprise|business)\b)(?=.*\b(?:comment|creer|passer|ouvrir|faire)\b).{15,110}", _relu("tiktok")),

@@ -59,6 +59,9 @@ FICHES = [
      "Genève et les autres cantons : impôt payé en Suisse, à la source ; l'attestation 2041-AS ne s'y applique pas. "
      "Le salaire se déclare quand même en France, avec un crédit d'impôt contre la double imposition. "
      "Réponds en distinguant toujours ces deux groupes de cantons."),
+    (r"^(?=.*(?:de nuit|la nuit))(?=.*(?:duree|combien d'heures|heures? (?:max|legal)|maximum|maximale|legal|repos))(?=.*(?:travail|poste|nuits?))(?!.*(?:suisse|geneve|vaud|bruit|voisin|drone|sommeil))", "https://www.service-public.gouv.fr/particuliers/vosdroits/F2212",
+     "Règle relue le 27/12/2026. Travail de nuit en France, deux cas à donner. Secteur privé : 8 heures de suite au plus par nuit, sauf accord collectif ou autorisation de l'inspecteur du travail ; 40 heures par semaine en moyenne sur 12 semaines, 44 si un accord le prévoit. "
+     "Hôpital public, travail continu : 10 heures par nuit au plus, 9 de jour ; 12 heures d'amplitude, pauses comprises, si l'établissement l'a décidé pour la continuité du service ; en principe 12 heures de repos entre deux services et 36 heures de repos par semaine ; 48 heures par semaine au plus."),
     (r"(?=.*salaire minimum)(?=.*geneve)", "https://www.ge.ch/appliquer-salaire-minimum-genevois/montant-calcul-du-salaire-minimum",
      "Règle relue le 27/12/2026. Genève, salaire minimum brut : 24,59 francs de l'heure en 2026, 24,73 francs à partir du 1er janvier 2027 (agriculture et floriculture : 18,07 puis 18,17). Donne le montant valable à la date du jour et l'autre s'il change bientôt."),
     (r"conges? (?:de )?(?:paternite|naissance)", "https://www.service-public.gouv.fr/particuliers/vosdroits/F39685",
@@ -260,6 +263,7 @@ def factuel(message):
 def _wiki(q):
     """Débuts des deux articles Wikipédia les plus proches."""
     import httpx
+    q = re.sub(r"(?i)^(?:combien (?:y a-t-il |de temps |co[uû]tent? )?(?:de |d')?|quel(?:le|s|les)? (?:est|sont|[ée]tait) (?:le |la |les |l')?|qui (?:est|a|sont|[ée]tait) |o[uù] (?:se trouve|est|sont) )", "", q).strip() or q      # « combien d'habitants à Tours » ne trouvait rien
     r = httpx.get("https://fr.wikipedia.org/w/api.php", timeout=6, headers={"User-Agent": "Jarvis-assistant-personnel/1.0"},
                   params={"action": "query", "generator": "search", "gsrsearch": q, "gsrlimit": 2, "prop": "extracts|info", "inprop": "url", "explaintext": 1, "exintro": 1, "exchars": 900, "format": "json"})
     ps = sorted((r.json().get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 9))

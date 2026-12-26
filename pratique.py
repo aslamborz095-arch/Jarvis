@@ -150,7 +150,26 @@ SIGNES = {"avc": "Signes d'AVC, apparus brutalement : bouche déformée, faibles
 
 
 # Réponses relues le 26/12/2026 : l'IA donnait des dimensions de moto tout-terrain, « aucun enregistrement » pour un drone à caméra, et « dormir juste avant le poste »
+def habitants(ville):
+    """Population d'une commune française (geo.api.gouv.fr) ; rien si le nom n'est pas exact : la recherche prend le relais."""
+    from toolbox import plain
+    net = lambda x: re.sub(r"[^a-z0-9]+", " ", plain(x)).strip()
+    v = net(ville)
+    try:
+        rs = _get("https://geo.api.gouv.fr/communes", nom=v, fields="nom,population,departement", boost="population", limit=10).json()
+    except Exception:
+        return None
+    rs = sorted((r for r in rs if net(r.get("nom", "")) == v and r.get("population")), key=lambda r: -r["population"])
+    if not rs:
+        return None
+    r = rs[0]
+    return (f"{r['nom']} ({r['departement']['nom']}) : {r['population']:,} habitants, commune seule, sans l'agglomération.".replace(",", " ", 1) if r["population"] < 1e6 else
+            f"{r['nom']} : {r['population'] / 1e6:.2f} millions d'habitants, commune seule, sans l'agglomération.".replace(".", ",", 1)) + "\nSource : https://geo.api.gouv.fr"
+
+
 RELU = {
+    "graisse": "Estimation de la masse grasse, adulte (formule de Deurenberg) :\n- IMC = poids en kg ÷ taille en m, deux fois.\n- Homme : 1,2 × IMC + 0,23 × âge − 16,2.\n- Femme : 1,2 × IMC + 0,23 × âge − 5,4.\n"
+               "Le résultat est en %. Il est trop élevé chez les sportifs musclés : pour un lutteur, préférez la pince à plis ou une balance à impédance, toujours dans les mêmes conditions.",
     "pneus": "CFMOTO 450SR : 110/70 R17 à l'avant, 150/60 R17 à l'arrière. D'origine, des CST Adreno. Pression à froid : 2,25 bar devant, 2,45 bar derrière. "
              "Comparez avec le flanc de vos pneus avant d'acheter.\nSource : https://www.lerepairedesmotards.com/technique/fiches/tech-cfmoto-450-sr.php",
     "drone": "Drone de moins de 250 g, loisir, en France :\n- Avec caméra : enregistrement gratuit obligatoire sur AlphaTango, numéro d'exploitant collé sur le drone (750 € d'amende sinon).\n"

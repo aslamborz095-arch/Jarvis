@@ -1328,6 +1328,26 @@ def test_fiches_27():
     assert "2 points" in f("Quelle est l'amende pour excès de vitesse de 20 km/h en ville ?") and "France, excès" not in f("Amende pour excès de vitesse en Suisse ?")
 
 
+def test_habitants():
+    import re, instant, pratique, verif
+    from toolbox import plain
+    class R:
+        def __init__(s, d): s.d = d
+        def json(s): return s.d
+    anc = pratique._get
+    pratique._get = lambda u, **k: R([{"nom": "Tours", "population": 139259, "departement": {"nom": "Indre-et-Loire"}}, {"nom": "Joué-lès-Tours", "population": 38423, "departement": {"nom": "Indre-et-Loire"}}])
+    try:
+        for q in ("Combien d'habitants à Tours ?", "Quelle est la population de Tours ?", "Combien y a-t-il d'habitants à Tours ?"):
+            assert "139 259" in (instant.answer(q) or ""), q
+        assert "38 423" in instant.answer("Combien d'habitants à Joué-lès-Tours ?")
+        assert not instant.answer("Combien d'habitants à Lausanne ?") and not instant.answer("Quelle est la population de la Suisse ?")
+    finally:
+        pratique._get = anc
+    assert "16,2" in instant.answer("Comment calculer mon indice de masse grasse ?")
+    f = lambda q: " ".join(t for rx, u, t in verif.FICHES if re.search(rx, plain(q)))
+    assert "Hôpital public" in f("Quelle est la durée légale du travail de nuit en France ?") and "Hôpital public" not in f("Que faire contre le bruit la nuit, quelle durée ?")
+
+
 def test_recherche_rapide():
     import sys, types, time, verif, research
     vu = []
