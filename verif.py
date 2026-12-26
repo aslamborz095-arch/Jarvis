@@ -220,6 +220,7 @@ def faits(message, budget=6):
         return CACHE[cle][1]
     if re.search(r"\bderni(?:er|ere|ers|eres)\b|\bactuel|en ce moment|record|en titre|cette annee", cle) and not re.search(r"\b(?:19|20)\d\d\b", cle):
         q += time.strftime(" %Y")      # « la dernière Coupe du monde » : l'IA répondait 2022
+    q = re.sub(r"\b[Mm]ondial de foot(?:ball)?\b", "Coupe du monde de football", q)
     ex = ThreadPoolExecutor(2)
     try:
         fs = [ex.submit(_cherche, q), ex.submit(_wiki, q)]
@@ -242,6 +243,12 @@ def faits(message, budget=6):
         if len(CACHE) > 60:
             CACHE.pop(next(iter(CACHE)))
     return out
+
+
+def sans_faits():
+    """Recherche muette : l'IA affirmait que le Mondial 2026 « n'a pas encore eu lieu » (26/12)."""
+    return (f"\n[Nous sommes le {time.strftime('%d/%m/%Y')}. Aucun extrait lu. Pour un évènement, un titulaire ou un chiffre récent, appelle web_search avant de répondre ; "
+            "ta mémoire s'arrête avant cette date : ne dis jamais qu'un évènement daté du passé n'a pas eu lieu.]")
 
 
 def contexte_faits(src):

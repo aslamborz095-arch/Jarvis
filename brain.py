@@ -1021,6 +1021,8 @@ def ask(message):
                 doux = verif.faits(message)
                 if bouclier.scan(" ".join(x[2] for x in doux)):
                     doux = []
+                if not doux:
+                    memo += verif.sans_faits()
                 log.append("faits vérifiés : " + (", ".join(x[0] for x in doux) or "aucune source"))
             if src is not None:
                 log.append("sources lues : " + (", ".join(x[0] for x in src) or "aucune"))

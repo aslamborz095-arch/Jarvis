@@ -1126,6 +1126,8 @@ def test_premiers_secours():
     verif._cherche = lambda q: vu.append(q) or []; verif._wiki = lambda q: []
     try:
         verif.faits("Qui a gagné la dernière Coupe du monde de football ?")
+        verif.faits("Quel pays a remporté le Mondial de foot 2026 ?")
+        assert "Coupe du monde de football 2026" in vu[-1] and time.strftime("%d/%m/%Y") in verif.sans_faits(), vu
         assert vu[0].endswith(time.strftime(" %Y")) and time.strftime("%Y") in verif.contexte_faits([])
     finally:
         verif._cherche, verif._wiki = a, b
