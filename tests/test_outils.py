@@ -1320,6 +1320,14 @@ def test_dates_meteo_et_suites():
         assert verif.factuel(q) or verif.concerne(q), q
 
 
+def test_fiches_27():
+    import re, verif
+    from toolbox import plain
+    f = lambda q: " ".join(t for rx, u, t in verif.FICHES if re.search(rx, plain(q)))
+    assert "24,73" in f("Quel est le salaire minimum à Genève ?") and "congé supplémentaire" in f("Combien de jours de congé paternité en France ?")
+    assert "2 points" in f("Quelle est l'amende pour excès de vitesse de 20 km/h en ville ?") and "France, excès" not in f("Amende pour excès de vitesse en Suisse ?")
+
+
 def test_recherche_rapide():
     import sys, types, time, verif, research
     vu = []

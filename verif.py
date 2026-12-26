@@ -59,6 +59,14 @@ FICHES = [
      "Genève et les autres cantons : impôt payé en Suisse, à la source ; l'attestation 2041-AS ne s'y applique pas. "
      "Le salaire se déclare quand même en France, avec un crédit d'impôt contre la double imposition. "
      "Réponds en distinguant toujours ces deux groupes de cantons."),
+    (r"(?=.*salaire minimum)(?=.*geneve)", "https://www.ge.ch/appliquer-salaire-minimum-genevois/montant-calcul-du-salaire-minimum",
+     "Règle relue le 27/12/2026. Genève, salaire minimum brut : 24,59 francs de l'heure en 2026, 24,73 francs à partir du 1er janvier 2027 (agriculture et floriculture : 18,07 puis 18,17). Donne le montant valable à la date du jour et l'autre s'il change bientôt."),
+    (r"conges? (?:de )?(?:paternite|naissance)", "https://www.service-public.gouv.fr/particuliers/vosdroits/F39685",
+     "Règle relue le 27/12/2026. Salarié : 3 jours ouvrables de congé de naissance, puis 25 jours calendaires de congé de paternité (32 si naissances multiples), dont 4 obligatoires juste après la naissance. "
+     "Depuis le 1er juillet 2026 s'ajoute le congé supplémentaire de naissance : un ou deux mois par parent, indemnisé, 70 % du salaire net le premier mois."),
+    (r"(?=.*(?:exces de vitesse|trop vite|flashe))(?!.*(?:suisse|geneve|vaud))", "https://www.securite-routiere.gouv.fr/reglementation-liee-aux-risques/reglementation-de-la-vitesse-au-volant",
+     "Règle relue le 27/12/2026. France, excès de vitesse : moins de 20 km/h au-dessus : 135 € en ville, 68 € hors agglomération, 1 point (aucun point si moins de 5 km/h) ; de 20 à moins de 30 : 135 €, 2 points ; de 30 à moins de 40 : 135 €, 3 points ; "
+     "de 40 à moins de 50 : 135 €, 4 points, rétention possible du permis ; 50 et plus : délit, 6 points. « 20 km/h » tout juste : 2 points."),
     (r"(?=.*chaine)(?=.*(?:nettoy|degraiss|graiss|lubrifi|entreten|entretien))(?=.*(?:moto|450 ?sr))", "https://www.lerepairedesmotards.com/technique/pratique/entretenir-transmission.php",
      "Règle relue le 26/12/2026. SÉCURITÉ D'ABORD, à dire en premier : moteur ÉTEINT, clé retirée, point mort ; la roue se tourne À LA MAIN. Jamais moteur en marche : la chaîne arrache les doigts. "
      "Ensuite : moto stable, roue arrière levée sur béquille d'atelier ; carton dessous, gants ; nettoyant compatible joints toriques et brosse souple, sans démonter ni immerger la chaîne ; ni essence ni nettoyeur haute pression ; essuyer ; "
