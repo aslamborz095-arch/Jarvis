@@ -1115,6 +1115,22 @@ def test_appartements_et_relus():
     assert "parapluie" in pratique.manteau("pluie, entre 8 et 12 °C, 70 % de risque de pluie") and "parapluie" not in pratique.manteau("couvert, entre 8 et 12 °C, 5 % de risque de pluie") and pratique.manteau("Tours, ce soir : pas de pluie attendue (0 % de risque), couvert, entre 2 et 9 °C") == "Manteau chaud, gants et bonnet." and "srsltid" not in verif.signe("Tous les 30 000 km.", [("a.fr", "https://a.fr/p?srsltid=AY6", "30 000 km")])
 
 
+def test_premiers_secours():
+    import instant, verif, time
+    for q, mot in (("Mon collègue fait un malaise, que faire ?", "10 secondes au plus"), ("Que faire en cas de brûlure ?", "10 minutes au moins"), ("Il ne respire plus", "100 à 120"), ("Quelqu'un s'étouffe, que faire ?", "omoplates"),
+                   ("Il saigne beaucoup", "Appuyez fort"), ("Quelle assurance pour ma moto est obligatoire ?", "plus de vignette"), ("Quels papiers pour refaire la carte grise de ma Polo ?", "numéro de formule"), ("J'ai perdu le code de cession de ma Polo, comment faire ?", "numéro de formule")):
+        assert mot in (instant.answer(q) or ""), (q, instant.answer(q))
+    for q in ("J'ai des brûlures d'estomac", "Écris une scène où il fait un malaise", "Mon PC fait un malaise"):
+        assert "10 secondes" not in (instant.answer(q) or "") and "robinet" not in (instant.answer(q) or ""), q
+    vu, a, b = [], verif._cherche, verif._wiki
+    verif._cherche = lambda q: vu.append(q) or []; verif._wiki = lambda q: []
+    try:
+        verif.faits("Qui a gagné la dernière Coupe du monde de football ?")
+        assert vu[0].endswith(time.strftime(" %Y")) and time.strftime("%Y") in verif.contexte_faits([])
+    finally:
+        verif._cherche, verif._wiki = a, b
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'

@@ -168,9 +168,36 @@ RELU = {
     "negocier": "Négocier en Suisse :\n- Parlez en brut annuel, 13e salaire compris, jamais en net.\n- Avant : relevez le salaire usuel du poste avec Salarium (Office fédéral de la statistique, gratuit). Fixez votre demande et votre minimum.\n"
                 "- Pendant : une fourchette appuyée sur des chiffres et vos résultats, puis laissez parler.\n- Regardez aussi : majorations de nuit, 2e pilier, vacances, horaires.\n- Demandez l'offre écrite avant d'accepter.\n"
                 "Donnez-moi un brut mensuel et le canton : je calcule le net.\nSource : https://www.orientation.ch/fr/negocier-son-salaire",
+    "assurance": "Seule obligatoire pour une moto : la responsabilité civile, « au tiers ». Elle paie les dégâts faits aux autres, pas vos blessures ni votre moto ; la garantie du conducteur est facultative, mais importante à moto.\n"
+                 "Depuis avril 2024 : plus de vignette ni de carte verte pour un véhicule immatriculé, la police consulte un fichier. Une moto qui ne roule pas doit rester assurée.\nSource : https://www.economie.gouv.fr/actualites/assurance-automobile-suppression-carte-verte-avril-2024",
+    "cartegrise": "Carte grise à votre nom, voiture d'occasion, sur ants.gouv.fr :\n- Ancienne carte grise barrée, datée, signée par le vendeur.\n- Certificat de cession signé par les deux.\n- Contrôle technique de moins de 6 mois.\n"
+                  "- Pièce d'identité, justificatif de domicile de moins de 6 mois, permis, assurance.\n"
+                  "Code de cession perdu ou expiré (15 jours) : demande possible sans lui, avec le numéro de formule et la date de l'ancienne carte grise. Le vendeur doit avoir déclaré la vente.\n"
+                  "Délai normal : un mois ; après, amende possible.\nSource : https://www.plus.transformation.gouv.fr/experiences/4035077_perte-du-code-de-cession-dun-vehicule-ants",
     "ssiap": "SSIAP 1 : agent de sécurité incendie, 67 heures de formation au moins. SSIAP 2 : chef d'équipe, 70 heures au moins ; il dirige les agents et gère le poste de sécurité. "
              "Pour passer le SSIAP 2 : avoir le SSIAP 1, 1 607 heures d'activité comme agent sur les 24 derniers mois, un secourisme à jour et un certificat médical. "
              "Recyclage tous les 3 ans dans les deux cas.\nSource : https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf"}
+
+
+# Gestes de premiers secours, relus le 26/12/2026 (mémento PSC1, fiches brûlures 2021-2024). L'IA conseillait 5 minutes d'eau sur une brûlure et le massage « après la PLS ».
+SOS = {
+    "malaise": "Il parle ? Allongez-le ou asseyez-le comme il se sent mieux, desserrez ses vêtements, demandez ce qu'il ressent. Douleur dans la poitrine, bouche déformée, faiblesse d'un côté, mal à respirer, sueurs ou pâleur : appelez le 15.\n"
+               "Il ne répond pas ? Basculez doucement la tête en arrière et regardez s'il respire, 10 secondes au plus.\n- Il respire : sur le côté, appelez le 15, surveillez sa respiration.\n"
+               "- Il ne respire pas, ou mal : appelez le 15, massage cardiaque tout de suite, 100 à 120 appuis par minute, défibrillateur.",
+    "arret": "Il ne répond pas et ne respire pas normalement :\n1. Appelez le 15 (haut-parleur), faites chercher un défibrillateur.\n2. Mains au milieu de la poitrine, bras tendus : appuyez fort, 100 à 120 fois par minute, en laissant remonter.\n"
+             "3. Formé : 30 appuis, 2 insufflations. Sinon, massage sans arrêt.\n4. Allumez le défibrillateur, suivez sa voix. Continuez jusqu'aux secours.",
+    "brulure": "Refroidissez tout de suite : eau tempérée du robinet (15 à 25 °C), 10 minutes au moins, 20 si possible. Retirez bijoux et vêtements, sauf s'ils collent.\n"
+               "Appelez le 15 si elle est étendue, noire ou blanche, avec de grosses cloques, au visage, aux mains, près d'une articulation, électrique ou chimique, ou chez un enfant.\n"
+               "Pas de glace, pas de beurre, ne percez pas les cloques. Couvrez d'un pansement propre.",
+    "etouffement": "Il tousse ou parle ? Ne tapez pas : faites-le tousser, appelez le 15.\nIl ne peut plus parler, tousser ni respirer ?\n1. Penché en avant, jusqu'à 5 claques fortes entre les omoplates.\n"
+                   "2. Sinon, jusqu'à 5 poussées au creux de l'estomac, vers vous et vers le haut. Femme enceinte ou personne très corpulente : au milieu de la poitrine.\n3. Alternez. Faites appeler le 15.\nS'il perd connaissance : 15 et massage cardiaque. "
+                   "Bébé de moins d'un an : jamais au ventre, claques dans le dos puis appuis à deux doigts sur la poitrine.",
+    "saignement": "1. Appuyez fort sur la plaie, sans relâcher, avec un tissu propre ; main protégée si possible.\n2. Allongez la personne, appelez le 15.\n3. Pansement serré pour garder la pression.\n"
+                  "Ça coule encore, sur un bras ou une jambe : garrot au-dessus de la plaie, notez l'heure, ne le desserrez plus. Ne retirez jamais un objet planté."}
+
+
+def premiers_secours(k):
+    return SOS[k] + "\nEn Suisse : 144. Ces gestes ne remplacent pas les consignes du 15."
 
 
 def manteau(prevision):

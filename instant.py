@@ -417,6 +417,14 @@ def _relu(k):
     return f
 
 
+def _sos(m):
+    import pratique
+    q = m.group(0)
+    k = ("etouffement" if re.search(r"etouff|avale de travers", q) else "arret" if re.search(r"arret cardiaque|respire (?:plus|pas)|massage", q) else "saignement" if re.search(r"saign|hemorrag", q) else "brul" in q and "brulure"
+         or "malaise")
+    return pratique.premiers_secours(k)
+
+
 def _manteau(m):
     import pratique, proactive
     q = m.group(0)
@@ -770,6 +778,9 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\bdrones?\b)(?=.*(?:250 ?g|mini|leger))(?=.*(?:regles?|droit|loi|reglementation|permis|enregistr|obligat|autoris))(?!.*(?:suisse|professionnel)).{12,140}", _relu("drone")),
     (r"(?=.*(?:travaille? (?:de|la) nuit|apres (?:une|ma) nuit de travail|poste de nuit))(?=.*(?:sommeil|dormir|sieste|dors))(?=.*(?:comment|conseils?|organiser|mieux)).{15,140}", _relu("sommeil")),
     (r"(?=.*\bssiap ?1\b)(?=.*(?:ssiap ?2|\bet (?:le )?2\b))(?=.*(?:difference|compar|passer d)).{12,110}", _relu("ssiap")),
+    (r"(?=.*\b(?:malaise|evanoui\w*|inconscient\w*|perte de connaissance|perdu connaissance|arret cardiaque|massage cardiaque|respire (?:plus|pas)|etouffe\w*|avale de travers|hemorragie|saigne beaucoup|saignement (?:abondant|important)|brulures?|s'est brule\w*|me suis brule\w*)\b)(?!.*(?:estomac|gastri|solaire|coup de soleil|pc|ordinateur|roman|chapitre|scene|video|ssiap|formation|exercice|affiche)).{6,110}", _sos),
+    (r"(?=.*\bassurances?\b)(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?=.*\b(?:obligatoire|obligation|minimum|vignette|carte verte|faut)\b)(?!.*(?:prix|moins cher|comparer|suisse)).{12,110}", _relu("assurance")),
+    (r"(?=.*(?:carte grise|code de cession|certificat d'immatriculation))(?=.*\b(?:papiers?|documents?|comment|refaire|mettre a mon nom|a mon nom|perdu|sans|faut)\b)(?!.*(?:suisse|moto|prix|combien|coute|duplicata|vole)).{12,120}", _relu("cartegrise")),
     (r"(?=.*\bdeclarer\b)(?=.*\b(?:revenus?|recettes|chiffre d'affaires|argent|gains)\b)(?=.*\bcoach\w*)(?!.*(?:suisse|geneve|lausanne)).{15,120}", _relu("revenus")),
     (r"(?=.*\bnegoci\w+)(?=.*\bsalaire\b)(?=.*\b(?:suisse|geneve|lausanne|vaud|valais)\b)(?!.*\b\d{4,}\b)(?!.*(?:mail|lettre|message)).{15,130}", _relu("negocier")),
     (r"(?=.*\b(?:manteau|parapluie|m'habiller|gants|veste)\b)(?=.*\b(?:dois-je|faut-il|est-ce que|besoin|comment|je prends|quoi)\b).{8,110}", _manteau),
