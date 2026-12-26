@@ -1259,6 +1259,13 @@ def test_actions_vraies():
 
 def test_soir_du_26():
     import instant, routes, verif, proactive
+    import livre
+    lu = []; b = livre.book_read; livre.book_read = lambda l, c="", q="": lu.append((l, c, q)) or "Chapitre 1 :\n1. a"
+    try:
+        assert instant.answer("Résume en trois points le chapitre 1 de mon livre") and lu[-1][:2] == ("mon livre", "chapitre 1") and "exactement 3 points" in lu[-1][2], lu
+        assert instant.answer("Résume le chapitre 2 de mon roman Obsession Noire") and lu[-1][0].lower() == "obsession noire" and lu[-1][2] == "", lu
+    finally:
+        livre.book_read = b
     vu = []; o = routes.route_plan
     routes.route_plan = lambda a, b, m="voiture", *x: vu.append((a, b, m)) or "Tours → Lausanne : 700 km"
     try:

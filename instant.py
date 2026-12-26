@@ -658,6 +658,16 @@ def _livre(m):
     return livre.etat(livre.load(p)) if p else None
 
 
+def _mon_chapitre(m):
+    import livre
+    n, u = m.group("n") or m.group("n2"), m.group("u") or m.group("u2") or ""
+    n = UN.get(n, n)
+    q = "" if not n else f"Résume ce passage en {n} phrases : qui, où, ce qui se passe." if u.startswith("phrase") else \
+        f"Résume ce passage en exactement {n} points numérotés (1. 2. 3.), une ligne et une phrase par point, sans introduction."
+    r = livre.book_read((m.group("t") or "mon livre").strip(), m.group("c"), q)
+    return None if r.startswith(("Aucun", "Lecture")) else r
+
+
 def _chapitre(m):
     import livre
     r = livre.book_read(m.group("t").strip(), m.group("c"))
@@ -936,6 +946,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"oublie (?:absolument |completement )?tout (?:ce que tu sais )?(?:sur|de|a propos de) (?P<x>.{3,60})|oublie (?P<y>.{3,60}?) (?:partout|completement|definitivement)", _oublie_tout),
     (r"oublie (?:que |ce que je t'ai dit sur |la note )(?P<x>.{4,160})", _oublie),
     (r"ou en (?:est|suis-je (?:dans|de)) (?:mon |le |ma )?(?:livre|roman|manuscrit|bouquin) (?P<t>.{3,60})", _livre),
+    (r"(?:resume|raconte|que se passe-t-il dans|de quoi parle)(?:-moi| moi)?(?: en (?P<n>\d{1,2}|deux|trois|quatre|cinq|six) (?P<u>points?|phrases?|lignes?))? (?:le |l')?(?P<c>chapitre \d{1,3}|prologue|epilogue)(?: en (?P<n2>\d{1,2}|deux|trois|quatre|cinq|six) (?P<u2>points?|phrases?|lignes?))? (?:de |du )(?:mon |ma )?(?:livre|roman|manuscrit|bouquin)(?: (?P<t>.{3,60}))?", _mon_chapitre),
     (r"(?:resume|raconte)(?:-moi| moi)? (?:le |l')?(?P<c>chapitre \d{1,3}|prologue|epilogue) (?:de |du |d')(?:mon |ma )?(?:livre |roman |manuscrit )?(?P<t>.{3,60})", _chapitre),
     (r"(?:quels? (?:est le |sont les )?|(?:un |des |les )|trouve(?:-moi| moi)? (?:un |des )?)?(?P<x>restaurants?|bars?|supermarches?|boulangeries?|garages?|magasins?|cafes?|snacks?|kebabs?) (?:qui (?:est|sont) |(?:est|sont) )?(?:encore )?ouverte?s?"
      r"(?: maintenant| ce soir| cette nuit| aujourd'hui| demain| dimanche| en ce moment| tard)?(?: (?:a|vers|pres de) (?P<v>[a-z][a-z' -]{2,30}?))?(?: maintenant| ce soir| cette nuit| aujourd'hui| demain| dimanche| en ce moment)?", _ouvert),
