@@ -1178,6 +1178,28 @@ def test_courrier_sans_validation():
     assert r["reply"] == "Bien, monsieur. Je ne l'ai pas fait." and "write_file → refusé" in r["log"]
 
 
+def test_moto_dimanche_vidange():
+    import instant, pratique, proactive, verif, docmaker, brain
+    w = proactive.weather_forecast; proactive.weather_forecast = lambda j="", v="": f"Tours, {j} 27/12 : pluie faible, entre 6 et 11 °C, 35 % de risque de pluie"
+    try:
+        r = instant.answer("Quel temps pour faire de la moto demain ?")
+        assert r and r.startswith("Possible, avec un équipement de pluie") and "Tours, demain" in r, r
+    finally:
+        proactive.weather_forecast = w
+    m = lambda p: pratique.moto_meteo(p)
+    assert "verglas" in m("Tours : clair, entre 1 et 8 °C, 0 % de risque de pluie") and m("Tours : clair, entre 12 et 22 °C, 0 % de risque de pluie") == "Oui, bonnes conditions." and "Plutôt non" in m("pluie, entre 9 et 12 °C, 80 % de risque de pluie")
+    for q, mot in (("Est-ce que les magasins sont ouverts demain dimanche à Tours ?", "13 h"), ("Quand faire la vidange de ma Hyundai Coupé V6 et quelle huile ?", "15 000 km"), ("Comment créer un compte TikTok professionnel ?", "Passer en compte Entreprise")):
+        assert mot in (instant.answer(q) or ""), q
+    assert "directement dans ta réponse" in verif.memo("Rédige un mail pour postuler comme agent de sécurité à Lausanne")
+    assert "7 ou 8 questions" in verif.memo("Quelles questions on me posera à un entretien d'agent de sécurité ?")
+    o = docmaker._docx; docmaker._docx = lambda t, b: r"C:\\Users\\t\\Documents\\Jarvis\\Lettre.docx"
+    try:
+        r = docmaker.create_document("Lettre", "Je pars le [date de départ]. [Téléphone] voir [site](https://x.fr)")
+        assert "À compléter : date de départ, téléphone." in r and "À compléter : date de départ" in brain.fichier_cree(r), r
+    finally:
+        docmaker._docx = o
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'

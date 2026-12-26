@@ -185,6 +185,12 @@ RELU = {
                 "- Intensité : un dixième de la capacité, soit environ 1 A pour 8 à 10 Ah.\n- Démontage : borne moins d'abord, puis plus. Au remontage : plus d'abord, puis moins.\n"
                 "- Batterie sans entretien : ne l'ouvrez pas, aucun niveau à faire. Batterie au lithium : chargeur compatible lithium seulement. Le type est écrit dessus.\n"
                 "Source : https://manualslib.fr/manual/700558/Cf-Moto-450Ss-2023.html?page=124",
+    "vidange": "Hyundai Coupé 2.7 V6 : vidange tous les 15 000 km ou une fois par an, au premier des deux, avec le filtre.\n- Huile : 5W-30 ou 5W-40, environ 4,5 litres. Vérifiez à la jauge, ne dépassez pas le repère haut.\n"
+               "- À surveiller aussi : courroie de distribution, conseillée tous les 60 000 km ; si elle casse, le moteur peut être détruit.\nLe carnet d'entretien fait foi.\n"
+               "Source : https://cararac.com/engine_oil/hyundai/coupe.html\nSource : https://www.auto-abc.eu/Hyundai-Coupe/v4799-2001/service",
+    "tiktok": "Compte Entreprise TikTok :\n1. Créez un compte normal, ou ouvrez le vôtre.\n2. Profil, menu en haut à droite, « Paramètres et confidentialité ».\n3. « Compte » (ou « Gérer le compte »), puis « Passer en compte Entreprise ».\n4. Choisissez la catégorie.\n"
+              "Attention : un compte Entreprise n'a que la musique commerciale, pas les sons à la mode. Pour percer avec des vidéos, restez d'abord en compte personnel ; changez quand vous vendez.\n"
+              "Source : https://ads.tiktok.com/business/fr/solutions/business-account",
     "ssiap": "SSIAP 1 : agent de sécurité incendie, 67 heures de formation au moins. SSIAP 2 : chef d'équipe, 70 heures au moins ; il dirige les agents et gère le poste de sécurité. "
              "Pour passer le SSIAP 2 : avoir le SSIAP 1, 1 607 heures d'activité comme agent sur les 24 derniers mois, un secourisme à jour et un certificat médical. "
              "Recyclage tous les 3 ans dans les deux cas.\nSource : https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf"}
@@ -205,6 +211,31 @@ SOS = {
                    "Bébé de moins d'un an : jamais au ventre, claques dans le dos puis appuis à deux doigts sur la poitrine.",
     "saignement": "1. Appuyez fort sur la plaie, sans relâcher, avec un tissu propre ; main protégée si possible.\n2. Allongez la personne, appelez le 15.\n3. Pansement serré pour garder la pression.\n"
                   "Ça coule encore, sur un bras ou une jambe : garrot au-dessus de la plaie, notez l'heure, ne le desserrez plus. Ne retirez jamais un objet planté."}
+
+
+def moto_meteo(prevision):
+    """Avis pour rouler à moto, calculé sur la prévision."""
+    t = [int(x) for x in re.findall(r"entre (-?\d+) et (-?\d+)", prevision)[0]] if re.search(r"entre -?\d+ et -?\d+", prevision) else [int(x) for x in re.findall(r"(-?\d+)\s?°", prevision)]
+    p = re.search(r"(\d+) % de risque", prevision)
+    if not t:
+        return ""
+    b, pl = min(t), int(p.group(1)) if p else 0
+    if b <= 3:
+        return "Déconseillé, surtout tôt le matin et le soir : risque de verglas."
+    if re.search(r"orage|neige|verglas|temp[êe]te", prevision, re.I):
+        return "Déconseillé."
+    if pl >= 60:
+        return "Plutôt non : pluie probable, route glissante."
+    if pl >= 30 or re.search(r"pluie|averse|bruine|brouillard", re.sub(r"\d+ % de risque de pluie", "", prevision), re.I):
+        return "Possible, avec un équipement de pluie : route glissante par moments."
+    return "Oui, bonnes conditions." if max(t) >= 12 else "Oui, mais couvrez-vous bien : il fera froid."
+
+
+def dimanche(ville):
+    import urllib.parse
+    return ("Règle en France le dimanche : les commerces alimentaires peuvent ouvrir jusqu'à 13 h ; les autres sont en général fermés, sauf certains secteurs ou dimanches autorisés par le maire (12 par an au plus, souvent en décembre). "
+            "Je n'ai pas vérifié les horaires de chaque magasin, monsieur : regardez le vôtre ici. https://www.google.com/maps/search/" + urllib.parse.quote_plus(f"magasins ouverts dimanche {ville}")
+            + "\nSource : https://www.justice.fr/fiche/ouverture-commerce-dimanche-reglementation")
 
 
 def lettre_demission():

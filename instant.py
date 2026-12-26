@@ -425,6 +425,22 @@ def _sos(m):
     return pratique.premiers_secours(k)
 
 
+def _moto_temps(m):
+    import pratique, proactive
+    q = m.group(0)
+    j = next((x for x in ("demain matin", "demain soir", "demain", "ce soir", "ce week-end") if x in q), "aujourd'hui")
+    r = proactive.weather_forecast("week-end" if j == "ce week-end" else j, "")
+    if j == "ce week-end":
+        return None
+    c = pratique.moto_meteo(r or "")
+    return f"{c} {r}" if c else None
+
+
+def _dimanche(m):
+    import pratique, proactive
+    return pratique.dimanche(proactive.CITY)
+
+
 def _demission(m):
     import pratique
     return pratique.lettre_demission()
@@ -802,6 +818,10 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\bvoisine?s?\b)(?=.*\b(?:bruit|bruyante?s?|tapage|musique|bruits)\b)(?=.*\b(?:que faire|droit|recours|comment|quoi faire|porter plainte|police)\b)(?!.*(?:lettre|courrier|ecris|suisse)).{12,150}", _relu("bruit")),
     (r"(?=.*\bbatterie\b)(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?=.*\b(?:hiver|recharg\w*|charger|chargeur|entretenir|hivernage)\b)(?!.*(?:prix|acheter|telephone)).{12,120}", _relu("batterie")),
     (r"(?:(?:quelles? sont|donne(?:-moi| moi)?|quoi de neuf|c'est quoi) )?(?:les |l')?(?:dernieres? |recentes? )?(?:nouvelles|actualites?|actus?|infos?)(?: locales?)?(?: du jour)? (?:a |sur )?(?P<v>ici|dans ma ville|(?<= a )[a-z' -]{3,25})", _news_ville),
+    (r"(?=.*\b(?:temps|meteo|conditions?|puis-je|je peux|bon jour)\b)(?=.*\b(?:faire de la moto|rouler (?:en|a) moto|sortir la moto|prendre la moto|balade (?:en|a) moto)\b)(?!.*(?:permis|assurance|prix|combien)).{12,110}", _moto_temps),
+    (r"(?=.*\b(?:magasins?|commerces?|supermarches?|centres? commercia\w+)\b)(?=.*\bouverts?\b)(?=.*\bdimanche\b)(?!.*(?:suisse|geneve|lausanne|loi|code du travail)).{15,110}", _dimanche),
+    (r"(?=.*\b(?:vidange|huile)\b)(?=.*\b(?:coupe|hyundai|v6)\b)(?=.*\b(?:quand|quelle|combien|frequence|intervalle|tous les)\b)(?!.*(?:prix|coute|boite)).{12,120}", _relu("vidange")),
+    (r"(?=.*\btiktok\b)(?=.*\bcompte\b)(?=.*\b(?:pro|professionnel|entreprise|business)\b)(?=.*\b(?:comment|creer|passer|ouvrir|faire)\b).{15,110}", _relu("tiktok")),
     (r"(?=.*\bdeclarer\b)(?=.*\b(?:revenus?|recettes|chiffre d'affaires|argent|gains)\b)(?=.*\bcoach\w*)(?!.*(?:suisse|geneve|lausanne)).{15,120}", _relu("revenus")),
     (r"(?=.*\bnegoci\w+)(?=.*\bsalaire\b)(?=.*\b(?:suisse|geneve|lausanne|vaud|valais)\b)(?!.*\b\d{4,}\b)(?!.*(?:mail|lettre|message)).{15,130}", _relu("negocier")),
     (r"(?=.*\b(?:manteau|parapluie|m'habiller|gants|veste)\b)(?=.*\b(?:dois-je|faut-il|est-ce que|besoin|comment|je prends|quoi)\b).{8,110}", _manteau),

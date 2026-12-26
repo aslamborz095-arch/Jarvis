@@ -268,7 +268,8 @@ def create_document(title: str, content: str, format: str = "docx"):
             return "Formats possibles : docx (Word), pdf, xlsx (Excel), pptx (PowerPoint), md."
     except ImportError as e:
         return f"Bibliothèque manquante ({e.name}) : elle sera installée à la prochaine mise à jour."
-    return f"Document créé : {p}"
+    vides = list(dict.fromkeys(x.strip().lower() for x in re.findall(r"\[([^\[\]\n]{3,60})\](?!\()", content) if re.search(r"[a-zà-ÿ]{3}", x)))
+    return f"Document créé : {p}" + (". À compléter : " + ", ".join(vides[:8]) + "." if vides else "")
 
 
 S = {"type": "string"}
