@@ -1383,6 +1383,16 @@ def test_creations_justes():
         assert "75" not in next((TMP / "Sites").glob("Coach*.html")).read_text(encoding="utf-8")
     finally:
         c._llm, c.ROOT = g
+    n = tools.load_notes; tools.load_notes = lambda: [{"note": "Ses romans : « X »"}, {"note": "Coach de lutte"}]
+    try:
+        assert "romans" not in c._faits("page de coach") and "romans" in c._faits("page pour mon livre") and "lutte" in c._faits("page de coach")
+    finally:
+        tools.load_notes = n
+    import trains; g2 = trains._cherche_trains; trains._cherche_trains = lambda a, b, q="": "Aucun train trouvé" if q else "Le plus rapide : 5 h"
+    try:
+        assert "Prochains trains :\nLe plus rapide" in trains.train_search("Tours", "Genève", "ce matin")
+    finally:
+        trains._cherche_trains = g2
     wb = openpyxl.Workbook(); ws = wb.active
     for x in (["Poste", "€"], ["Loyer", 600], ["Courses", 250], ["Total", 850]): ws.append(x)
     d._total(ws); assert ws["B4"].value == "=SUM(B2:B3)"

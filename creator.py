@@ -122,10 +122,12 @@ Faits connus sur l'utilisateur, à utiliser seulement s'ils servent la page :
 {f}"""
 
 
-def _faits():
+def _faits(demande=""):
+    livre = "|roman" if re.search(r"roman|livre|auteur|[ée]crivain", demande, re.I) else ""      # ses romans n'ont rien à faire sur une page de coach
     import tools
     n = [x["note"] for x in tools.load_notes()]
-    return "\n".join("- " + x for x in n if re.search(r"coach|lutte|dipl[ôo]m|licence|arbitre|vit [àa]|roman", x, re.I)) or "- (aucun)"
+    return "\n".join("- " + x for x in n if re.search(r"coach|lutte|dipl[ôo]m|licence|arbitre|vit [àa]" + livre, x, re.I)
+                     and (livre or not re.search(r"roman", x, re.I))) or "- (aucun)"
 
 
 def _sans_prix(html, brief):
@@ -137,13 +139,13 @@ def _sans_prix(html, brief):
 def create_webpage(title: str, brief: str):
     """3 passes : plan (IA rapide) → page (IA puissante) → enrichissement si la page est trop maigre."""
     demande = brief
-    brief += VRAI.format(f=_faits())
+    brief += VRAI.format(f=_faits(demande))
     plan = _llm(PLAN.format(t=title, b=brief), 900, True) or "(libre)"
     html = _html(_llm(PAGE.format(t=title, b=brief, plan=plan[:2500]), 12000, False))
     if not html:
         return "Page impossible : l'IA n'a pas rendu de HTML (quota ?). Réessaie dans un moment."
     if len(html) < 9000 or html.lower().count("<section") < 5:
-        better = _html(_llm(ENRICH.format(html=html[:20000]) + VRAI.format(f=_faits()), 14000, False))
+        better = _html(_llm(ENRICH.format(html=html[:20000]) + VRAI.format(f=_faits(demande)), 14000, False))
         if len(better) > len(html):
             html = better
     html = re.sub(r'(?is)<(script|link)[^>]+(src|href)="https?://[^"]+"[^>]*>(\s*</script>)?', "", html)   # aucune ressource externe

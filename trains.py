@@ -63,6 +63,15 @@ def _t(s):
 
 
 def train_search(depart: str, arrivee: str, quand: str = ""):
+    r = _cherche_trains(depart, arrivee, quand)
+    if r.startswith("Aucun train") and (quand or "").strip():      # créneau déjà passé ou trop étroit choisi par l'IA : les 24 h à venir
+        s = _cherche_trains(depart, arrivee, "")
+        if not s.startswith(("Aucun", "Horaires de train indisponibles")):
+            return f"Rien pour « {quand.strip()} ». Prochains trains :\n{s}"
+    return r
+
+
+def _cherche_trains(depart, arrivee, quand=""):
     from toolbox import plain
     libre = not (quand or "").strip() or bool(re.search(r"prochain|maintenant|tout de suite|n'importe|des que", plain(quand)))
     f = fenetre("" if libre else quand)
