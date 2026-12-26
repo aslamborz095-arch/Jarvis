@@ -46,7 +46,7 @@ def rent_search(ville: str, loyer_max: int = 0, pieces_min: float = 0, pieces_ma
         except (TypeError, ValueError):
             pi = 0
         if x.get("pk") in pks and x.get("offer_type") == "RENT" and x.get("object_category") == "APARTMENT" and x.get("price_unit", "monthly") == "monthly" and not x.get("reserved") \
-                and 200 < prix and (not maxi or prix <= maxi) and pi >= float(pieces_min or 0) and (not pieces_max or 0 < pi <= float(pieces_max)):
+                and 200 < prix < 20000 and (not maxi or prix <= maxi) and pi >= float(pieces_min or 0) and (not pieces_max or 0 < pi <= float(pieces_max)):
             ok.append((x.get("published") or "", prix, pi, x))
     if not ok:
         return f"Aucun appartement{f' à {maxi} francs ou moins' if maxi else ''} à {ville} sur flatfox.ch en ce moment, monsieur. {liens(ville, maxi)}"
