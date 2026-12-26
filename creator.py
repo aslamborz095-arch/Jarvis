@@ -127,6 +127,8 @@ def _faits(demande=""):
     import tools
     # phrase par phrase : « agent de sûreté aux urgences » n'a rien à faire sur une page publique (constaté le 26/12)
     n = [p for x in tools.load_notes() for p in re.split(r"(?<=[.!?])\s+", x["note"]) if not re.search(r"agent de s|urgences|h[ôo]pital|infirmier|de nuit|m[èe]re|copine", p, re.I)]
+    if not re.search(r"s[ée]curit|s[ûu]ret|ssiap|incendie", demande, re.I):      # diplôme de sécurité incendie : hors sujet ailleurs
+        n = [re.sub(r"\s*,?\s*SSIAP(?:\s*\d)?(?:\s*\([^)]*\))?", "", x) for x in n]
     return "\n".join("- " + x for x in n if re.search(r"coach|lutte|dipl[ôo]m|licence|arbitre|vit [àa]" + livre, x, re.I)
                      and (livre or not re.search(r"roman", x, re.I))) or "- (aucun)"
 
@@ -135,6 +137,15 @@ def _sans_prix(html, brief):
     """Un prix absent de la demande est une invention (« 75 € la séance » le 26/12)."""
     ok = {re.sub(r"\D", "", x) for x in re.findall(r"\d[\d  .,]*", brief)}
     return re.sub(r"\d[\d\u202f\xa0 ]*(?:[.,]\d\d?)?(?=\s?(?:€|&euro;|euros?\b))", lambda m: m.group(0) if re.sub(r"\D", "", m.group(0)) in ok else "[tarif] ", html)
+
+
+def _ville(html, demande):
+    """« [ville] » remplacé par la sienne, seulement pour sa propre activité."""
+    if not re.search(r"\b(mon|ma|mes)\b", demande, re.I):
+        return html
+    from proactive import _v
+    v = _v[2].strip() if len(_v) == 3 and _v[2].strip() else "Tours"
+    return re.sub(r"\[(?:votre |ma )?ville\]", lambda m: v, html, flags=re.I)
 
 
 def create_webpage(title: str, brief: str):
@@ -151,6 +162,7 @@ def create_webpage(title: str, brief: str):
             html = better
     html = re.sub(r'(?is)<(script|link)[^>]+(src|href)="https?://[^"]+"[^>]*>(\s*</script>)?', "", html)   # aucune ressource externe
     html = _sans_prix(html, demande)
+    html = _ville(html, demande)
     vides = sorted({x.lower() for x in re.findall(r"\[([A-Za-zÀ-ÿ' -]{3,40})\]", re.sub(r"(?is)<(script|style).*?</\1>", "", html))})[:8]
     d = ROOT / "Sites"
     d.mkdir(parents=True, exist_ok=True)
