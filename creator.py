@@ -129,6 +129,8 @@ def _faits(demande=""):
     n = [p for x in tools.load_notes() for p in re.split(r"(?<=[.!?])\s+", x["note"]) if not re.search(r"agent de s|urgences|h[ôo]pital|infirmier|de nuit|m[èe]re|copine", p, re.I)]
     if not re.search(r"s[ée]curit|s[ûu]ret|ssiap|incendie", demande, re.I):      # diplôme de sécurité incendie : hors sujet ailleurs
         n = [re.sub(r"\s*,?\s*SSIAP(?:\s*\d)?(?:\s*\([^)]*\))?", "", x) for x in n]
+    if not re.search(r"atlas", demande, re.I):      # Coach Atlas : son influenceur virtuel, pas son activité à domicile
+        n = [x for x in n if not re.search(r"atlas", x, re.I)]
     return "\n".join("- " + x for x in n if re.search(r"coach|lutte|dipl[ôo]m|licence|arbitre|vit [àa]" + livre, x, re.I)
                      and (livre or not re.search(r"roman", x, re.I))) or "- (aucun)"
 
@@ -140,8 +142,8 @@ def _sans_prix(html, brief):
 
 
 def _ville(html, demande):
-    """« [ville] » remplacé par la sienne, seulement pour sa propre activité."""
-    if not re.search(r"\b(mon|ma|mes)\b", demande, re.I):
+    """« [ville] » remplacé par la sienne, seulement pour sa propre activité (l'IA reformule la demande : « mon » disparaît souvent)."""
+    if not re.search(r"\b(mon|ma|mes)\b|coach|lutte|aslambek", demande, re.I):
         return html
     from proactive import _v
     v = _v[2].strip() if len(_v) == 3 and _v[2].strip() else "Tours"

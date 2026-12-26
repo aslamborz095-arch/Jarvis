@@ -1383,9 +1383,9 @@ def test_creations_justes():
         assert "75" not in next((TMP / "Sites").glob("Coach*.html")).read_text(encoding="utf-8")
     finally:
         c._llm, c.ROOT = g
-    n = tools.load_notes; tools.load_notes = lambda: [{"note": "Ses romans : « X »"}, {"note": "Métier : agent de sûreté aux urgences, de nuit. Il est aussi coach de lutte."}]
+    n = tools.load_notes; tools.load_notes = lambda: [{"note": "Ses romans : « X »"}, {"note": "Projet Coach Atlas"}, {"note": "Métier : agent de sûreté aux urgences, de nuit. Il est aussi coach de lutte."}]
     try:
-        assert "romans" not in c._faits("page de coach") and "romans" in c._faits("page pour mon livre") and "lutte" in c._faits("page de coach") and "urgences" not in c._faits("page de coach")
+        assert "romans" not in c._faits("page de coach") and "romans" in c._faits("page pour mon livre") and "lutte" in c._faits("page de coach") and "urgences" not in c._faits("page de coach") and "Atlas" not in c._faits("page de coach")
     finally:
         tools.load_notes = n
     tools.load_notes = lambda: [{"note": "Diplômes : SSIAP 1 (janv. 2026), PSC1, licence STAPS"}]
@@ -1393,7 +1393,7 @@ def test_creations_justes():
         assert "SSIAP" not in c._faits("page de coach") and "PSC1" in c._faits("page de coach") and "SSIAP" in c._faits("page agent de sécurité")
     finally:
         tools.load_notes = n
-    assert "[" not in c._ville("à [ville]", "présenter mon activité") and "[ville]" in c._ville("à [ville]", "page pour un fleuriste")
+    assert "[" not in c._ville("à [ville]", "présenter mon activité") and "[ville]" in c._ville("à [ville]", "page pour un fleuriste") and "[" not in c._ville("à [Ville]", "page vitrine d'un coach sportif")
     import trains; g2 = trains._cherche_trains; trains._cherche_trains = lambda a, b, q="": "Aucun train trouvé" if q else "Le plus rapide : 5 h"
     try:
         assert "Prochains trains :\nLe plus rapide" in trains.train_search("Tours", "Genève", "ce matin")
