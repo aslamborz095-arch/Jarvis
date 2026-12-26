@@ -61,8 +61,52 @@ def team_matches(equipe: str, quoi: str = "tout"):
     return "\n".join([t["displayName"]] + (["Derniers :"] + ["- " + x for _, x in passes[:5]] if passes else []) + (["À venir :"] + ["- " + x for _, x in futurs[:3]] if futurs else []))
 
 
+LIGUES = (("Ligue 1", "fra.1"), ("Coupe de France", "fra.coupe_de_france"), ("Ligue des champions", "uefa.champions"), ("Ligue Europa", "uefa.europa"), ("Premier League", "eng.1"),
+          ("Liga", "esp.1"), ("Serie A", "ita.1"), ("Bundesliga", "ger.1"), ("Super League suisse", "sui.1"), ("Ligue 2", "fra.2"))
+
+
+def matchs_du_jour(jour: str = "aujourd'hui"):
+    """Matchs de football du jour ou du lendemain, grands championnats."""
+    from concurrent.futures import ThreadPoolExecutor
+    j = datetime.date.today() + datetime.timedelta(days=1 if "demain" in (jour or "") else 0)
+    soir = "soir" in (jour or "")
+
+    def lire(x):
+        try:
+            return x[0], _get(f"{BASE}/soccer/{x[1]}/scoreboard", dates=f"{j:%Y%m%d}").get("events", [])
+        except Exception:
+            return x[0], None
+    with ThreadPoolExecutor(5) as ex:
+        res = list(ex.map(lire, LIGUES))
+    if all(e is None for _, e in res):
+        return "Matchs du jour indisponibles pour l'instant."
+    out = []
+    for nom, evs in res:
+        ls = []
+        for e in evs or []:
+            c = e["competitions"][0]
+            if c["status"]["type"].get("name") in PAS_JOUE:
+                continue
+            d = datetime.datetime.fromisoformat(e["date"].replace("Z", "+00:00")).astimezone()
+            if d.date() != j or soir and d.hour < 17:
+                continue
+            dom, ext = sorted(c["competitors"], key=lambda k: k["homeAway"] != "home")
+            etat = c["status"]["type"].get("state")
+            sc = "" if etat == "pre" else f" : {dom.get('score', '?')}-{ext.get('score', '?')}" + (" (en cours)" if etat == "in" else " (terminé)")
+            ls.append((d, f"{d:%H:%M} {dom['team']['displayName']} – {ext['team']['displayName']}{sc}"))
+        if ls:
+            out.append(f"{nom} :\n" + "\n".join("- " + x for _, x in sorted(ls)[:10]))
+    quand = "demain" if "demain" in (jour or "") else "ce soir" if soir else "aujourd'hui"
+    manque = [n for n, e in res if e is None]
+    fin = f"\nNon vérifié : {', '.join(manque)}." if manque else ""
+    if not out:
+        return f"Aucun match {quand} dans les grands championnats européens, monsieur.{fin}"
+    return f"Matchs de foot {quand} :\n" + "\n".join(out[:6]) + fin
+
+
 S = {"type": "string"}
 SPECS = [("team_matches", "Derniers résultats et prochains matchs d'une équipe de football (clubs, sélections) ou de NBA. quoi = dernier | prochain | tout.",
           {"type": "object", "properties": {"equipe": S, "quoi": S}, "required": ["equipe"]})]
-FUNCS = {"team_matches": team_matches}
+SPECS.append(("matchs_du_jour", "Matchs de football d'aujourd'hui, ce soir ou demain, toutes équipes des grands championnats.", {"type": "object", "properties": {"jour": S}, "required": []}))
+FUNCS = {"team_matches": team_matches, "matchs_du_jour": matchs_du_jour}
 DANGEROUS = set()

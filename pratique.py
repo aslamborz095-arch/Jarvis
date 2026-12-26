@@ -203,6 +203,9 @@ RELU = {
                    "- Nationalité : suisse, Union européenne ou AELE. Sinon : permis d'établissement, ou permis de séjour depuis deux ans au moins.\n- Antécédents et comportement sans reproche, exercice des droits civils.\n"
                    "- L'examen de législation vise les responsables d'entreprise et chefs de succursale.\nEn plus : le permis de travail (L, B ou G). La carte professionnelle française et le SSIAP ne remplacent pas cette autorisation, mais aident au recrutement. "
                    "Demandez un extrait de casier judiciaire récent dès maintenant.\nSource : https://silgeneve.ch/legis/data/rsg_I2_14.htm",
+    "permis_oubli": "Permis oublié lors d'un contrôle :\n- Amende de 11 €, due même si vous le montrez ensuite.\n- L'agent peut vous donner 5 jours pour le présenter dans un commissariat ou une gendarmerie. Sinon : 135 € en plus.\n- Aucun point retiré.\n"
+                    "Solution : enregistrez-le dans l'application France Identité, même valeur que la carte en France. Pas de batterie, pas de permis : même amende. À l'étranger, gardez la carte.\n"
+                    "Source : https://selectra.info/telecom/actualites/marche/permis-conduire-smartphone-telephone-decharge",
     "ssiap": "SSIAP 1 : agent de sécurité incendie, 67 heures de formation au moins. SSIAP 2 : chef d'équipe, 70 heures au moins ; il dirige les agents et gère le poste de sécurité. "
              "Pour passer le SSIAP 2 : avoir le SSIAP 1, 1 607 heures d'activité comme agent sur les 24 derniers mois, un secourisme à jour et un certificat médical. "
              "Recyclage tous les 3 ans dans les deux cas.\nSource : https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf"}

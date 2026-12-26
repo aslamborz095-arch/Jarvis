@@ -347,7 +347,7 @@ GROUPS = {
     "appels": (("appelle", "appeler", "appel ", "téléphone à", "telephone a", "contact", "numero", "numéro", "whatsapp"),
                lambda n: n in ("call_phone", "contact_save", "contacts_list")),
     "livre": (("livre", "roman", "manuscrit", "chapitre", "prologue", "epilogue", "épilogue", "bouquin"), lambda n: n == "book_read"),
-    "sport": (("match", "foot", "ligue 1", "psg", "nba", "score", "equipe de france", "équipe de france", "champions"), lambda n: n == "team_matches"),
+    "sport": (("match", "foot", "ligue 1", "psg", "nba", "score", "equipe de france", "équipe de france", "champions"), lambda n: n in ("team_matches", "matchs_du_jour")),
     "achats": (("prix", "acheter", "achat", "moins cher", "aliexpress", "amazon", "temu", "cdiscount", "promo", "compar", "combien coute",
                 "combien coûte", "pas cher"), lambda n: n in ("price_compare", "web_search", "fetch_url")),
     "pdf": (("pdf", "fusionne", "scan", "qr", "qr code", "qrcode"), lambda n: n in ("pdf_tool", "qr_code")),
@@ -726,7 +726,7 @@ def _call_model(st):
 
 # Résultats qui sont déjà une réponse lisible
 DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
-          "place_search", "train_search", "team_matches", "book_read", "job_search", "rent_search", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
+          "place_search", "train_search", "team_matches", "matchs_du_jour", "book_read", "job_search", "rent_search", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
 AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|puis-je|peux|laquelle|lequel|lesquel\w*|compar\w*|resume|meilleur\w*|"

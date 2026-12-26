@@ -15,7 +15,7 @@ SUJET = re.compile(
     r"droits? (?:au|aux|a la|du)|controle technique|micro-entreprise|auto-?entrepreneur|urssaf|tva|visa|passeport|carte d'identite|naturalisation|retraite|succession|"
     r"casier judiciaire|autorisation d'exercer|homologu\w+|bail|preavis de logement|caution|"
     # entretien d'un véhicule, numéro de téléphone d'un service : l'IA inventait (« vidange tous les 5 000 km, jamais d'huile moteur »)
-    r"drones?|pneus? (?:pour|de|sur) (?:ma|mon|la)|dimensions? (?:de|des) (?:mes |les )?pneus?|vidange|pressions? (?:de |des |pour )?(?:mes |les )?pneus?|revision (?:de|pour) (?:ma|la) (?:moto|voiture|polo)|liquide de (?:frein|refroidissement)|couple de serrage|jeu (?:aux|des) soupapes|"
+    r"controle routier|exces de vitesse|radars?|points? (?:de|du|sur le|sur mon) permis|permis probatoire|sans (?:mon |le )?permis|drones?|pneus? (?:pour|de|sur) (?:ma|mon|la)|dimensions? (?:de|des) (?:mes |les )?pneus?|vidange|pressions? (?:de |des |pour )?(?:mes |les )?pneus?|revision (?:de|pour) (?:ma|la) (?:moto|voiture|polo)|liquide de (?:frein|refroidissement)|couple de serrage|jeu (?:aux|des) soupapes|"
     r"(?:papiers|documents|demarches|autorisation|contrat).{0,40}travailler|travailler en suisse|salaires? (?:d'|de |des |du |moyen|median)|combien gagne (?:un|une)|bougies? (?:d'allumage|de (?:ma|mon)|sur (?:ma|mon))|(?:changer|remplacer|demonter|purger|regler) .{3,40}(?:ma moto|mon coupe|ma polo|ma voiture|ma hyundai|hyundai coupe)|quelle huile|(?:graisser|tendre|lubrifier|nettoyer|degraisser|entretenir) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
 MECA = re.compile(r"bougie|(?:changer|remplacer|demonter|purger|regler) |vidange|pneus?|revision|liquide de|couple de serrage|soupapes|quelle huile|chaine|courroie")
 VEHICULES = ((r"\bma moto\b|\bla moto\b", "CFMOTO 450SR"), (r"\bmon (?:hyundai |coupe)|\bma hyundai\b|\bhyundai coupe\b", "Hyundai Coupé GK 2.7 V6 2004"), (r"\bma (?:vw |volkswagen )?polo\b", "Volkswagen Polo 1.4 2007"))
@@ -115,6 +115,8 @@ MEMOS += [
      "Réponds en liste numérotée, un élément par ligne (1. … 2. …), exactement le nombre demandé. Pas de question à la fin."),
     (re.compile(r"\bjournee type\b|\bemploi du temps\b|\bplanning\b(?!.*(?:fichier|document|pdf|word|excel|imprim))"),
      "Donne l'emploi du temps directement dans ta réponse, une ligne par créneau avec l'heure, sans créer de document."),
+    (re.compile(r"(?=.*\b(?:gateau|patisserie|creme|tiramisu|mousse|entremets|buche)\b)(?=.*\b(?:frigo|refrigerateur|garde\w*|conserv\w*)\b)"),
+     "Repères (Anses, Santé.fr) : pâtisserie à la crème, moins de 3 jours entre 0 et 4 °C ; œufs crus (mousse, tiramisu), 24 heures ; jamais plus de 2 heures à température ambiante. Donne ces limites d'abord, même si un site annonce plus."),
     (re.compile(r"(?=.*\bpetg\b)"),
      "Repères PETG sur Bambu A1 : profil « Generic PETG » (ou celui de la marque) dans Bambu Studio ; buse 230 à 260 °C selon l'étiquette ; plateau PEI texturé vers 70 °C, propre ; filament bien sec, sinon fils et bulles ; "
      "réduire la vitesse et le débit volumétrique si la pièce est fragile ; laisser refroidir avant de décoller. Donne ces chiffres, en français correct."),

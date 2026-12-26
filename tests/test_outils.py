@@ -1283,6 +1283,23 @@ def test_soir_du_26():
     assert "liste numérotée" in verif.memo("Résume en trois points le chapitre 1 de mon livre") and "sans créer de document" in verif.memo("Donne-moi le programme d'une journée type")
 
 
+def test_matchs_permis_gateau():
+    import instant, sport, verif, datetime
+    j = datetime.datetime.now().astimezone().replace(hour=20, minute=45, second=0, microsecond=0)
+    ev = lambda: {"date": j.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "competitions": [{"status": {"type": {"name": "S", "state": "pre"}}, "competitors": [
+        {"homeAway": "away", "team": {"displayName": "PSG"}}, {"homeAway": "home", "team": {"displayName": "Lens"}}]}]}
+    g = sport._get; sport._get = lambda u, **p: {"events": [ev()] if "fra.1/" in u else []}
+    try:
+        r = instant.answer("Il y a un match de foot ce soir ?")
+        assert r == "Matchs de foot ce soir :\nLigue 1 :\n- 20:45 Lens – PSG", r
+        sport._get = lambda u, **p: {"events": []}
+        assert "Aucun match ce soir" in instant.answer("Y a-t-il des matchs ce soir ?")
+    finally:
+        sport._get = g
+    assert "135 €" in instant.answer("Que faire si je me fais contrôler sans mon permis sur moi ?")
+    assert "moins de 3 jours" in verif.memo("Combien de temps se garde un gâteau d'anniversaire au frigo ?")
+
+
 def test_offres_suisses():
     import offres as o, instant, awareness
     a = lambda i, titre, lieu, soc, quand="Hier": (f'<a data-cy="job-link" title="{titre}" class="x" href="/fr/emplois/detail/{i * 36}/" data-discover="true"><div><p>{quand}</p><button aria-label="Sauvegarder l&#x27;emploi"><svg><path/></svg></button>'
