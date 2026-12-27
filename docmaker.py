@@ -597,6 +597,9 @@ Ne touche à rien d'autre."""
 def document_edit(changes: str = "", name: str = "", format: str = ""):
     """Modifie, convertit ou remet en arrière un document créé par Jarvis."""
     import shutil, studio, time
+    if not format and not re.search(r"(?i)\b(word|docx|excel|xlsx|pdf)\b", name):      # « dans le tableau Excel » : le PDF du même nom était changé à sa place
+        m = re.search(r"(?i)\b(word|excel|pdf)\b", changes)
+        name += f" {m[1]}" if m and not re.search(rf"(?i)\ben {m[1]}\b", changes) else ""
     x = trouver(name)
     if not x:
         return "Aucun document de ce nom créé ici. Pour un fichier de l'utilisateur, lis-le (read_file) puis crée une nouvelle version avec create_document."

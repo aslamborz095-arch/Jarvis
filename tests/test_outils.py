@@ -1341,6 +1341,10 @@ def test_retouche_document():
         r = d.document_edit("ajoute casque 20 €", "budget essai retouche"); assert "modifié" in r and len(list(openpyxl.load_workbook(p).active)) == 6, r
         r = d.document_edit("", "budget essai retouche", "word"); q = d.trouver("budget essai retouche word")[0]
         assert q.suffix == ".docx" and "170,50 €" in docx.Document(q).tables[0].rows[-1].cells[1].text, r
+        time.sleep(0.05); d.document_edit("", "budget essai retouche excel", "pdf")
+        studio._llm = lambda *a: md.replace("| Total", "| Casque | 20 € |\n| Péage | 12 € |\n| Total")
+        r = d.document_edit("ajoute péage 12 € dans le tableau Excel", "budget essai retouche"); assert ".xlsx" in r, r
+        d.document_edit("annule", "budget essai retouche excel")
         studio._llm = lambda *a: "Voilà."
         assert "intact" in d.document_edit("ajoute une ligne", "budget essai retouche excel")
         assert "précédente remise" in d.document_edit("annule", "budget essai retouche excel") and len(list(openpyxl.load_workbook(p).active)) == 5

@@ -1222,6 +1222,10 @@ def _ask(message):
             if res.get("reply") and not re.search(r"chinois|japonais|cor[ée]en|mandarin", message, re.I):
                 import voice
                 res["reply"] = voice.tidy(res["reply"])
+            if "Message personnel" in memo and res.get("reply"):      # on ne signe pas de son nom complet un mot à sa mère
+                for k in ("reply", "riche"):
+                    if res.get(k):
+                        res[k] = re.sub(r"(?m)\A\W*Objet ?:.*\n+", "", re.sub(r"\b(Aslambek) Khankarov\b", r"\1", res[k]))
             if src is not None and not res.get("confirm"):
                 res["reply"] = verif.signe(res.get("reply"), src)
             elif doux and not res.get("confirm"):
