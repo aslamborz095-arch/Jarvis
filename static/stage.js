@@ -78,7 +78,10 @@
       met.forEach((m, i) => { const d = el("div"); d.style.setProperty("--i", i); d.append(el("em", "", m[2]), ciel(m[3]), el("strong", "", `${m[5]}°`), el("small", "", `${m[3]}, minimum ${m[4]}°` + (m[6] ? `, pluie ${m[6]} %` : ""))); g.append(d); });
       k.append(g); return true;
     }
-    if (ls.length < 3) return false;
+    if (ls.length < 3) {
+      if (txt.length < 240) return false;
+      const k = ouvrir(demande || "Jarvis"); ls.forEach((l) => k.append(riche(el("p", "s-p"), l))); return true;      // long paragraphe : lisible en entier
+    }
     const src = [], corps = [];
     for (const l of ls) { const u = l.match(/^\s*(?:source|en ligne|comparateur officiel)s?\s*:\s*(.+)$/i); if (u) src.push(u[1].trim()); else corps.push(l); }
     const tete = /[:?]\s*$/.test(corps[0] || "") && corps.length > 1 ? corps.shift().replace(/\s*:\s*$/, "").replace(/\*\*/g, "") : demande || "Réponse";

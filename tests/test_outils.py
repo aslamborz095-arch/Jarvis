@@ -1370,6 +1370,7 @@ def test_studio():
     def llm(p, n, fast=False):
         dit.append(p)
         if "s'est arrêté en route" in p: return "<h1>Un</h1><button>ok</button></body></html>"
+        if p.startswith("Demande de l'utilisateur"): return "RAS"
         if p.startswith("Voici une page"): return "<<<<<<< AVANT\n<h1>Un</h1>\n=======\n<h1>Deux</h1>\n>>>>>>> APRES"
         return "<!DOCTYPE html><html><head><title>Suivi</title></head><body>"
     try:
@@ -1380,6 +1381,7 @@ def test_studio():
         s._llm = lambda p, n, fast=False: "<<<<<<< AVANT\n<h1>Deux</h1>\n=======\n<h1>Trois</h1>\n>>>>>>> APRES"
         assert "modifiée" in s.creation_edit("titre trois") and "Trois" in f.read_text(encoding="utf-8")
         assert "précédente" in s.creation_undo() and "Deux" in f.read_text(encoding="utf-8")
+        assert "const Kit" in f.read_text(encoding="utf-8") and s.sans_kit(s.avec_kit(page("a"))) == page("a") and "Kit.jeu" in s.KIT.format()
         assert s._appliquer(page("Un"), "<<<<<<< AVANT\nabsent\n=======\nx\n>>>>>>> APRES")[1] == 0
         assert not s.cartes("C:\\Users\\x\\secret.pdf") and "Suivi" in s.creations_list()
     finally:

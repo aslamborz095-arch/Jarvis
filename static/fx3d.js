@@ -153,7 +153,7 @@ function suivre1() {
   taille = (r.height * k) / 5.9;
   if (!pose) { pose = true; reactor.position.copy(vise); reactor.scale.setScalar(taille); }
 }
-let suivi = 0;
+let suivi = 0, vu = 0;
 function suivre() { suivi = performance.now() + 900; }      // pendant que l'interface se réorganise
 function place() {
   const w = innerWidth, h = innerHeight;
@@ -192,7 +192,7 @@ function frame(now) {
   U.t.value = t % 1000; U.vit.value = vit; U.amp.value = amp; U.voix.value = voix; U.onde.value = choc;
   U.px.value = ratio() * Math.max(0.55, reactor.scale.x) * innerHeight / 900 * (LOW ? 1.25 : 1);
 
-  if (now < suivi) suivre1();
+  if (now < suivi || now > vu) { vu = now + 400; suivre1(); }      // le texte qui s'allonge déplace aussi l'orbe
   reactor.position.lerp(vise, Math.min(1, dt * 9)); reactor.scale.setScalar(reactor.scale.x + (taille - reactor.scale.x) * Math.min(1, dt * 9));
   const sp = st === "thinking" ? 3 : 1;
   peau.rotation.y += dt * 0.09 * sp; filaments.rotation.y = peau.rotation.y; noyau.rotation.y -= dt * 0.3 * sp; noyau.rotation.x += dt * 0.12 * sp;

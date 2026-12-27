@@ -26,10 +26,32 @@ GOUT = """Exigence visuelle : niveau studio, pas un modèle générique.
 - espacements réguliers (multiples de 8), alignements nets, états survol / focus / actif / désactivé ;
 - animations courtes et utiles (150 à 300 ms), coupées si prefers-reduced-motion."""
 
+KIT = """Un socle déjà testé est injecté dans la page (ne le réécris pas, ne le redéfinis pas) : une feuille de style complète et l'objet global Kit.
+THÈME, sur <body data-theme="…"> : nuit (sombre bleuté), papier (chaud, titres à empattement), sport (noir et citron), acier (clair, professionnel), corail (vif, arrondi), foret (sombre vert) ; sans attribut : clair naturel. Choisis selon le sujet.
+Variables CSS : --fond --carte --encre --doux --trait --accent --sur (texte sur accent) --second --rouge --vert --r. Utilise-les pour toute couleur, même dans un canvas (j.couleur("--accent")).
+CLASSES : .page (conteneur) .entete (titre à gauche, actions à droite) .chiffres .carte .grille (style="--min:260px") .deux (2/3 + 1/3) .rang .pousse .onglets .liste .etat (vert|rouge|second) .vide .jauge>i .defile .doux ; button.fort (action principale) button.nu (discret).
+JAVASCRIPT :
+- const d = Kit.memo("cle", valeurInitiale) → d.v (données), d.garder() enregistre et relance les affichages, d.change(v => {{…tout redessiner…}})
+- Kit.fiche(titre, [{{nom,label,type:"text|number|date|time|long|checkbox",options:[…],choix:[suggestions],requis:1,demi:1,min,pas,placeholder,defaut}}], valeurs|null, v => {{…}}, "Bouton") : fenêtre de saisie pour créer ET modifier
+- Kit.liste("#ou", items, x => ({{titre,detail,droite,etat:["Payée","vert"],actions:{{Modifier:()=>…,Supprimer:()=>…}}}}), {{titre,texte,bouton,faire}}) ; Kit.chiffres("#ou", [["Total du mois","120 €",true],…]) ; Kit.onglets("#ou", ["A","B"], nom => {{…}})
+- Kit.mot("Supprimé", "Annuler", () => …) message bref ; Kit.demander(question, faire, "Bouton") confirmation
+- Kit.barres / Kit.courbe / Kit.anneau("#ou", [["janv.",120],…], Kit.euro) ; Kit.euro(n) Kit.nombre(n) Kit.date("2026-12-27") Kit.auj() Kit.mois() ; Kit.csv("nom.csv", [[…],…]) ; Kit.son(hz, ms) ; Kit.esc(texte) obligatoire avant tout innerHTML
+- const j = Kit.jeu("#ou", {{l:480,h:640,maj(dt,j){{}},dessin(ctx,j){{}},touche(t,j){{}},appui(x,y,j){{}}}}) : t = gauche|droite|haut|bas|espace|entree (clavier et glissé du doigt), j.touches.has("gauche"), j.souris, j.go(), j.stop(), j.pause()
+Écris seulement ce qui est propre à cette appli : structure, CSS particulier, logique. Mets le script en fin de body."""
+
+RELECTURE = """Demande de l'utilisateur : {b}
+
+Voici le code de l'application (le socle Kit est injecté ailleurs et fonctionne) :
+{html}
+
+Compare point par point. Liste seulement ce que l'utilisateur a demandé et qui manque ou ne marche pas, puis les bogues certains de logique (calcul faux, donnée perdue, bouton sans effet).
+Réponds RAS si tout y est, sinon une ligne par problème, 6 au plus, précise."""
+
 APP = """Tu es à la fois développeur et designer d'applications. Crée « {t} », une application web qui marche vraiment.
 {r}
 {g}
-Avant d'écrire, choisis les 4 à 7 fonctions qui rendent l'outil vraiment utile (saisie rapide, modification, suppression avec annulation, tri ou filtre, bilan chiffré,
+{k}
+Reprends d'abord chaque élément cité dans la demande : aucun ne doit manquer. Puis choisis les 4 à 7 fonctions qui rendent l'outil vraiment utile (saisie rapide, modification, suppression avec annulation, tri ou filtre, bilan chiffré,
 export si pertinent). Pour un jeu : boucle fluide (requestAnimationFrame), score, meilleur score gardé, difficulté qui monte, pause, commandes clavier ET tactiles, écran de fin.
 Textes en français. N'invente aucun chiffre, aucun nom ni aucun avis : les données viennent de l'utilisateur. Un exemple de démonstration est permis seulement s'il est annoncé comme exemple et effaçable.
 Demande : {b}
@@ -71,8 +93,46 @@ setTimeout(()=>{r.erreurs=E;r.fin=(document.body.innerText||'').trim().length;pa
 
 
 def _llm(p, tokens, fast=False):
-    import creator
+    """Longue création : réponse en flux avec le meilleur modèle libre. Avant : coupé à 45 s, un petit modèle finissait le travail (5 Ko, champ oublié)."""
+    import creator, providers
+    if tokens < 7000 or fast:
+        return creator._llm(p, tokens, fast)
+    n, vu = [0], [0.0]
+
+    def on(x):
+        n[0] += len(x)
+        if time.time() - vu[0] > 2:
+            vu[0] = time.time()
+            _etape(f"ÉCRITURE {n[0] // 1000 + 1} KO")
+    rang = {"top": 0, "mid": 1, "fast": 2}
+    providers.LONG.on = True
+    try:
+        for f in sorted(providers.available(), key=lambda f: (f["id"] != "gemini", rang.get(providers.PRESETS.get(f["id"], {}).get("tier"), 1))):
+            try:
+                n[0] = 0
+                m = providers.call(f, [{"role": "user", "content": p}], None, max_tokens=tokens, on_delta=on, fort=True)
+                if m.get("content"):
+                    print(f"[studio] {f['id']} {providers.ACTIVE.get(f['id'], '')} : {len(m['content'])} caractères", flush=True)
+                    return m["content"].strip()
+            except providers.ProviderError as e:
+                print(f"[studio] {f['id']} : {str(e)[:160]}", flush=True)
+                if e.status != 413:
+                    providers.cool(e)
+    finally:
+        providers.LONG.on = False
     return creator._llm(p, tokens, fast)
+
+
+def avec_kit(html):
+    """Injecte le socle (socle/kit.css, kit.js) dans la page : elle reste un fichier unique qui marche partout."""
+    d = pathlib.Path(__file__).parent / "socle"
+    bloc = (f'<style id="kit-css">{(d / "kit.css").read_text(encoding="utf-8")}</style>\n<script id="kit-js">{(d / "kit.js").read_text(encoding="utf-8")}</script>\n')
+    html = sans_kit(html)
+    return re.sub(r"(?is)(<head[^>]*>(?:\s*<meta[^>]*>|\s*<title>.*?</title>)*)", lambda m: m.group(1) + "\n" + bloc, html, count=1) if re.search(r"(?i)<head", html) else bloc + html
+
+
+def sans_kit(html):
+    return re.sub(r'(?s)\n?<style id="kit-css">.*?</style>\n<script id="kit-js">.*?</script>\n', "", html)
 
 
 def _etape(label):
@@ -183,6 +243,11 @@ def _appliquer(html, reponse):
 
 
 def modifier(html, quoi):
+    """Retouche d'une page ; le socle est retiré pendant le travail de l'IA, puis remis."""
+    if 'id="kit-js"' in html:
+        nu = sans_kit(html)
+        neuf = modifier(nu, quoi + "\n(La page utilise le socle Kit, injecté ailleurs : " + KIT.replace("{{", "{").replace("}}", "}") + ")")
+        return html if neuf == nu else avec_kit(neuf)
     import creator
     neuf, n = _appliquer(html, _llm(RETOUCHE.format(quoi=quoi, html=html[:90000]), 9000))
     if n and creator._html(neuf):
@@ -241,10 +306,16 @@ def _nouveau(dossier, titre):
 
 
 def create_app(name: str, brief: str):
+    name = name.replace("_", " ").strip()
     _etape("CONCEPTION")
-    html = _propre(_complet(APP.format(t=name, b=brief, r=REGLES, g=GOUT)))
+    html = _propre(_complet(APP.format(t=name, b=brief, r=REGLES, g=GOUT, k=KIT.format()), 20000))
     if not html:
         return "Appli impossible : l'IA n'a pas rendu de code complet (quota ?). Réessaie dans un moment."
+    html = avec_kit(html)
+    _etape("RELECTURE")
+    manque = _llm(RELECTURE.format(b=brief, html=sans_kit(html)[:60000]), 2500).strip()
+    if manque and not re.match(r"\W*RAS\b", manque):
+        html = modifier(html, "Corrige ces points relevés à la relecture :\n" + manque[:1500])
     p = _nouveau(APPS, name)
     html, bilan = finition(html, name, p.stem)
     p.write_text(html, encoding="utf-8")

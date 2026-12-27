@@ -236,6 +236,9 @@ def signed(pid, messages):
 PATIENCE = 25       # s sans le moindre signe, quand une autre IA peut répondre
 
 
+LONG = __import__("threading").local()      # LONG.on : création d'une page entière, on laisse le meilleur modèle réfléchir et écrire
+
+
 MUETTE = 40         # s : réflexion invisible tolérée quand une autre IA est libre
 
 
@@ -252,7 +255,7 @@ def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
     body = {k: v for k, v in {"model": model, "messages": signed(p["id"], messages), "tools": tools_spec,
                               "max_tokens": max_tokens}.items() if v is not None}
     if p["id"] == "gemini" and "helium" in model:
-        body["reasoning_effort"] = "low"     # 2 s au lieu de 5 à 30
+        body["reasoning_effort"] = "medium" if getattr(LONG, "on", False) else "low"     # 2 s au lieu de 5 à 30
     if p["id"] == "gemini" and 600 <= (max_tokens or 0) < 4000:
         body["max_tokens"] = 4000          # sa réflexion compte dans la limite : phrases coupées en plein milieu
     hdr = {"Authorization": f"Bearer {p['key']}", "HTTP-Referer": "http://127.0.0.1:8765", "X-Title": "Jarvis"}
@@ -265,13 +268,14 @@ def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
         if "choices" not in data or not data["choices"]:
             return 502, json.dumps(data)[:200], r.headers, None
         return 200, "", r.headers, data["choices"][0]["message"]
-    court = p["id"] == "gemini" and patience(p) == PATIENCE and MODEL_COOL.get(("gemini", model), 0) < time.time()
-    muette = 14 if court else MUETTE        # Gemini surchargé : 100 s perdues le 25/12 ; un autre modèle ou Groq prend le relais
-    with _client().stream("POST", url, timeout=httpx_t(14 if court else patience(p)), headers=hdr, json={**body, "stream": True}) as r:
+    long_ = getattr(LONG, "on", False)
+    court = not long_ and p["id"] == "gemini" and patience(p) == PATIENCE and MODEL_COOL.get(("gemini", model), 0) < time.time()
+    muette = 14 if court else 110 if long_ else MUETTE        # Gemini surchargé : 100 s perdues le 25/12 ; un autre modèle ou Groq prend le relais
+    with _client().stream("POST", url, timeout=httpx_t(14 if court else 100 if long_ else patience(p)), headers=hdr, json={**body, "stream": True}) as r:
         if r.status_code != 200:
             r.read()
             return r.status_code, r.text, r.headers, None
-        content, calls, vu, limite = [], {}, time.time(), patience(p)
+        content, calls, vu, limite = [], {}, time.time(), 100 if long_ else patience(p)
         debut = vu
         for line in r.iter_lines():
             if not content and not calls and time.time() - debut > muette and patience(p) == PATIENCE:      # elle « réfléchit » sans rien écrire (145 s le 25/12)
