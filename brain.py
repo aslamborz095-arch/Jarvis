@@ -1196,6 +1196,12 @@ def _ask(message):
                 _measure(backend, False, t0, "réponse vide")
                 log.append(f"{backend.replace('oa:', '')} réponse vide → IA suivante")
                 continue
+            if res.get("reply") and not res.get("confirm") and backend != order[-1] and __import__("verif").divague(res["reply"]):
+                _measure(backend, False, t0, "divague")
+                log.append(f"{backend.replace('oa:', '')} pense tout haut → IA suivante")
+                if HISTORY and HISTORY[-1].get("role") == "assistant":      # cette réponse n'a pas eu lieu
+                    HISTORY.pop()
+                continue
             if res.get("reply") and not re.search(r"chinois|japonais|cor[ée]en|mandarin", message, re.I):
                 import voice
                 res["reply"] = voice.tidy(res["reply"])

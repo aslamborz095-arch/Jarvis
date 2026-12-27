@@ -1329,6 +1329,15 @@ def test_fiches_28():
         assert not any(m in str(instant.answer(q) or "") for m in ("Buvez normalement", "cerfa 15776", "896 francs")), q
 
 
+def test_divague():
+    import verif, instant
+    assert verif.divague("Idée : cinéma. Je vérifie les séances. Utilisez cinema_today ? Je propose un film. Dites-moi un jour. Je lance une recherche.")
+    assert not verif.divague("Je propose le musée des Beaux-Arts. Il ferme à 18 h. Dites-moi si vous voulez les horaires.")
+    assert "Villandry" in str(instant.answer("Donne-moi une idée de sortie en couple à Tours ce week-end"))
+    for q in ("Que faire ce soir ?", "Trouve un restaurant en couple à Tours", "Fais trois tours de piste"):
+        assert "Villandry" not in str(instant.answer(q) or ""), q
+
+
 def test_documents_28():
     import docmaker as d, docx, openpyxl
     md = "Intro **forte**.\n\n1. un\n2. deux\n\n| Poste | Montant |\n|---|---|\n| Tapis | 320 € |\n| Corde | 45,50 € |\n| Total | |"

@@ -292,7 +292,7 @@ window.speechSynthesis?.getVoices();
 const ACTIONS = { screen_task: "Piloter l'écran du PC (souris et clavier)", run_command: "Exécuter une commande sur le PC", write_file: "Écrire un fichier", gmail_send: "Envoyer un mail", calendar_delete: "Supprimer un rendez-vous",
   phone_sms: "Préparer un SMS", call_phone: "Appeler", pc_power: "Éteindre, redémarrer ou mettre en veille le PC", organize_folder: "Ranger un dossier", mcp_add: "Brancher un connecteur", evolution_apply: "Activer une amélioration" };
 function handle(res, voice = true) {
-  (res.log || []).forEach((l) => line("› " + l, "log"));
+  (res.log || []).forEach((l) => line("› " + l.replace(/(?:[A-Za-z]:)?[\\\/][^\n]*[\\\/](?=[^\\\/\n]+\.\w{2,5}\b)/g, ""), "log"));
   if (res.confirm) {
     live.on = false;
     const c = res.confirm;

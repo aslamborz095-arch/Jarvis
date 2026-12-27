@@ -101,6 +101,16 @@ FICHES = [
 
 
 # Sujets où l'IA inventait des noms : repères relus, joints à la demande
+def divague(t):
+    """L'IA pense tout haut au lieu de répondre (« Je cherche… Je propose… cinema_today ? », vu le 27/12) : réponse à refaire."""
+    t = t or ""
+    if "```" in t:
+        return False
+    n = len(re.findall(r"(?:^|[.!?:»]\s+)(?:Mais |En attendant, |D'accord\. )?(?:Je (?:propose|cherche|vais|lance|vérifie|dois|choisis|peux aussi|me base|reste)|Dites-moi|Précisez|Vous confirmez)\b", t))
+    outil = re.search(r"(?i)\b(?:utilise[rz]?|appelle[rz]?|via|avec|lance[rz]?) (?:l'outil )?[«`]?[a-z]+_[a-z_]+\b", t)
+    return n >= 5 or bool(outil and n >= 2)
+
+
 MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|programme)\b)(?=.*\b(?:lutte|lutteurs?|grappling)\b)(?!.*\b(?:prises?|poignes?|grip|avant-bras|kumi)\b)"),
           "Repères sûrs, sans matériel : lutte à vide (shadow), déplacements en garde, pénétrations à vide (simple et double jambe), sprawls, relevés techniques, sorties de hanche, "
           "pont de lutteur (cou échauffé, progressif), pompes, squats, fentes, gainage. N'invente aucun nom d'exercice. L'utilisateur est un lutteur confirmé : donne séries, durées et récupération. Donne exactement le nombre d'exercices demandé.")]

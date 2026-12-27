@@ -38,6 +38,7 @@ def _planches(work, scenes, W, H, theme):
     txt = ""
     for i, s in enumerate(scenes):
         g = h.escape(re.sub(r"[\[\]*_]", "", str(s.get("gros") or " ".join(str(s["texte"]).split()[:3]))).upper())
+        g = re.sub(r" (?=[?!:»])", "\u00a0", g)      # le « ? » ne reste jamais seul sur sa ligne
         txt += (f"<section style='top:{i * H}px'><b style='font-size:{int(min(W * .23, H * .17 if W > H else H * .13))}px'>{g}</b><p>{h.escape(str(s['texte']))}</p></section>")
     css = (f"*{{margin:0;box-sizing:border-box}}html,body{{width:{W}px;height:{H * n}px;overflow:hidden}}section{{position:absolute;left:0;width:{W}px;height:{H}px;overflow:hidden}}svg{{display:block}}"
            f"b{{position:absolute;left:8%;right:{'24%' if W > H else '8%'};top:{'20%' if W > H else '27%'};color:{enc};font-family:'Bahnschrift','Segoe UI Black','Arial Black',Impact,sans-serif;font-weight:800;line-height:1.02;letter-spacing:-.01em;text-wrap:balance}}"
