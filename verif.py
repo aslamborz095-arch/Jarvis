@@ -117,6 +117,13 @@ MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|pro
 
 
 MEMOS += [
+    (re.compile(r"(?=.*\b(?:quiz|qcm|interroge|teste|entraine|revis\w*|question)\b)(?=.*(?:ssiap|incendie|erp\b|igh\b))"),
+     "Faits sûrs pour des questions SSIAP 1 : triangle du feu = combustible, comburant, énergie d'activation. Classes : A solides, B liquides, C gaz, D métaux, F huiles de cuisson. Eau pulvérisée sur A ; CO2 sur électrique et B ; jamais d'eau sur l'huile. "
+     "ERP, catégories selon l'effectif : 1re plus de 1 500 personnes, 2e 701 à 1 500, 3e 301 à 700, 4e 300 et moins, 5e sous le seuil. Type U : établissements de soins ; L : salles de spectacle ; M : magasins ; N : restaurants ; O : hôtels ; R : enseignement. "
+     "IGH : plancher bas du dernier niveau à plus de 50 m pour l'habitation, plus de 28 m pour les autres. Une unité de passage = 0,60 m ; largeur de 1 unité = 0,90 m, de 2 unités = 1,40 m. Recyclage tous les trois ans. Secours : 18, 15, 17, 112, et 114 par SMS. "
+     "Numéro d'appel : dire où, quoi, combien de victimes, et ne pas raccrocher le premier. Hôpital : transfert horizontal d'abord, vers la zone voisine, derrière une porte coupe-feu. Reste sur ces faits ou d'autres dont tu es certain."),
+    (re.compile(r"(?=.*\bscript\b)(?=.*\b(?:video|tiktok|reels?|short|youtube)\b)"),
+     "Script vidéo : écris-le dans la réponse, prêt à tourner, sans fichier ni montage. Une ligne par plan : durée, ce qu'on voit, ce qu'on dit. Accroche dans les 2 premières secondes, phrases parlées de 12 mots au plus, total égal à la durée demandée, une seule demande à la fin."),
     (re.compile(r"(?=.*(?:^|\b)(?:comment|quels? (?:exercices?|signes?|etapes?|gestes?)|quelles? (?:etapes?|sont les)|que faire|resume(?:-moi| moi)? les etapes|etapes pour)\b)(?!.*\b(?:s'appelle|t'appelles?|comment tu|es-tu|vas-tu|ca va|dit-on|on dit|traduire|temps|age)\b)(?!.*\b(?:en une phrase|en bref|bref|court)\b)"),
      "Réponds en 4 à 6 points numérotés, un par ligne, chacun une phrase courte et concrète : gestes, chiffres, durées, noms précis. Aucune généralité (« choisissez un nom percutant », « préparez vos fichiers »). "
      "Dis ce qui évite l'erreur la plus fréquente. Pas de chiffre dont tu n'es pas sûr."),

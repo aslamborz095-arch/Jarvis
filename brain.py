@@ -425,6 +425,7 @@ GROUPS = {
     "creation": (("document", "word", "pdf", "excel", "powerpoint", "diaporama", "presentation", "rapport", "fiche", "cv",
                   "lettre", "devis", "facture", "planning", "programme", "tableau", "cree un fichier", "fais-moi un", "redige"),
                  lambda n: n in ("create_document", "document_edit")),
+    "quiz": (("quiz", "qcm", "interroge", "questionnaire", "entraine-moi", "teste-moi", "revision", "reviser"), lambda n: n == "create_quiz"),
     "graphiques": (("graphique", "graphe", "courbe", "diagramme", "camembert", "histogramme", "evolution de"), lambda n: n == "create_chart"),
     "facturation": (("facture", "factures", "devis", "facturer", "siren", "siret"), lambda n: n in ("facture_create", "facture_profil", "factures_list", "facture_payee")),
     "commande": (("commande", "powershell", "terminal", "script", "installe", "desinstalle", "processus", "redemarre", "eteins"),
@@ -539,7 +540,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -579,6 +580,10 @@ def _exec(st, c):
         q = _plain(" ".join(m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str)))
         if not re.search(r"chf|franc|suisse|geneve|lausanne|sion", q):
             c["args"]["content"] = re.sub(r"\bCHF\b", "€", str(c["args"].get("content", "")))
+    if c["name"] == "create_video":      # « écris le script d'une vidéo » lançait le montage : 73 s, et pas de script (27/12)
+        q = next((_plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", m["content"])) for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
+        if re.search(r"\bscript\b", q) and not re.search(r"\b(?:cree|fais|monte|genere|fabrique|realise)[- ](?:moi |-moi )?(?:une|la|cette) video\b", q):
+            return "Refusé : l'utilisateur veut seulement le TEXTE du script. Écris-le directement dans ta réponse : accroche, ce qu'on voit, ce qu'on dit, durée de chaque plan. Aucun outil."
     st.setdefault("ran", []).append(c["name"])
     if c["name"] == "plus_d_outils":
         return toolbox.more(str((c["args"] or {}).get("besoin", "")), tools.SPECS, st)
@@ -819,7 +824,7 @@ TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 def fichier_cree(out):
     """« C:\\Users\\…\\x.docx. » → une phrase claire."""
     m = re.search(r"(?:créée?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
-    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique)", out):
+    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz)", out):
         return None
     d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
     v = re.search(r"À compléter : .+", out)

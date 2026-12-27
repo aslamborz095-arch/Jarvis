@@ -1403,6 +1403,19 @@ def test_retouche_document():
     assert "document_edit" in [x[0] for x in brain.select_tools(u("mets-le en PDF"))]
 
 
+def test_quiz_et_scripts():
+    import quiz, brain, studio, instant, pathlib, verif
+    q = {"question": "2 + 2 ?", "choix": ["A) 3", "B) 4", "C) 5"], "bonne": 2, "pourquoi": "</script>"}
+    r = quiz.create_quiz("Essai", [q, {**q, "question": "Autre ?"}]); p = pathlib.Path(r.split(" : ", 1)[1].split(" (")[0]); t = p.read_text(encoding="utf-8")
+    assert studio.carte(p)["genre"] == "appli" and '"c": ["3", "4", "5"], "b": 1' in t and t.count("</script>") == 1 and "Quiz" in str(brain.fichier_cree(r)) + r
+    assert "numéro" in quiz.create_quiz("x", [{**q, "bonne": 7}, q]) and "identiques" in quiz.create_quiz("x", [{**q, "choix": ["a", "a"], "bonne": 1}, q]) and "deux questions" in quiz.create_quiz("x", [q, q])
+    u = lambda x: [{"role": "user", "content": x}]
+    assert "create_quiz" in [x[0] for x in brain.select_tools(u("Fais-moi un quiz de 5 questions SSIAP 1"))] and "IGH" in verif.memo("Fais-moi un quiz de 5 questions SSIAP 1")
+    assert "Refusé" in brain._exec({"messages": u("Écris le script d'une vidéo TikTok sur le sprawl"), "log": []}, {"name": "create_video", "args": {"subject": "x"}})
+    assert "relève" in instant.answer("Comment réagir si un collègue ne vient pas à la relève ?") and "guillemets" in instant.answer("Comment remplir une main courante correctement ?")
+    assert "aujourd'hui, monsieur" in instant.answer("Raconte-moi ce que tu as fait pour moi aujourd'hui") and ".apercus" not in instant.answer("Raconte-moi ce que tu as fait pour moi aujourd'hui")
+
+
 def test_reponses_concretes():
     import verif, instant
     assert "Isométrie" in instant.answer("Quels exercices pour renforcer le cou d'un lutteur ?")

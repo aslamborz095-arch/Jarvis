@@ -530,11 +530,11 @@ def _crees(m):
     import datetime, pathlib
     r = pathlib.Path.home() / "Documents" / "Jarvis"
     t = datetime.datetime.combine(datetime.date.today(), datetime.time()).timestamp()
-    ls = sorted(((p.stat().st_mtime, p) for p in r.rglob("*") if p.is_file() and not p.name.startswith("~$")), reverse=True) if r.exists() else []
+    ls = sorted(((p.stat().st_mtime, p) for p in r.rglob("*") if p.is_file() and not p.name.startswith("~$") and not any(x.startswith(".") for x in p.relative_to(r).parts)), reverse=True) if r.exists() else []
     ls = [(s, p) for s, p in ls if s >= t]
     if not ls:
-        return "Aucun fichier créé aujourd'hui, monsieur."
-    return f"{len(ls)} fichier{'s' if len(ls) > 1 else ''} aujourd'hui, monsieur :\n" + "\n".join(f"- {datetime.datetime.fromtimestamp(s):%H:%M} {p.name}" for s, p in ls[:12])
+        return "Aucun fichier créé aujourd'hui, monsieur. Le détail de nos échanges est dans la conversation."
+    return f"{len(ls)} fichier{'s' if len(ls) > 1 else ''} créé{'s' if len(ls) > 1 else ''} aujourd'hui, monsieur :\n" + "\n".join(f"- {datetime.datetime.fromtimestamp(s):%H:%M} {p.name}" for s, p in ls[:12])
 
 
 def _conges(m):
@@ -946,6 +946,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\b(?:double jambe|double leg|double jambes|ramassement de jambes|deux jambes)\b)(?=.*\b(?:explique\w*|comment|etapes?|technique|apprendre|faire|enseigner)\b)(?!.*\b(?:programme|seance|contre|defendre|bloquer|video|muscler)\b).{12,110}", _relu("double_jambe")),
     (r"(?=.*\b(?:permis|autorisation)\b)(?=.*\bl\b)(?=.*\bb\b)(?=.*\b(?:suisse|difference|sejour)\b)(?!.*\b(?:conduire|moto|a2|remorque)\b).{12,110}", _relu("permis_lb")),
     (r"(?=.*\b(?:renforcer|muscler|exercices?|travailler)\b)(?=.*\b(?:le|mon|du) (?:cou|nuque)\b|.*\bcervicales\b)(?!.*\b(?:mal|douleur|etirer|etirement|massage|hernie)\b).{12,110}", _relu("cou")),
+    (r"(?=.*\bmain courante\b)(?=.*\b(?:comment|remplir|rediger|ecrire|tenir|exemple|modele)\b)(?!.*\b(?:police|commissariat|gendarmerie|deposer|porter|plainte|application|appli)\b).{12,110}", _relu("main_courante")),
+    (r"(?=.*\b(?:releve|remplacant)\b)(?=.*\b(?:collegue|agent|personne)\b)(?=.*\b(?:pas|absent\w*|retard)\b)(?!.*\b(?:mail|message|ecris|redige)\b).{12,120}", _relu("releve")),
     (r"(?=.*\bintercoms?\b)(?=.*\b(?:choisir|meilleur|conseil\w*|quel|lequel|recommand\w*|acheter)\b)(?!.*\b(?:[2-9]\d\d|installer|reparer|appairer|connecter|prix)\b).{12,110}", _relu("intercom")),
     (r"(?=.*\b(?:couteau|arme blanche|arme|cutter|machette)\b)(?=.*\b(?:patient|urgences|hopital|menace\w*|agresseur|visiteur)\b)(?=.*\b(?:que faire|quoi faire|comment|reagir|reagis|dois-je|je fais)\b)(?!.*\b(?:film|histoire|chapitre|roman|jeu|port d'arme|loi)\b).{15,130}", _relu("arme")),
     (r"(?=.*\b(?:prouver|preuve|reclamer|recuperer|non payees?|impayees?|pas payees?)\b)(?=.*\bheures?\b)(?=.*\b(?:nuits?|supp\w*|travail|payees?|impayees?)\b)(?!.*\b(?:suisse|mail|lettre|courrier|ecris|redige)\b).{15,130}", _relu("heures")),
@@ -972,7 +974,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:(?:trouve|cherche|montre)(?:-moi| moi)?|je cherche|y a-t-il|il y a) (?:un |une |des |les )?(?:appartements?|apparts?|logements?|studios?)(?: (?:de )?\d(?:[.,]5)? pieces?)?(?: a louer| en location| libres?)? (?:a|sur|vers) (?P<v>[a-z' -]{3,20}?)(?:,? (?:a |pour |de )?(?:moins de|maximum|max|jusqu'a|sous)? ?\d[\d ']{2,6} ?(?:francs?|chf|fr)(?: (?:max(?:imum)?|par mois))?)?", _appart),
     (r"(?:supprime|annule|enleve|efface|retire)(?:-moi| moi)? (?:la |ma )derniere depense", _depense_sup),
     (r"(?:cree|ajoute|commence|suis|note)(?:-moi| moi)? (?:une |la |l')?(?:nouvelle )?habitude ?(?:: ?|de |d')?(?P<x>[a-z][a-z' -]{2,40}?)(?: (?:tous les|chaque) (?:jours?|soirs?|matins?))?", _habitude),
-    (r"(?:quels? (?:documents?|fichiers?)|qu'est-ce que|quoi)(?: est-ce que)? (?:as-tu|tu as) (?:crees?|faits?|fait comme fichiers?)(?: aujourd'hui)", _crees),
+    (r"(?:(?:raconte(?:-moi| moi)?|dis(?:-moi| moi)?|resume(?:-moi| moi)?) )?(?:quels? (?:documents?|fichiers?)|qu'est-ce que|quoi|ce que)(?: est-ce que)? (?:as-tu|tu as) (?:crees?|faits?|fait comme fichiers?)(?: pour moi)?(?: aujourd'hui)", _crees),
     (rf"combien de jours (?:y a-t-il |il y a |se sont ecoules |sont passes )?(?:entre|depuis) (?:le )?(?P<j1>\d{{1,2}})(?:er)? (?P<m1>[a-z]{{3,9}})(?: (?P<a1>20\d\d))?(?: et (?:aujourd'hui|maintenant|(?:le )?(?P<j2>\d{{1,2}})(?:er)? (?P<m2>[a-z]{{3,9}})(?: (?P<a2>20\d\d))?))?", _jours_entre),
     (r"(?:(?:quels? sont|c'est quoi|donne(?:-moi| moi)?|comment (?:reconnaitre|savoir)|reconnaitre|que faire)(?: en cas (?:de |d')| devant )? ?(?:les |des |un |une )?)?(?:(?:signes?|symptomes?)(?: d'alerte)? ?(?:de l'|d'un |d'une |de la |d'|du )?)?(?:avc|accident vasculaire cerebral|infarctus(?: du myocarde)?|crise cardiaque)", _signes),
     (r"(?=.*\b\d{1,3} ans\b)(?=.*\b(?:quelle annee|annee de naissance)\b)(?=.*\b(?:suis-je ne|je suis ne|naissance|est-ce que je suis ne)\b).{15,160}", _naissance),
