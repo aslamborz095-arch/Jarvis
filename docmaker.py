@@ -277,32 +277,49 @@ table{{width:100%;border-collapse:collapse;margin:6pt 0 13pt;font-size:10pt;font
 
 
 def _apercu(p, title, blocks):
+    montre(p, en_html(title, blocks))
+
+
+def montre(p, page):
+    """Aperçu dans l'interface, et vignette pour la galerie (faite à part : l'utilisateur n'attend pas)."""
     try:
         import studio
         studio.APERCUS.mkdir(parents=True, exist_ok=True)
-        (studio.APERCUS / f"{p.name}.html").write_text(en_html(title, blocks), encoding="utf-8")
+        f = studio.APERCUS / f"{p.name}.html"
+        f.write_text(page, encoding="utf-8")
+        studio.vignette(f, studio.APERCUS / f"{p.name}.png")
     except Exception as e:
         print(f"[document] aperçu : {type(e).__name__} {e}", flush=True)
 
 
-def _pdf(title, blocks):
-    """PDF mis en page par Edge ou Chrome ; sans navigateur, version simple."""
+def imprime(page, dest):
+    """Page HTML → PDF A4 par Edge ou Chrome. Faux si aucun navigateur ne répond."""
     import shutil, studio, tempfile
     nav = studio.navigateur()
-    if nav:
-        d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-pdf-"))
-        try:
-            (d / "p.html").write_text(en_html(title, blocks), encoding="utf-8")
-            studio._ouvre(nav, d, "--no-pdf-header-footer", f"--print-to-pdf={d / 'p.pdf'}", (d / "p.html").as_uri(), limite=60)
-            if (d / "p.pdf").is_file() and (d / "p.pdf").stat().st_size > 1500:
-                p = _out(title, "pdf")
-                shutil.copyfile(d / "p.pdf", p)
-                _apercu(p, title, blocks)
-                return p
-        except Exception as e:
-            print(f"[document] pdf : {type(e).__name__} {str(e)[:100]}", flush=True)
-        finally:
-            shutil.rmtree(d, ignore_errors=True)
+    if not nav:
+        return False
+    d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-pdf-"))
+    try:
+        (d / "p.html").write_text(page, encoding="utf-8")
+        studio._ouvre(nav, d, "--no-pdf-header-footer", f"--print-to-pdf={d / 'p.pdf'}", (d / "p.html").as_uri(), limite=60)
+        if (d / "p.pdf").is_file() and (d / "p.pdf").stat().st_size > 1500:
+            shutil.copyfile(d / "p.pdf", dest)
+            return True
+    except PermissionError:
+        raise
+    except Exception as e:
+        print(f"[document] pdf : {type(e).__name__} {str(e)[:100]}", flush=True)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    return False
+
+
+def _pdf(title, blocks):
+    """PDF mis en page par Edge ou Chrome ; sans navigateur, version simple."""
+    p = _out(title, "pdf")
+    if imprime(en_html(title, blocks), p):
+        _apercu(p, title, blocks)
+        return p
     return _pdf_simple(title, blocks)
 
 

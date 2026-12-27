@@ -425,6 +425,7 @@ GROUPS = {
     "creation": (("document", "word", "pdf", "excel", "powerpoint", "diaporama", "presentation", "rapport", "fiche", "cv",
                   "lettre", "devis", "facture", "planning", "programme", "tableau", "cree un fichier", "fais-moi un", "redige"),
                  lambda n: n in ("create_document", "document_edit")),
+    "facturation": (("facture", "factures", "devis", "facturer", "siren", "siret"), lambda n: n in ("facture_create", "facture_profil", "factures_list", "facture_payee")),
     "commande": (("commande", "powershell", "terminal", "script", "installe", "desinstalle", "processus", "redemarre", "eteins"),
                  lambda n: n == "run_command"),
 }
@@ -485,6 +486,13 @@ CALLS = {"phone_dial": "number", "phone_sms": "number", "call_phone": "target", 
 def invented(st, c):
     """Numéro ou adresse mail que personne n'a donné (ni l'utilisateur, ni un contact, ni un résultat d'outil) → message de refus.
     Vu au banc d'essai : « appelle maman » → le modèle local composait 06 12 34 56 78."""
+    if c["name"] == "facture_create" and isinstance(c.get("args"), dict) and not c["args"].get("from_quote"):      # un prix deviné sur une facture : jamais
+        import billing
+        dit = re.sub(r"[\s\u202f\xa0]", "", " ".join(str(m.get("content") or "") for m in st["messages"] if m.get("role") == "user")).replace(",", ".")
+        ls = billing.lignes(c["args"].get("items"))
+        faux = [l for l in ls if f"{l['prix']:g}" not in dit] if isinstance(ls, list) else []
+        if faux:
+            return f"Refusé : le prix {faux[0]['prix']:g} € n'a pas été donné par l'utilisateur. Demande-lui le prix unitaire."
     if c["name"] == "routine_add":       # heure jamais donnée : l'IA recopiait l'exemple de l'outil (« lundi,jeudi 18h30 »)
         import instant, routines
         p = routines.parse(str((c.get("args") or {}).get("when") or ""))
@@ -522,7 +530,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"facture_create", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -788,7 +796,7 @@ def _call_model(st):
 # Résultats qui sont déjà une réponse lisible
 DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
           "place_search", "train_search", "team_matches", "matchs_du_jour", "book_read", "job_search", "rent_search", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
-          "admin_mail_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status"}
+          "admin_mail_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status", "factures_list", "listing_generate"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
 AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|puis-je|peux|laquelle|lequel|lesquel\w*|compar\w*|resume|meilleur\w*|"
                   r"combien|explique|traduis|analyse|important\w*|urgent\w*|si|avant|apres|sauf|soleil|ouvert\w*|envoie|ajoute|supprime|note|prochain\w*|premier\w*|dernier\w*)\b")

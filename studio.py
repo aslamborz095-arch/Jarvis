@@ -6,7 +6,7 @@ creation_undo   : revient à la version d'avant.
 finition(html)  : ouvre la page dans Edge ou Chrome sans fenêtre, clique partout, relève les erreurs, la regarde
                   (vision), fait corriger, puis garde la meilleure version. Rien n'est livré sans avoir été ouvert.
 """
-import html as _h, json, os, pathlib, re, shutil, subprocess, tempfile, time
+import html as _h, json, os, pathlib, re, shutil, subprocess, tempfile, threading, time
 
 ROOT = pathlib.Path.home() / "Documents" / "Jarvis"
 APPS, SITES = ROOT / "Applis", ROOT / "Sites"
@@ -337,6 +337,36 @@ def create_app(name: str, brief: str):
 
 
 # ---------- Reprendre une création ----------
+_VIGNETTES, _VIG_FIL = [], [None]
+
+
+def vignette(page, png):
+    """Photo d'un document pour la galerie, une à la fois, en arrière-plan."""
+    if not navigateur() or (page, png) in _VIGNETTES:
+        return
+    _VIGNETTES.append((page, png))
+    if _VIG_FIL[0] and _VIG_FIL[0].is_alive():
+        return
+
+    def go():
+        import shutil, tempfile
+        while _VIGNETTES:
+            a, b = _VIGNETTES[0]
+            d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-vig-"))
+            try:
+                (d / "p.html").write_text(a.read_text(encoding="utf-8").replace("</head>", "<style>@media screen{body{background:#fff!important;padding:0!important}main{border-radius:0!important}}</style></head>", 1), encoding="utf-8")
+                _ouvre(navigateur(), d, "--window-size=860,575", f"--screenshot={d / 'p.png'}", (d / "p.html").as_uri(), limite=40)
+                if (d / "p.png").is_file():
+                    shutil.copyfile(d / "p.png", b)
+            except Exception as e:
+                print(f"[vignette] {type(e).__name__} {str(e)[:100]}", flush=True)
+            finally:
+                shutil.rmtree(d, ignore_errors=True)
+                _VIGNETTES.pop(0)
+    _VIG_FIL[0] = threading.Thread(target=go, daemon=True)
+    _VIG_FIL[0].start()
+
+
 def liste(limite=200):
     """Tout ce que Jarvis a créé, du plus récent au plus ancien."""
     out = []
@@ -348,6 +378,8 @@ def liste(limite=200):
         for f in fs:
             c = carte(f)
             if c:
+                if c.get("page") and not c["apercu"] and len(_VIGNETTES) < 12:      # document créé avant les vignettes
+                    vignette(APERCUS / c["page"], APERCUS / f"{f.name}.png")
                 s = f.stat()
                 out.append({**c, "date": s.st_mtime, "taille": s.st_size})
     return sorted(_sans_double(out), key=lambda x: -x["date"])[:limite]
@@ -384,7 +416,7 @@ def carte(p):
         titre = (APERCUS / f"{p.stem}.titre").read_text(encoding="utf-8")[:80]
     maj = lambda x: x[:1].upper() + x[1:]
     return {"genre": g, "nom": p.name, "titre": titre or maj(re.sub(r"(-\d{6,8}(-\d{4,6})?| \d{4}-\d\d-\d\d \d{4})$", "", p.stem).replace("-", " ").strip()) or p.name, "dossier": "_" if p.parent == ROOT else p.parent.name,
-            "apercu": f"{p.stem}.png" if (APERCUS / f"{p.stem}.png").is_file() else "", **next(({"page": n} for n in (f"{p.name}.html", f"{p.stem}.html") if ext in ("pptx", "docx", "pdf", "xlsx") and (APERCUS / n).is_file()), {})}
+            "apercu": next((n for n in (f"{p.name}.png", f"{p.stem}.png") if (APERCUS / n).is_file()), ""), **next(({"page": n} for n in (f"{p.name}.html", f"{p.stem}.html") if ext in ("pptx", "docx", "pdf", "xlsx") and (APERCUS / n).is_file()), {})}
 
 
 def cartes(texte):

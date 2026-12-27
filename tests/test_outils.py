@@ -1403,6 +1403,30 @@ def test_retouche_document():
     assert "document_edit" in [x[0] for x in brain.select_tools(u("mets-le en PDF"))]
 
 
+def test_factures():
+    import billing as b, brain, pathlib, tempfile, docmaker, instant
+    vrai, imp, mon = b.DATA, docmaker.imprime, docmaker.montre
+    pages = []
+    try:
+        b.DATA = pathlib.Path(tempfile.mkdtemp()); docmaker.montre = lambda *a: None
+        docmaker.imprime = lambda page, p: (pages.append(page), pathlib.Path(p).write_bytes(b"%PDF"))[1] > 0
+        L = [{"designation": "Cours <b>", "quantite": 4, "prix": "35,50"}]
+        r = b.facture_create("Paul", L); assert "brouillon" in r and "SIREN" in r and "N° F-" not in pages[-1] and "142,00 €" in pages[-1] and "Cours <b>" not in pages[-1]
+        assert "refusé" in b.facture_profil(siren="123456789") and "numérotées" in b.facture_profil("Test EI", "1 rue X", "732 829 320")
+        a = b.datetime.date.today().year
+        assert f"D-{a}-001" in b.facture_create("Club", L, "devis") and f"F-{a}-001" in b.facture_create(from_quote=f"D-{a}-001", client_address="x") and f"F-{a}-002" in b.facture_create("Léa", L, client_address="y")
+        assert "CIBS" in pages[-1] and "Test EI EI" not in pages[-1]
+        docmaker.imprime = lambda *x: False
+        assert "Aucun numéro" in b.facture_create("Zoé", L, client_address="y") and "payée" in b.facture_payee("1") and "142,00 € reçus" in b.factures_list()
+        st = {"messages": [{"role": "user", "content": "Facture 4 cours à Paul"}]}
+        c = {"name": "facture_create", "args": {"client": "Paul", "items": [{"designation": "Cours", "quantite": 4, "prix": 40}]}}
+        assert "Refusé" in brain.invented(st, c) and not brain.invented({"messages": [{"role": "user", "content": "4 cours à 40 € à Paul"}]}, c)
+    finally:
+        b.DATA, docmaker.imprime, docmaker.montre = vrai, imp, mon
+    assert "Cardo" in instant.answer("Quel intercom choisir pour ma moto, moins de 100 euros ?")
+    assert "facture_create" in [x[0] for x in brain.select_tools([{"role": "user", "content": "Fais une facture de 4 cours à 35 € pour Paul"}])]
+
+
 def test_colonnes_et_unites():
     import docmaker as d, openpyxl
     md = "| Poste | Montant |\n|---|---|\n| Assurance | 65 € |\n| Essence | 80 € |\n| Entretien | 40 € |\n| Parking | 30 |\n| Total | |"

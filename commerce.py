@@ -62,7 +62,7 @@ def listing_generate(product: str, platform: str = "etsy", price_hint: str = "",
     import creator
     f = d / f"{plat}-{creator._slug(product)[:40]}-{time.strftime('%H%M%S')}.txt"
     f.write_text(out, encoding="utf-8")
-    return f"{out}\n\n(enregistrée : {f})"
+    return f"{out}\n\n(enregistrée dans « Fichiers de Jarvis », dossier Annonces : {f.name})"
 
 
 def social_pack(theme: str, count: int = 5, network: str = "instagram", images: bool = True, brand: str = ""):

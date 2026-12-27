@@ -216,7 +216,7 @@ def rendu(title, diapos, theme="clair"):
     try:
         import studio
         studio.APERCUS.mkdir(parents=True, exist_ok=True)
-        (studio.APERCUS / f"{p.stem}.html").write_text(apercu(title, diapos, theme), encoding="utf-8")
+        docmaker.montre(p, apercu(title, diapos, theme))
     except Exception as e:
         print(f"[diapo] aperçu : {type(e).__name__} {e}", flush=True)
     return p
