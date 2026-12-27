@@ -1348,6 +1348,19 @@ def test_habitants():
     assert "Hôpital public" in f("Quelle est la durée légale du travail de nuit en France ?") and "Hôpital public" not in f("Que faire contre le bruit la nuit, quelle durée ?")
 
 
+def test_metier_27():
+    import re, instant, verif
+    from toolbox import plain
+    for q, m in (("Quelle est la durée légale du travail de nuit en France ?", "12 heures d'amplitude"), ("Combien de jours de repos après une semaine de nuits à l'hôpital public ?", "36 heures"),
+                 ("Quelle est la prime de nuit dans la fonction publique hospitalière ?", "25 %"), ("Quels sont les droits d'un agent de sûreté pour fouiller un sac ?", "accord de son propriétaire"),
+                 ("Quel est le délai pour contester une amende en France ?", "45 jours"), ("Comment enlever de l'eau dans le réservoir de ma moto ?", "sans flamme")):
+        assert m in (instant.answer(q) or ""), q
+    for q in ("Combien d'heures dormir après un poste de nuit ?", "Fouille mes fichiers de sécurité", "Quel temps de repos entre deux séances de lutte ?", "Comment contester une amende ?"):
+        assert not any(m in (instant.answer(q) or "") for m in ("amplitude", "propriétaire", "45 jours")), q
+    f = lambda q: " ".join(t for rx, u, t in verif.FICHES if re.search(rx, plain(q)))
+    assert "487,60" in f("Combien coûte l'assurance maladie en Suisse pour un adulte à Lausanne ?")
+
+
 def test_recherche_rapide():
     import sys, types, time, verif, research
     vu = []

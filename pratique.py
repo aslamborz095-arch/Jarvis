@@ -168,6 +168,23 @@ def habitants(ville):
 
 
 RELU = {
+    "nuit": "Travail de nuit, durées maximales en France :\n- Hôpital public, travail continu : 10 heures par nuit. Jusqu'à 12 heures d'amplitude, pauses comprises, si l'établissement l'a décidé pour la continuité du service. 48 heures par semaine au plus.\n"
+            "- Repos à l'hôpital public : 12 heures entre deux services en principe, 36 heures de suite par semaine, 4 jours pour 2 semaines.\n"
+            "- Secteur privé : 8 heures par nuit, 40 heures par semaine en moyenne sur 12 semaines. Un accord collectif peut prévoir plus.\n"
+            "Source : https://www.service-public.gouv.fr/particuliers/vosdroits/F573\nSource : https://www.service-public.gouv.fr/particuliers/vosdroits/F2212",
+    "primenuit": "Hôpital public : 25 % de votre rémunération horaire, pour chaque heure faite entre 21 h et 6 h.\n- Calcul : (traitement brut annuel + indemnité de résidence) ÷ 1 820 × 25 %.\n"
+                 "- Exemple, 22 000 € bruts par an : environ 3 € de plus par heure, soit 27 € pour une nuit complète (9 heures comptées).\n- Titulaires et contractuels de l'hôpital. Salarié d'une société de sécurité : voir sa convention collective.\n"
+                 "Source : décret 2023-1238 du 22 décembre 2023",
+    "fouille": "Agent de sécurité privée en France :\n- Regarder dans un sac ouvert : autorisé.\n- Fouiller le sac : seulement avec l'accord de son propriétaire.\n"
+               "- Palper une personne : accord exprès, agent du même sexe, et seulement si un arrêté du préfet le permet (menace grave ou périmètre de protection).\n"
+               "- Inspecter un véhicule et son coffre : possible depuis la loi du 18 août 2026, avec l'accord exprès du conducteur.\n- Refus : ne forcez jamais. Accès refusé selon les consignes du site, ou appel à la police.\n"
+               "- Crime ou délit flagrant puni de prison : vous pouvez retenir l'auteur et appeler aussitôt la police (article 73).\n"
+               "Aux urgences, un refus ne prive personne de soins : prévenez l'équipe soignante.\nSource : code de la sécurité intérieure, article L613-2 (relu le 27/12/2026)",
+    "contester": "Délais pour contester une amende en France :\n- Amende forfaitaire : 45 jours après l'envoi de l'avis.\n- Amende majorée : 30 jours après son envoi ; 3 mois si c'est une infraction routière et que l'avis est venu en recommandé.\n"
+                 "- Ne payez pas avant : payer vaut reconnaissance. Une consignation est demandée dans certains cas (radar, par exemple).\nEn ligne : https://www.antai.gouv.fr",
+    "eau": "Eau dans le réservoir de votre moto :\n1. Ne démarrez pas, ne mettez pas le contact.\n2. Dehors, moteur froid, sans flamme ni cigarette, gants et bidon homologué.\n"
+           "3. Siphonnez tout avec une pompe manuelle (jamais à la bouche). L'eau reste au fond : aspirez au point le plus bas.\n4. Séchez, remettez de l'essence fraîche. Un additif absorbeur d'eau suffit seulement pour quelques gouttes.\n"
+           "5. Le moteur tousse encore : réservoir, pompe et injecteur à nettoyer en atelier.\nL'essence usagée va en déchetterie, jamais à l'égout. Vérifiez le joint du bouchon : cause fréquente.",
     "graisse": "Estimation de la masse grasse, adulte (formule de Deurenberg) :\n- IMC = poids en kg ÷ taille en m, deux fois.\n- Homme : 1,2 × IMC + 0,23 × âge − 16,2.\n- Femme : 1,2 × IMC + 0,23 × âge − 5,4.\n"
                "Le résultat est en %. Il est trop élevé chez les sportifs musclés : pour un lutteur, préférez la pince à plis ou une balance à impédance, toujours dans les mêmes conditions.",
     "pneus": "CFMOTO 450SR : 110/70 R17 à l'avant, 150/60 R17 à l'arrière. D'origine, des CST Adreno. Pression à froid : 2,25 bar devant, 2,45 bar derrière. "
