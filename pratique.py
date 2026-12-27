@@ -168,6 +168,9 @@ def habitants(ville):
 
 
 RELU = {
+    "lamal": "Assurance maladie de base en Suisse, 2027, adulte :\n- Moyenne suisse : 487,60 francs par mois.\n- Canton de Vaud : environ 545 francs (calculé d'après la hausse annoncée de 16,90 francs, soit 3,2 %).\n- 19 à 25 ans : 338,80 francs en moyenne.\n"
+             "Le prix change selon l'assureur, la commune et la franchise (300 à 2 500 francs) : franchise haute, prime plus basse.\n- Après votre installation : 3 mois pour vous affilier.\n- Frontalier habitant en France : autres tarifs.\n"
+             "Comparateur officiel : https://www.priminfo.admin.ch\nSource : https://www.bag.admin.ch/fr/newnsb/BfuGvedj0OOX",
     "nuit": "Travail de nuit, durées maximales en France :\n- Hôpital public, travail continu : 10 heures par nuit. Jusqu'à 12 heures d'amplitude, pauses comprises, si l'établissement l'a décidé pour la continuité du service. 48 heures par semaine au plus.\n"
             "- Repos à l'hôpital public : 12 heures entre deux services en principe, 36 heures de suite par semaine, 4 jours pour 2 semaines.\n"
             "- Secteur privé : 8 heures par nuit, 40 heures par semaine en moyenne sur 12 semaines. Un accord collectif peut prévoir plus.\n"
@@ -176,7 +179,7 @@ RELU = {
                  "- Exemple, 22 000 € bruts par an : environ 3 € de plus par heure, soit 27 € pour une nuit complète (9 heures comptées).\n- Titulaires et contractuels de l'hôpital. Salarié d'une société de sécurité : voir sa convention collective.\n"
                  "Source : décret 2023-1238 du 22 décembre 2023",
     "fouille": "Agent de sécurité privée en France :\n- Regarder dans un sac ouvert : autorisé.\n- Fouiller le sac : seulement avec l'accord de son propriétaire.\n"
-               "- Palper une personne : accord exprès, agent du même sexe, et seulement si un arrêté du préfet le permet (menace grave ou périmètre de protection).\n"
+               "- Palper une personne : accord exprès, agent du même sexe, et seulement si un arrêté du préfet le permet (menace grave ou périmètre de protection). Règle à part pour les stades et salles de plus de 300 spectateurs.\n"
                "- Inspecter un véhicule et son coffre : possible depuis la loi du 18 août 2026, avec l'accord exprès du conducteur.\n- Refus : ne forcez jamais. Accès refusé selon les consignes du site, ou appel à la police.\n"
                "- Crime ou délit flagrant puni de prison : vous pouvez retenir l'auteur et appeler aussitôt la police (article 73).\n"
                "Aux urgences, un refus ne prive personne de soins : prévenez l'équipe soignante.\nSource : code de la sécurité intérieure, article L613-2 (relu le 27/12/2026)",
