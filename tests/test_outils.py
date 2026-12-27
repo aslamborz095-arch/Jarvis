@@ -1431,9 +1431,10 @@ def test_diapos_et_visuels():
     creator._llm = lambda *a: "Voici : " + json.dumps({"theme": "nuit", "diapos": [{"genre": "titre", "titre": "Bilan"}, {"genre": "graphique", "titre": "En hausse", "type": "barres", "unite": "€", "noms": ["a", "b"], "valeurs": [10, "20,5"], "notes": ["Dire que", "ça monte."]},
         {"genre": "chiffres", "titre": "Deux", "chiffres": [{"v": "[tarif]", "d": "x"}]}, {"genre": "inconnu", "titre": "Rien"}]})
     try:
-        r = d.create_presentation("Bilan essai", "ventes"); assert "4 diapos" in r and "tarif" in r, r
+        r = d.create_presentation("Bilan essai", "ventes 10 puis 20,5"); assert "4 diapos" in r and "tarif" in r, r
         f = pathlib.Path(r.split(" : ", 1)[1].split(".pptx")[0] + ".pptx"); sl = Presentation(f).slides
         assert any(x.has_chart for x in sl[1].shapes) and sl[1].notes_slide.notes_text_frame.text == "Dire que ça monte."; assert s.carte(f)["page"] and "20.5" in (s.APERCUS / s.carte(f)["page"]).read_text(encoding="utf-8"); f.unlink()
+        assert len(d.sans_invention([{"genre": "titre"}, {"genre": "chiffres", "chiffres": [{"v": "100 %"}]}, {"genre": "graphique", "valeurs": [3, 4]}], "sept 3")) == 1
         creator._llm = lambda *a: "désolé"; assert "impossible" in d.create_presentation("x", "y")
     finally: creator._llm, creator._faits = anc, anc_f
     assert v._genre("Carte de visite") == "carte" and v._genre("post Instagram") == "publication" and v._genre("poster") == "affiche" and v._genre("miniature YouTube") == "miniature" and v._genre("") == "affiche"

@@ -380,7 +380,8 @@ def carte(p):
             titre = _h.unescape(m.group(1)) if m else ""
         except OSError:
             pass
-    return {"genre": g, "nom": p.name, "titre": titre or re.sub(r"-\d{6,8}(-\d{4,6})?$", "", p.stem).replace("-", " ").strip().capitalize() or p.name, "dossier": "_" if p.parent == ROOT else p.parent.name,
+    maj = lambda x: x[:1].upper() + x[1:]
+    return {"genre": g, "nom": p.name, "titre": titre or maj(re.sub(r"-\d{6,8}(-\d{4,6})?$", "", p.stem).replace("-", " ").strip()) or p.name, "dossier": "_" if p.parent == ROOT else p.parent.name,
             "apercu": f"{p.stem}.png" if (APERCUS / f"{p.stem}.png").is_file() else "", **({"page": f"{p.stem}.html"} if ext == "pptx" and (APERCUS / f"{p.stem}.html").is_file() else {})}
 
 

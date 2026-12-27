@@ -37,6 +37,15 @@ import brain, tools, updater, stt, wake
 TOKEN = os.getenv("JARVIS_TOKEN", "")
 BASE = pathlib.Path(__file__).parent
 app = FastAPI(title="JARVIS")
+
+
+@app.middleware("http")
+async def _frais(request, call_next):
+    """Interface toujours à jour : le navigateur revérifie les fichiers au lieu de garder l'ancienne mise en page après une mise à jour."""
+    r = await call_next(request)
+    if request.url.path.startswith("/static/") and not request.url.path.startswith(("/static/vendor/", "/static/fonts/")) or request.url.path in ("/", "/creations", "/atelier", "/missions", "/tableau", "/micro"):
+        r.headers.setdefault("Cache-Control", "no-cache")
+    return r
 import mimetypes   # Windows ne connaît pas .mjs (et sert parfois .js en texte) : le navigateur refusait le suivi des mains
 for _e, _t in ((".mjs", "text/javascript"), (".js", "text/javascript"), (".wasm", "application/wasm"), (".css", "text/css"), (".svg", "image/svg+xml")):
     mimetypes.add_type(_t, _e)

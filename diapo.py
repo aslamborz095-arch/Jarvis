@@ -302,10 +302,30 @@ def depuis_blocs(title, blocks):
     return fin
 
 
+GENERAL = """Sujet général. N'invente AUCUN chiffre, pourcentage, statistique, étude, loi ni nom d'organisme : seulement ceux de la demande. Pas de repère entre crochets, pas de coordonnées, rien sur l'utilisateur."""
+
+
+def sans_invention(ds, brief):
+    """« 100 % des services concernés » (27/12) : un chiffre mis en grand qui ne vient pas de la demande est retiré, comme les graphiques sans données."""
+    ok = {x.lstrip("0") or "0" for x in re.findall(r"\d+", brief)}
+    connu = lambda v: all((x.lstrip("0") or "0") in ok for x in re.findall(r"\d+", str(v)))
+    out = []
+    for d in ds:
+        if d.get("genre") == "chiffres":
+            d = {**d, "chiffres": [c for c in d.get("chiffres") or [] if isinstance(c, dict) and connu(c.get("v"))]}
+            if not d["chiffres"]:
+                continue
+        if d.get("genre") == "graphique" and not all(connu(v) for v in d.get("valeurs") or [""]):
+            continue
+        out.append(d)
+    return out or [{"genre": "titre"}]
+
+
 def create_presentation(title: str, brief: str, slides: int = 8, theme: str = ""):
     import creator, studio
     studio._etape("PLAN")
-    rep = creator._llm(PLAN.format(t=title, b=brief[:9000], n=max(3, min(int(slides or 8), 25)), vrai=creator.VRAI.format(f=creator._faits(brief) if re.search(r"\b(?:mon|ma|mes|moi|mien\w*|coach\w*|lutte)\b", title + " " + brief, re.I) else "- (aucun : sujet général)")), 6500, False)
+    perso = re.search(r"\b(?:mon|ma|mes|moi|mien\w*|coach\w*|lutte)\b", title + " " + brief, re.I)
+    rep = creator._llm(PLAN.format(t=title, b=brief[:9000], n=max(3, min(int(slides or 8), 25)), vrai=creator.VRAI.format(f=creator._faits(brief)) if perso else GENERAL), 6500, False)
     m = re.search(r"(?s)\{.*\}", rep)
     try:
         d = json.loads(m.group(0)) if m else {}
@@ -314,6 +334,7 @@ def create_presentation(title: str, brief: str, slides: int = 8, theme: str = ""
         ds = []
     if not ds:
         return "Présentation impossible : l'IA n'a pas rendu de plan complet (quota ?). Réessaie dans un moment."
+    ds = sans_invention(ds, title + " " + brief)
     if ds[0].get("genre") != "titre":
         ds.insert(0, {"genre": "titre", "titre": title})
     studio._etape("MISE EN PAGE")
