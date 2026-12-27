@@ -1403,6 +1403,31 @@ def test_retouche_document():
     assert "document_edit" in [x[0] for x in brain.select_tools(u("mets-le en PDF"))]
 
 
+def test_reponses_concretes():
+    import verif
+    for q in ("Comment dormir le jour quand il y a du bruit ?", "Quels exercices pour renforcer le cou d'un lutteur ?", "Résume-moi les étapes pour publier un livre sur Amazon KDP"):
+        assert "points numérotés" in verif.memo(q), q
+    for q in ("Comment ça va ?", "Comment tu t'appelles ?", "Quelle heure est-il ?", "Comment dit-on merci en russe ?"):
+        assert "points numérotés" not in verif.memo(q), q
+    assert "2,2 %" in verif.memo("Comment calculer mes impôts en micro-entreprise pour 12000 euros de coaching ?")
+
+
+def test_graphique():
+    import graphique as g, brain, studio, pathlib
+    r = g.create_chart("Ventes <b>", ["Janvier", "Février", "Mars"], [{"values": ["120 €", 180, "1 250,5"]}], unit="euros")
+    if r.startswith("Graphique créé"):
+        p = pathlib.Path(r.split(" : ", 1)[1]); c = studio.carte(p); h = (studio.APERCUS / c["page"]).read_text(encoding="utf-8")
+        assert c["genre"] == "image" and "1 250,50 €" in h and "<b>" not in h.split("<script>")[0].split("<body>")[1].replace("<b></b>", "") and brain.fichier_cree(r), c
+    assert "étiquettes" in g.create_chart("x", ["a", "b"], [{"values": [1]}]) and "nombres" in g.create_chart("x", [], [])
+    for genre in ("barres", "colonnes", "courbe", "parts"):
+        for vs in ([3.0, 0.0, 5.0], [7.0, 7.0, 7.0], [1e6, 2.5e6, 3e6]) + (([-4.0, None, 2.0],) if genre != "parts" else ()):
+            assert "nan" not in g.svg(genre, ["a", "b", "c"], [("", [v or 1.0 for v in vs] if genre == "parts" else vs)], "€", g.CLAIR)
+    c = {"name": "create_chart", "args": {"title": "x", "labels": ["a", "b"], "series": [{"values": [12, 40]}]}}
+    u = lambda t: {"messages": [{"role": "user", "content": t}]}
+    assert "Refusé" in brain.invented(u("graphique de mes ventes"), c) and not brain.invented(u("graphique : a 12, b 40"), c)
+    assert "create_chart" in [x[0] for x in brain.select_tools(u("Fais un graphique de mes ventes")["messages"])]
+
+
 def test_retours_a_la_ligne():
     import docmaker as d, docx, commerce
     b = d.parse("| A | B |\n|---|---|\n| 1. un <br> 2. deux | x<br/>y |\n\nun <br> deux")

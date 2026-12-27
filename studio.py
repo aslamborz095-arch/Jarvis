@@ -416,7 +416,7 @@ def carte(p):
         titre = (APERCUS / f"{p.stem}.titre").read_text(encoding="utf-8")[:80]
     maj = lambda x: x[:1].upper() + x[1:]
     return {"genre": g, "nom": p.name, "titre": titre or maj(re.sub(r"(-\d{6,8}(-\d{4,6})?| \d{4}-\d\d-\d\d \d{4})$", "", p.stem).replace("-", " ").strip()) or p.name, "dossier": "_" if p.parent == ROOT else p.parent.name,
-            "apercu": next((n for n in (f"{p.name}.png", f"{p.stem}.png") if (APERCUS / n).is_file()), ""), **next(({"page": n} for n in (f"{p.name}.html", f"{p.stem}.html") if ext in ("pptx", "docx", "pdf", "xlsx") and (APERCUS / n).is_file()), {})}
+            "apercu": next((n for n in (f"{p.name}.png", f"{p.stem}.png") if (APERCUS / n).is_file()), ""), **next(({"page": n} for n in (f"{p.name}.html", f"{p.stem}.html") if ext in ("pptx", "docx", "pdf", "xlsx", "png") and (APERCUS / n).is_file()), {})}
 
 
 def cartes(texte):

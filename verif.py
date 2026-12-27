@@ -117,6 +117,12 @@ MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|pro
 
 
 MEMOS += [
+    (re.compile(r"(?=.*(?:^|\b)(?:comment|quels? (?:exercices?|signes?|etapes?|gestes?)|quelles? (?:etapes?|sont les)|que faire|resume(?:-moi| moi)? les etapes|etapes pour)\b)(?!.*\b(?:s'appelle|t'appelles?|comment tu|es-tu|vas-tu|ca va|dit-on|on dit|traduire|temps|age)\b)(?!.*\b(?:en une phrase|en bref|bref|court)\b)"),
+     "Réponds en 4 à 6 points numérotés, un par ligne, chacun une phrase courte et concrète : gestes, chiffres, durées, noms précis. Aucune généralité (« choisissez un nom percutant », « préparez vos fichiers »). "
+     "Dis ce qui évite l'erreur la plus fréquente. Pas de chiffre dont tu n'es pas sûr."),
+    (re.compile(r"(?=.*\bimpots?\b)(?=.*\b(?:micro-?entrep\w*|auto-?entrep\w*|micro entrep\w*|auto entrep\w*)\b)"),
+     "Micro-entreprise, impôt sur le revenu : part imposable après abattement = 66 % du chiffre d'affaires en libéral (BNC, abattement 34 %), 50 % en prestation commerciale ou artisanale (BIC), 29 % en vente. "
+     "Versement libératoire, sur option : 2,2 % (BNC), 1,7 % (BIC services), 1 % (vente). Cotisations sociales à part. Si un chiffre d'affaires est donné, fais le calcul et donne les deux résultats en euros."),
     (re.compile(r"(?=.*\b(?:planning|emploi du temps|semaine type|organise)\b)(?=.*\b(?:nuits?|gardes?)\b)"),
      "Planning avec nuits de travail : jours en français, une ligne par jour du lundi au dimanche. Après une nuit, sommeil de 7 h 30 à 14 h environ. Jamais d'entraînement juste après une nuit ni juste avant de prendre le poste : "
      "place les séances en fin d'après-midi un jour de repos, ou vers 16 h entre deux nuits. Regroupe les nuits et garde au moins un jour entier de repos. N'invente pas les horaires de travail : écris « horaires à confirmer » s'ils ne sont pas donnés."),

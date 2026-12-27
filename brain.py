@@ -307,7 +307,7 @@ def system_prompt(specs=None, question=None):
     return (
         "Tu es JARVIS, l'assistant personnel d'Aslambek, sur son PC Windows. "
         f"Dossier personnel réel : {__import__('pathlib').Path.home()} (n'invente jamais un autre nom d'utilisateur) ; Téléchargements = Downloads, Bureau = Desktop. "
-        "Réponds en français, le plus court possible : l'essentiel seulement, une à trois phrases, ton calme et élégant de majordome britannique, mais uniquement en français (aucun mot d'une autre langue). "
+        "Réponds en français, le plus court possible : l'essentiel seulement, une à trois phrases (sauf consigne de points numérotés), ton calme et élégant de majordome britannique, mais uniquement en français (aucun mot d'une autre langue). "
         "Tes réponses sont lues à voix haute et à l'écran : pas de markdown, pas de listes longues ; écris les nombres en chiffres (« 1999 », « 12,51 € », « 7 h 30 »). "
         "N'invente jamais un commerce, une adresse, un prix, un lien ou une citation : seulement ce qu'un outil vient de te donner. "
         "Il vit et travaille en France : lois, impôts, démarches et prix sont ceux de la France, sauf s'il nomme la Suisse ou un autre pays. "
@@ -425,6 +425,7 @@ GROUPS = {
     "creation": (("document", "word", "pdf", "excel", "powerpoint", "diaporama", "presentation", "rapport", "fiche", "cv",
                   "lettre", "devis", "facture", "planning", "programme", "tableau", "cree un fichier", "fais-moi un", "redige"),
                  lambda n: n in ("create_document", "document_edit")),
+    "graphiques": (("graphique", "graphe", "courbe", "diagramme", "camembert", "histogramme", "evolution de"), lambda n: n == "create_chart"),
     "facturation": (("facture", "factures", "devis", "facturer", "siren", "siret"), lambda n: n in ("facture_create", "facture_profil", "factures_list", "facture_payee")),
     "commande": (("commande", "powershell", "terminal", "script", "installe", "desinstalle", "processus", "redemarre", "eteins"),
                  lambda n: n == "run_command"),
@@ -493,6 +494,14 @@ def invented(st, c):
         faux = [l for l in ls if f"{l['prix']:g}" not in dit] if isinstance(ls, list) else []
         if faux:
             return f"Refusé : le prix {faux[0]['prix']:g} € n'a pas été donné par l'utilisateur. Demande-lui le prix unitaire."
+    if c["name"] == "create_chart" and isinstance(c.get("args"), dict):      # des nombres sortis de nulle part : jamais
+        import graphique
+        x = graphique.nettoie(c["args"].get("labels"), c["args"].get("series"))
+        vals = [v for _, vs in x[1] for v in vs if v] if isinstance(x, tuple) else []
+        dit = re.sub(r"(?<=\d)[\s\u202f\xa0](?=\d{3}\b)", "", " ".join(str(m.get("content") or "") for m in st["messages"] if m.get("role") != "system")).replace(",", ".")
+        connus = {f"{float(n):g}" for n in re.findall(r"\d+(?:\.\d+)?", dit)}
+        if vals and sum(f"{abs(v):g}" in connus for v in vals) < 0.6 * len(vals):
+            return "Refusé : ces valeurs ne viennent ni de l'utilisateur ni d'un outil. Lis-les d'abord avec un outil (budget_report, python_run, web_search…), ou demande-les."
     if c["name"] == "routine_add":       # heure jamais donnée : l'IA recopiait l'exemple de l'outil (« lundi,jeudi 18h30 »)
         import instant, routines
         p = routines.parse(str((c.get("args") or {}).get("when") or ""))
@@ -530,7 +539,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"facture_create", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -810,7 +819,7 @@ TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 def fichier_cree(out):
     """« C:\\Users\\…\\x.docx. » → une phrase claire."""
     m = re.search(r"(?:créée?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
-    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation)", out):
+    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique)", out):
         return None
     d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
     v = re.search(r"À compléter : .+", out)
