@@ -1386,6 +1386,8 @@ def test_studio():
         assert not s.cartes("C:\\Users\\x\\secret.pdf") and "Suivi" in s.creations_list()
     finally:
         for k, v in anc.items(): setattr(s, k, v)
+    st = lambda q: {"messages": [{"role": "user", "content": q}], "log": []}
+    assert "NOUVELLE" in brain._exec(st("[dimanche] Crée une appli pour suivre mes séances"), {"name": "creation_edit", "args": {"changes": "x"}})
     import toolbox
     noms = lambda q: {x[0] for x in toolbox.select([{"role": "user", "content": q}], tools.SPECS, brain.GROUPS)}
     for q, o in (("Crée une appli pour suivre mes séances de lutte", "create_app"), ("Fais-moi un jeu de serpent", "create_app"), ("Change la couleur de la page en vert", "creation_edit")):

@@ -150,7 +150,7 @@ function suivre1() {
   if (!el) return;
   const r = el.getBoundingClientRect(), worldH = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 10, k = worldH / h;
   vise.set((r.left + r.width / 2 - w / 2) * k, -(r.top + r.height / 2 - h / 2) * k, 0);
-  taille = (r.height * k) / 5.9;
+  taille = (r.height * k) / 6.1;
   if (!pose) { pose = true; reactor.position.copy(vise); reactor.scale.setScalar(taille); }
 }
 let suivi = 0, vu = 0;

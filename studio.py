@@ -249,9 +249,13 @@ def modifier(html, quoi):
         neuf = modifier(nu, quoi + "\n(La page utilise le socle Kit, injecté ailleurs : " + KIT.replace("{{", "{").replace("}}", "}") + ")")
         return html if neuf == nu else avec_kit(neuf)
     import creator
-    neuf, n = _appliquer(html, _llm(RETOUCHE.format(quoi=quoi, html=html[:90000]), 9000))
+    rep = _llm(RETOUCHE.format(quoi=quoi, html=html[:90000]), 9000)
+    neuf, n = _appliquer(html, rep)
     if n and creator._html(neuf):
         return neuf
+    entier = creator._html(rep) if not n and "<<<<" not in rep else ""      # l'IA a rendu toute la page : on la prend au lieu de recommencer (2 min perdues le 27/12)
+    if len(entier) > len(html) * 0.5:
+        return entier
     neuf = _complet(REFAIRE.format(quoi=quoi, html=html[:60000]))
     return neuf if len(neuf) > len(html) * 0.5 else html
 
@@ -306,6 +310,7 @@ def _nouveau(dossier, titre):
 
 
 def create_app(name: str, brief: str):
+    t0 = time.time()
     name = name.replace("_", " ").strip()
     _etape("CONCEPTION")
     html = _propre(_complet(APP.format(t=name, b=brief, r=REGLES, g=GOUT, k=KIT.format()), 20000))
@@ -317,7 +322,7 @@ def create_app(name: str, brief: str):
     if manque and not re.match(r"\W*RAS\b", manque):
         html = modifier(html, "Corrige ces points relevés à la relecture :\n" + manque[:1500])
     p = _nouveau(APPS, name)
-    html, bilan = finition(html, name, p.stem)
+    html, bilan = finition(html, name, p.stem, regarder=time.time() - t0 < 150)      # IA lentes : pas de second tour, l'attente deviendrait pénible
     p.write_text(html, encoding="utf-8")
     return f"Appli créée : {p} ({max(1, len(html) // 1024)} Ko). {bilan} Pour la changer : creation_edit."
 

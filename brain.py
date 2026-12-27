@@ -518,6 +518,10 @@ def _exec(st, c):
     no = invented(st, c)
     if no:
         return no
+    if c["name"] == "creation_edit":      # « crée une appli… » modifiait l'ancienne appli du même sujet (27/12)
+        q = next((_plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", m["content"])) for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
+        if re.match(r"\W*(?:peux-tu |tu peux |jarvis,? )*(?:me )?(?:cree|creer|fais|fabrique|construis|code|genere|developpe)(?:-moi| moi)? (?:une?|le|la) (?:nouvelle? |petite? |vraie? )*(?:appli|application|jeu|outil|site|page|quiz|calculateur|simulateur)", q):
+            return "Refusé : l'utilisateur demande une NOUVELLE création. Appelle create_app (ou create_webpage) maintenant, sans toucher à l'ancienne."
     if c["name"] == "create_document" and isinstance(c["args"], dict):      # budget en « CHF » alors qu'il vit en France
         q = _plain(" ".join(m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str)))
         if not re.search(r"chf|franc|suisse|geneve|lausanne|sion", q):
