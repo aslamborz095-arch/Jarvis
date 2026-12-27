@@ -280,6 +280,9 @@ def _suite(q):
     return bool(re.match(r"et\b", q)) or len(q) < 70 and bool(re.search(r"\b(?:il|elle|ils|elles) (?:est|sont|a|ont|dure|coute|vaut|faut-il|marche)\b|\b(?:celui|celle|ceux)-(?:ci|la)\b|(?:est|sont|dure|coute|vaut)-(?:il|elle|ils|elles)\b", q)) and not re.search(r"\b(?:heure|temps|jour) est-il\b|\bil (?:faut|y a)\b", q) and len(re.findall(r"\b(?!combien|temps|quelle|quels|comment|quand)[a-z]{5,}", q)) <= 1
 
 
+ACHAT = re.compile(r"^(?:quel(?:le)?s? .{3,70}\b(?:choisir|acheter|prendre|conseilles?-tu|me conseilles?)\b|quel(?:le)?s? (?:est|sont) (?:le|la|les) meilleure?s? (?!moment|facon|maniere|moyen|heure|jour|exercice|position|age|film|serie|livre).{3,80}|(?:tu me )?conseilles?(?:-moi| moi)? une? .{3,70}\b(?:pour|a moins de)\b)")
+
+
 def factuel(message):
     """Question de culture ou de fait précis : l'IA se trompait de mémoire (« 100 km/h sur autoroute en Suisse »)."""
     from toolbox import plain
@@ -288,6 +291,8 @@ def factuel(message):
         return True
     if _suite(q) or re.search(r"\b(?:gros|lourds?|volumineux) (?:fichiers?|dossiers?)|prennent? de la place|espace disque|mon disque\b", q):
         return False
+    if ACHAT.search(q) and not re.search(r"\b(?:prenom|metier|sport|nom|titre|exercices?|cadeau|menu|repas|tenue|vetement|manteau|couleur|chemin|route)\b", q):
+        return True      # produit à acheter : l'IA citait de mémoire un modèle dépassé (28/12)
     return 12 < len(q) < 160 and bool(FAIT.search(q)) and not PERSO.search(q) and not re.search(r"\d.*\d.*\d.*\d", re.sub(r"\b(?:1[5-9]\d\d|20[0-3]\d)\b", "", q))      # une année n'est pas un calcul
 
 
@@ -308,7 +313,7 @@ def faits(message, budget=6):
     cle = "f:" + plain(q)
     if cle in CACHE and time.time() - CACHE[cle][0] < 3600:
         return CACHE[cle][1]
-    if re.search(r"\bderni(?:er|ere|ers|eres)\b|\bactuel|en ce moment|record|en titre|cette annee", cle) and not re.search(r"\b(?:19|20)\d\d\b", cle):
+    if re.search(r"\bderni(?:er|ere|ers|eres)\b|\bactuel|en ce moment|record|en titre|cette annee|\b(?:choisir|acheter)\b|\bmeilleure?s?\b|\bconseille", cle) and not re.search(r"\b(?:19|20)\d\d\b", cle):
         q += time.strftime(" %Y")      # « la dernière Coupe du monde » : l'IA répondait 2022
     q = re.sub(r"\b[Mm]ondial de foot(?:ball)?\b", "Coupe du monde de football", q)
     ex = ThreadPoolExecutor(2)

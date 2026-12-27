@@ -451,6 +451,11 @@ def _dimanche(m):
     return pratique.dimanche(proactive.CITY)
 
 
+def _chrono(m):
+    import chrono
+    return chrono.lance(m.string)
+
+
 def _placement(m):
     import pratique
     q = m.string
@@ -948,6 +953,9 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\b(?:renforcer|muscler|exercices?|travailler)\b)(?=.*\b(?:le|mon|du) (?:cou|nuque)\b|.*\bcervicales\b)(?!.*\b(?:mal|douleur|etirer|etirement|massage|hernie)\b).{12,110}", _relu("cou")),
     (r"(?=.*\bmain courante\b)(?=.*\b(?:comment|remplir|rediger|ecrire|tenir|exemple|modele)\b)(?!.*\b(?:police|commissariat|gendarmerie|deposer|porter|plainte|application|appli)\b).{12,110}", _relu("main_courante")),
     (r"(?=.*\b(?:releve|remplacant)\b)(?=.*\b(?:collegue|agent|personne)\b)(?=.*\b(?:pas|absent\w*|retard)\b)(?!.*\b(?:mail|message|ecris|redige)\b).{12,120}", _relu("releve")),
+    (r"(?:(?:lance|mets|demarre|affiche|fais|prepare|ouvre|cree|donne)(?:-moi| moi)? )?(?:une? |le |mon )?(?:chrono(?:metre)?|minuteur|timer)\b(?=.*(?:rounds?|reprises?|series?|tours?|tabata| x |\d ?x ?\d)).{0,110}", _chrono),
+    (r"(?:(?:lance|mets|demarre|affiche|fais|prepare)(?:-moi| moi)? )?(?:une? |le |mon )?tabata(?: de \d+ (?:tours?|rounds?|series?))?", _chrono),
+    (r"(?:lance|mets|demarre)(?:-moi| moi)? \d+ (?:rounds?|reprises?) de .{4,80}", _chrono),
     (r"(?=.*\bintercoms?\b)(?=.*\b(?:choisir|meilleur|conseil\w*|quel|lequel|recommand\w*|acheter)\b)(?!.*\b(?:[2-9]\d\d|installer|reparer|appairer|connecter|prix)\b).{12,110}", _relu("intercom")),
     (r"(?=.*\b(?:couteau|arme blanche|arme|cutter|machette)\b)(?=.*\b(?:patient|urgences|hopital|menace\w*|agresseur|visiteur)\b)(?=.*\b(?:que faire|quoi faire|comment|reagir|reagis|dois-je|je fais)\b)(?!.*\b(?:film|histoire|chapitre|roman|jeu|port d'arme|loi)\b).{15,130}", _relu("arme")),
     (r"(?=.*\b(?:prouver|preuve|reclamer|recuperer|non payees?|impayees?|pas payees?)\b)(?=.*\bheures?\b)(?=.*\b(?:nuits?|supp\w*|travail|payees?|impayees?)\b)(?!.*\b(?:suisse|mail|lettre|courrier|ecris|redige)\b).{15,130}", _relu("heures")),

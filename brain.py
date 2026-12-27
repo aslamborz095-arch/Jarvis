@@ -425,6 +425,7 @@ GROUPS = {
     "creation": (("document", "word", "pdf", "excel", "powerpoint", "diaporama", "presentation", "rapport", "fiche", "cv",
                   "lettre", "devis", "facture", "planning", "programme", "tableau", "cree un fichier", "fais-moi un", "redige"),
                  lambda n: n in ("create_document", "document_edit")),
+    "chrono": (("chrono", "chronometre", "round", "rounds", "tabata", "minuteur", "intervalle"), lambda n: n == "chrono_rounds"),
     "quiz": (("quiz", "qcm", "interroge", "questionnaire", "entraine-moi", "teste-moi", "revision", "reviser"), lambda n: n == "create_quiz"),
     "graphiques": (("graphique", "graphe", "courbe", "diagramme", "camembert", "histogramme", "evolution de"), lambda n: n == "create_chart"),
     "facturation": (("facture", "factures", "devis", "facturer", "siren", "siret"), lambda n: n in ("facture_create", "facture_profil", "factures_list", "facture_payee")),
@@ -540,7 +541,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -824,7 +825,7 @@ TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 def fichier_cree(out):
     """« C:\\Users\\…\\x.docx. » → une phrase claire."""
     m = re.search(r"(?:créée?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
-    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz)", out):
+    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono)", out):
         return None
     d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
     v = re.search(r"À compléter : .+", out)
@@ -1090,6 +1091,11 @@ def _meme(a, b):
     return bool(a and b and len(a & b) / len(a | b) >= 0.5)
 
 
+def sans_orphelines(msgs):
+    """Question posée en même temps ailleurs (téléphone et PC), encore sans réponse : l'IA répondait à celle-là (28/12)."""
+    return [m for i, m in enumerate(msgs) if i == len(msgs) - 1 or m["role"] != "user" or msgs[i + 1]["role"] != "user"]
+
+
 def fresh(msgs, message, verifie=False):
     """Retire de l'historique envoyé les anciennes réponses à la même question : l'IA les recopiait."""
     for q, r in zip(msgs[:-1], msgs[1:]):
@@ -1211,7 +1217,7 @@ def _ask(message):
         keep = 30 if backend in ("claude", "ollama") else 12
         # jusqu'à CETTE demande : une autre, posée en même temps, peut avoir ajouté des messages après
         fin = next((i + 1 for i in range(len(HISTORY) - 1, -1, -1) if HISTORY[i] is mine), None)
-        msgs = fresh([dict(m) for m in (HISTORY[:fin][-keep:] if fin else [mine])], message, bool(src or doux or memo))
+        msgs = fresh(sans_orphelines([dict(m) for m in (HISTORY[:fin][-keep:] if fin else [mine])]), message, bool(src or doux or memo))
         if keep == 12:
             msgs = alleger(msgs)
         if lessons:

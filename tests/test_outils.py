@@ -1426,6 +1426,31 @@ def test_quiz_et_scripts():
     assert "aujourd'hui, monsieur" in instant.answer("Raconte-moi ce que tu as fait pour moi aujourd'hui") and ".apercus" not in instant.answer("Raconte-moi ce que tu as fait pour moi aujourd'hui")
 
 
+def test_questions_croisees():
+    import brain, verif
+    u, a = (lambda t: {"role": "user", "content": t}), (lambda t: {"role": "assistant", "content": t})
+    assert [m["content"] for m in brain.sans_orphelines([u("1"), a("r1"), u("chaîne"), u("circuit")])] == ["1", "r1", "circuit"]
+    for q in ("Quel appareil photo choisir pour filmer mes balades à moto ?", "Quelle est la meilleure imprimante 3D pour débuter ?"):
+        assert verif.factuel(q), q
+    for q in ("Quel exercice choisir pour le dos ?", "Quel est le meilleur moment pour dormir ?", "Quelle tenue choisir ce soir ?"):
+        assert not verif.ACHAT.search(q.lower()) or not verif.factuel(q), q
+
+
+def test_chrono():
+    import chrono as c, instant, brain
+    for q, x in (("chrono de 5 rounds de 3 minutes avec 1 minute de repos", (5, 180, 60)), ("tabata", (8, 20, 10)), ("chrono 6 x 45 secondes recup 15 secondes", (6, 45, 15)),
+                 ("chrono 3 rounds de 2 minutes 30 secondes de repos", (3, 120, 30)), ("chrono 4 rounds de 1 minute 30 et 30 secondes de repos", (4, 90, 30)), ("minuteur de 10 minutes", None)):
+        assert c.lit(q) == x, (q, c.lit(q))
+    brain._TLS.cartes = []
+    try:
+        r = instant.answer("Lance un chrono de 5 rounds de 3 minutes avec 1 minute de repos")
+        assert "5 rounds de 3 minutes, 1 minute de repos" in r and brain._TLS.cartes[0]["genre"] == "appli", r
+        assert "8 rounds" in instant.answer("Lance un tabata")
+    finally:
+        brain._TLS.cartes = None
+    assert "round" not in str(instant.answer("Mets un minuteur de 10 minutes") or "")
+
+
 def test_reponses_concretes():
     import verif, instant
     assert "Isométrie" in instant.answer("Quels exercices pour renforcer le cou d'un lutteur ?")
