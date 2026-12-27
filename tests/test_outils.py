@@ -1404,7 +1404,8 @@ def test_retouche_document():
 
 
 def test_reponses_concretes():
-    import verif
+    import verif, instant
+    assert "Isométrie" in instant.answer("Quels exercices pour renforcer le cou d'un lutteur ?")
     for q in ("Comment dormir le jour quand il y a du bruit ?", "Quels exercices pour renforcer le cou d'un lutteur ?", "Résume-moi les étapes pour publier un livre sur Amazon KDP"):
         assert "points numérotés" in verif.memo(q), q
     for q in ("Comment ça va ?", "Comment tu t'appelles ?", "Quelle heure est-il ?", "Comment dit-on merci en russe ?"):
