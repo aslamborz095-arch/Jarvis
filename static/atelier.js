@@ -15,14 +15,14 @@ async function call(path, opts = {}) {
 // ---------- Scène ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $("v"), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.setClearColor(0x010409);
+renderer.setClearColor(0x03080d);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
 camera.position.set(0, 1.1, 9); camera.lookAt(0, 0, 0);
-const grid = new THREE.GridHelper(30, 30, 0x35e0ff, 0x35e0ff);
+const grid = new THREE.GridHelper(30, 30, 0x4fcfff, 0x4fcfff);
 grid.material.transparent = true; grid.material.opacity = 0.14; grid.position.y = -2.3; scene.add(grid);
 const holo = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-  uniforms: { t: { value: 0 }, c: { value: new THREE.Color(0x35e0ff) } },
+  uniforms: { t: { value: 0 }, c: { value: new THREE.Color(0x4fcfff) } },
   vertexShader: `varying vec3 n; varying vec3 v; varying float y;
     void main(){ vec4 w = modelMatrix*vec4(position,1.); y = w.y; vec4 m = viewMatrix*w; v = normalize(-m.xyz); n = normalize(normalMatrix*normal); gl_Position = projectionMatrix*m; }`,
   fragmentShader: `varying vec3 n; varying vec3 v; varying float y; uniform float t; uniform vec3 c;

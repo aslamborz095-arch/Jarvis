@@ -436,6 +436,11 @@ def _moto_temps(m):
     return f"{c} {r}" if c else None
 
 
+def _sorties(m):
+    import pratique
+    return pratique.cinema_semaine()
+
+
 def _habitants(m):
     import pratique
     v = next(x for x in m.groups() if x)
@@ -919,6 +924,10 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\b(?:contester|contestation)\b)(?=.*\b(?:amendes?|pv|contraventions?)\b)(?=.*\b(?:delais?|combien de temps|combien de jours|jusqu'a quand|temps)\b)(?!.*\b(?:suisse|sncf|ratp|train|bus|metro|tram)\b).{12,110}", _relu("contester")),
     (r"(?=.*\beau\b)(?=.*\breservoir\b)(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?!.*(?:refroidissement|prix|liquide)).{12,110}", _relu("eau")),
     (r"(?=.*(?:assurance[ -]maladie|lamal|caisse[ -]maladie))(?=.*\b(?:suisse|vaud|lausanne)\b)(?=.*\b(?:combien|coute|cout|prix|primes?|tarifs?)\b)(?!.*\b(?:frontaliers?|enfants?|subsides?|geneve|valais|moins cher\w*|comparer?)\b).{15,120}", _relu("lamal")),
+    (r"(?=.*\b(?:films?|cinema|cine)\b)(?=.*\b(?:sort\w*|nouveaut\w*)\b)(?=.*\b(?:semaine|mercredi|en ce moment|cinema)\b)(?!.*\b(?:prochaine?|date|netflix|streaming|quand|ce soir)\b).{10,80}", _sorties),
+    (r"(?=.*\b(?:permis|passerelle|passer)\b)(?=.*\ba2\b)(?=.*\b(?:permis (?:moto )?a|au a|vers (?:le )?a|en a)\b)(?!.*\b(?:suisse|a1|b)\b).{10,120}", _relu("passerelle")),
+    (r"(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?=.*\b(?:demarr\w*|allum\w*)\b)(?=.*\b(?:froid|hiver|gel|gele)\b)(?!.*\b(?:voiture|acheter)\b).{12,120}", _relu("froid")),
+    (r"(?=.*\b(?:renforcer|ameliorer|travailler|muscler|exercices?)\b)(?=.*\b(?:la prise|ma prise|grip|la poigne|ma poigne|avant-bras)\b)(?!.*\b(?:masse|electrique|poids)\b).{12,110}", _relu("prise")),
     (r"combien (?:d'habitants?|y a-t-il d'habitants?|il y a d'habitants?|de personnes habitent)(?: y a-t-il| il y a| compte)? (?:a |au |aux )?([a-z][a-z' -]{1,35})|(?:quelle est |donne(?:-moi| moi)? )?(?:la )?(?:population|nombre d'habitants) (?:de |d'|du |a )(?:la ville de )?([a-z][a-z' -]{1,35})", _habitants),
     (r"(?=.*\b(?:calculer|estimer|mesurer|connaitre|formule)\b)(?=.*\b(?:masse grasse|masse graisseuse|taux de graisse)\b)(?!.*\d).{12,90}", _relu("graisse")),
     (r"(?=.*\b(?:magasins?|commerces?|supermarches?|centres? commercia\w+)\b)(?=.*\bouverts?\b)(?=.*\bdimanche\b)(?!.*(?:suisse|geneve|lausanne|loi|code du travail)).{15,110}", _dimanche),

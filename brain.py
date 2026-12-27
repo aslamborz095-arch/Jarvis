@@ -275,6 +275,7 @@ REGLES = [
     ({"mission_start", "routine_add"}, "Objectif long en plusieurs étapes : mission_start (tu le mènes seul en arrière-plan) ; tâche récurrente (« chaque lundi à 8 h… ») : routine_add. "),
     ({"project_note", "project_recall"}, "Tu gardes le fil des projets : project_note pour toute décision ou avancée, project_recall pour reprendre un projet. "),
     ({"generate_image", "create_webpage", "create_app"}, "Tu crées des images (generate_image), des pages web (create_webpage) et de vraies applis ou jeux (create_app). Elles s'affichent seules à l'écran : dis en une phrase ce que tu as fait, sans recopier le chemin. "
+     "Affiche, flyer, logo, carte, publication avec du texte : create_visual (generate_image écrit mal les mots). Diaporama : create_presentation. "
      "Changer une création existante : creation_edit, jamais une nouvelle page. "),
     ({"deep_research"}, "Comparatif ou recherche sérieuse : deep_research (sources citées) plutôt qu'une simple recherche. "),
     ({"python_run"}, "Pour tout calcul, analyse de données ou graphique, utilise python_run (ne calcule pas de tête). "),
@@ -413,8 +414,9 @@ GROUPS = {
                   lambda n: n == "deep_research"),
     "creatif": (("dessine", "genere une image", "cree une image", "illustration", "visuel", "affiche", "logo", "fond d'ecran",
                  "miniature", "site", "page web", "landing", "html", "vitrine", "appli", "application", "jeu", "outil", "calculateur", "simulateur", "quiz", "tableau de bord", "minuteur", "tracker",
-                 "suivi", "carte mentale", "frise", "la page", "ma page", "creation", "bouton", "version precedente"),
-                lambda n: n in ("generate_image", "create_webpage", "create_app", "creation_edit", "creation_undo", "creations_list")),
+                 "suivi", "carte mentale", "frise", "la page", "ma page", "creation", "bouton", "version precedente", "flyer", "prospectus", "carte de visite", "banniere", "invitation", "poster", "publication", "story"),
+                lambda n: n in ("generate_image", "create_webpage", "create_app", "creation_edit", "creation_undo", "creations_list", "create_visual")),
+    "presentation": (("presentation", "powerpoint", "pptx", "diapo", "slide", "expose", "pitch"), lambda n: n == "create_presentation"),
     "image": (("image", "photo", "capture", "scan", "ticket", "facture", "document scanne"),
               lambda n: n == "image_look"),
     "atelier": (("calcul", "combien", "moyenne", "pourcentage", "statisti", "graphique", "courbe", "diagramme", "donnees",
@@ -437,7 +439,7 @@ def _plain(s):
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
 
 
-RETOUCHE = re.compile(r"\b(?:cette|ma|mon|l'|la|le|ce) ?(?:derniere? |nouvelle? )?(?:appli\w*|page|jeu|site|creation)\b")
+RETOUCHE = re.compile(r"\b(?:cette|ma|mon|l'|la|le|ce) ?(?:derniere? |nouvelle? )?(?:appli\w*|page|jeu|site|creation|affiche|flyer|logo|visuel|banniere|miniature|carte de visite)\b")
 CHANGE = re.compile(r"\b(?:ajoute\w*|change\w*|modifi\w*|corrig\w*|renomm\w*|remplac\w*|enlev\w*|retir\w*|supprim\w*|mets|mettre|agrandi\w*|reduis|deplac\w*|traduis|ameliore\w*|annule\w*)\b")
 
 
@@ -506,7 +508,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit"}
+CREE = {"create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -783,7 +785,7 @@ TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 def fichier_cree(out):
     """« C:\\Users\\…\\x.docx. » → une phrase claire."""
     m = re.search(r"(?:créée?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
-    if not m or not re.match(r"(?:Document|Image|QR code|Page)", out):
+    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation)", out):
         return None
     d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
     v = re.search(r"À compléter : .+", out)

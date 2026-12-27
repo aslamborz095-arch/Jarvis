@@ -85,7 +85,8 @@ addEventListener('unhandledrejection',e=>n('promesse : '+((e.reason&&e.reason.me
 const ce=console.error;console.error=(...a)=>{n(a.join(' '));ce(...a)};
 window.alert=()=>{};window.confirm=()=>true;window.prompt=()=>'1';window.open=()=>null;window.print=()=>{};
 addEventListener('load',()=>setTimeout(()=>{const d=document.documentElement,large=()=>d.scrollWidth-innerWidth;
-const r={debord:large(),texte:(document.body.innerText||'').trim().length,dessin:document.querySelectorAll('canvas,svg').length,clics:0,coupable:'',ecrase:'',large:innerWidth};
+const r={debord:large(),texte:(document.body.innerText||'').trim().length,dessin:document.querySelectorAll('canvas,svg').length,clics:0,coupable:'',ecrase:'',coupe:'',large:innerWidth};
+for(const e of document.querySelectorAll('body *')){const x=[...e.childNodes].filter(y=>y.nodeType===3).map(y=>y.data.trim()).join('');if(x.length<3||e.closest('script,style,defs'))continue;const b=e.getBoundingClientRect();if(b.width&&(b.right>innerWidth+3||b.bottom>innerHeight+3||b.left<-3||b.top<-3)){r.coupe=x.slice(0,50);break}}
 for(const e of document.querySelectorAll('body *')){const x=[...e.childNodes].filter(y=>y.nodeType===3).map(y=>y.data.trim()).join('');if(x.length<9||e.closest('script,style,svg'))continue;const b=e.getBoundingClientRect();if(b.width>0&&b.width<34&&b.height>90){r.ecrase=x.slice(0,40);break}}
 if(r.debord>4)for(const e of document.querySelectorAll('body *')){const b=e.getBoundingClientRect();if(b.right>innerWidth+4&&b.width>40){r.coupable=(e.tagName+(e.id?'#'+e.id:'')+(e.classList[0]?'.'+e.classList[0]:'')).toLowerCase();break}}
 for(const i of document.querySelectorAll('input:not([type=file]):not([type=checkbox]):not([type=radio]),textarea')){try{i.value=i.type==='date'?'2026-12-27':i.type==='time'?'12:00':i.type==='color'?'#335577':/number|range/.test(i.type)?'12':'Essai';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}catch(x){}}
@@ -192,7 +193,7 @@ def _ouvre(nav, dossier, *args, limite=45):
         raise
 
 
-def essai(html, capture=None):
+def essai(html, capture=None, tailles=((390, 844), (1100, 844)), fixe=False):
     """Ouvre la page (largeur téléphone), clique partout. Renvoie la liste des défauts, ou None si aucun navigateur. capture : image PNG (1280 px de large)."""
     nav = navigateur()
     if not nav:
@@ -201,9 +202,9 @@ def essai(html, capture=None):
     try:
         sonde = re.sub(r"(?i)(<head[^>]*>)", lambda m: m.group(1) + SONDE, html, count=1) if re.search(r"(?i)<head", html) else SONDE + html
         cadre = ("<!DOCTYPE html><meta charset=utf-8><pre id=rapport>rien</pre><script>const R=[];addEventListener('message',e=>{if(e.data&&e.data.sonde){R.push(e.data.sonde);document.getElementById('rapport').textContent=JSON.stringify(R)}})</script>"
-                 + "".join(f'<iframe style="width:{l}px;height:844px;border:0" srcdoc="{_h.escape(sonde, quote=True)}"></iframe>' for l in (390, 1100)))      # téléphone et ordinateur
+                 + "".join(f'<iframe style="width:{l}px;height:{h}px;border:0" srcdoc="{_h.escape(sonde, quote=True)}"></iframe>' for l, h in tailles))      # téléphone et ordinateur
         (d / "essai.html").write_text(cadre, encoding="utf-8")
-        dom = _ouvre(nav, d, "--window-size=1000,1000", "--virtual-time-budget=9000", "--dump-dom", (d / "essai.html").as_uri())
+        dom = _ouvre(nav, d, f"--window-size={max(1000, tailles[-1][0])},1000", "--virtual-time-budget=9000", "--dump-dom", (d / "essai.html").as_uri())
         m = re.search(r'(?s)<pre id="?rapport"?>(.*?)</pre>', dom)
         r = json.loads(_h.unescape(m.group(1))) if m and m.group(1).strip().startswith("[") else None
         out = []
@@ -216,6 +217,8 @@ def essai(html, capture=None):
                 out += ["erreur JavaScript : " + x for x in r.get("erreurs", [])]
                 if r["debord"] > 4:
                     out.append(f"{ou} la page déborde de {r['debord']} px en largeur" + (f", à cause de {r['coupable']}" if r["coupable"] else ""))
+                if fixe and r["coupe"]:
+                    out.append(f"un texte sort de la zone visible : « {r['coupe']} »")
                 if r["ecrase"]:
                     out.append(f"{ou} un texte est écrasé, une lettre par ligne : « {r['ecrase']} »")
                 if r["texte"] < 40 and not r["dessin"]:
@@ -347,7 +350,13 @@ def liste(limite=200):
             if c:
                 s = f.stat()
                 out.append({**c, "date": s.st_mtime, "taille": s.st_size})
-    return sorted(out, key=lambda x: -x["date"])[:limite]
+    return sorted(_sans_double(out), key=lambda x: -x["date"])[:limite]
+
+
+def _sans_double(l):
+    """Le PDF d'impression d'un visuel ne compte pas à part."""
+    im = {(c["dossier"], pathlib.Path(c["nom"]).stem) for c in l if c["genre"] == "image"}
+    return [c for c in l if not (c["nom"].endswith(".pdf") and (c["dossier"], pathlib.Path(c["nom"]).stem) in im)]
 
 
 GENRES = {"image": "jpg jpeg png webp gif svg", "video": "mp4 webm mov", "audio": "mp3 wav m4a ogg", "3d": "stl", "document": "pdf docx xlsx pptx md txt csv"}
@@ -386,13 +395,13 @@ def cartes(texte):
             c = None
         if c and c not in out:
             out.append(c)
-    return out[:6]
+    return _sans_double(out)[:6]
 
 
 def trouver(name=""):
     from toolbox import plain
-    fs = [f for d in (APPS, SITES) if d.is_dir() for f in d.glob("*.html")]
-    mots = [w for w in re.findall(r"[a-z0-9]{3,}", plain(name)) if w not in ("page", "site", "appli", "application", "app", "jeu", "derniere", "dernier", "html", "mon", "les", "des")]
+    fs = [f for d in (APPS, SITES, ROOT / ".sources") if d.is_dir() for f in d.glob("*.html")]
+    mots = [w for w in re.findall(r"[a-z0-9]{3,}", plain(name)) if w not in ("page", "site", "appli", "application", "app", "jeu", "derniere", "dernier", "affiche", "flyer", "logo", "visuel", "carte", "banniere", "html", "mon", "les", "des")]
     note = lambda f: sum(w in plain(f.stem) for w in mots)
     fs.sort(key=lambda f: (note(f), f.stat().st_mtime), reverse=True)
     return fs[0] if fs and (not mots or note(fs[0])) else None
@@ -407,12 +416,18 @@ def creation_edit(changes: str, name: str = ""):
     neuf = _propre(modifier(html, "Applique cette demande de l'utilisateur, sans rien inventer (ni prix, ni avis, ni chiffre) : " + changes))
     if neuf == html:
         return f"Modification impossible sur {p.name} : l'IA n'a rien changé (quota ?). La page est intacte."
-    neuf, bilan = finition(neuf, p.stem, p.stem, regarder=False)
+    if p.parent.name == ".sources":
+        import visuel
+        neuf, bilan = visuel._cadre(neuf, p.stem.rsplit(".", 1)[1]), ""
+    else:
+        neuf, bilan = finition(neuf, p.stem, p.stem, regarder=False)
     VERSIONS.mkdir(parents=True, exist_ok=True)
     (VERSIONS / f"{p.stem}.{time.strftime('%Y%m%d-%H%M%S')}.html").write_text(html, encoding="utf-8")
     for vieux in sorted(VERSIONS.glob(f"{p.stem}.2*.html"))[:-10]:
         vieux.unlink()
     p.write_text(neuf, encoding="utf-8")
+    if p.parent.name == ".sources":
+        return f"Visuel modifié : {visuel.refaire(p)}. L'ancienne version est gardée : creation_undo."
     return f"Page modifiée : {p}. {bilan} L'ancienne version est gardée : creation_undo."
 
 
@@ -423,6 +438,9 @@ def creation_undo(name: str = ""):
         return "Aucune version précédente gardée."
     p.write_text(vs[-1].read_text(encoding="utf-8"), encoding="utf-8")
     vs[-1].unlink()
+    if p.parent.name == ".sources":
+        import visuel
+        return f"Version précédente remise : {visuel.refaire(p)}"
     essai(p.read_text(encoding="utf-8"), APERCUS / f"{p.stem}.png")
     return f"Version précédente remise : {p}"
 
@@ -437,7 +455,7 @@ SPECS = [
     ("create_app", "Crée une vraie application interactive (jeu, outil, calculateur, suivi, minuteur, quiz, tableau de bord, simulateur, carte mentale, frise, graphique interactif…) qui garde ses données, "
      "ouverte et testée avant livraison. brief = tout ce que l'utilisateur a demandé, en détail. Pour une page de présentation : create_webpage.",
      {"type": "object", "properties": {"name": S, "brief": S}, "required": ["name", "brief"]}),
-    ("creation_edit", "Modifie une page ou une appli déjà créée (couleur, texte, fonction en plus, correction) sans la refaire. name vide = la dernière.",
+    ("creation_edit", "Modifie une page, une appli ou un visuel (affiche, logo…) déjà créé (couleur, texte, fonction en plus, correction) sans la refaire. name vide = la dernière.",
      {"type": "object", "properties": {"changes": S, "name": S}, "required": ["changes"]}),
     ("creation_undo", "Annule la dernière modification d'une page ou d'une appli créée. name vide = la dernière.", {"type": "object", "properties": {"name": S}}),
     ("creations_list", "Liste les dernières créations de Jarvis (applis, sites, images, vidéos, documents, 3D).", {"type": "object", "properties": {}}),

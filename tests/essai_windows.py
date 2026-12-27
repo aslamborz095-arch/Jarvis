@@ -236,7 +236,11 @@ def creations():
     r = studio.essai(bon, vue); assert r == [] and vue.stat().st_size > 3000, r
     r = studio.essai(bon.replace("this.textContent=1", "absent()").replace("<h1>", "<h1 style='width:900px'>"))
     assert len(r) == 2 and "absent" in r[0] and "déborde" in r[1], r
-    return "page ouverte, défauts trouvés"
+    import visuel
+    v = pathlib.Path(os.environ.get("TEMP", ".")) / "visuel-essai.png"
+    assert visuel.photo(visuel._cadre("<!DOCTYPE html><html><head></head><body style='background:#c6f04a'><h1 style='font:900 200px Impact'>Été</h1></body></html>", "carte"), "carte", v, v.with_suffix(".pdf")) and v.with_suffix(".pdf").stat().st_size > 1000
+    from PIL import Image; assert Image.open(v).size == (1700, 1100), Image.open(v).size
+    return "page ouverte, défauts trouvés, visuel HD et PDF"
 
 
 ko = 0

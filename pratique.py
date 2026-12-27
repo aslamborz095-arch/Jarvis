@@ -167,7 +167,43 @@ def habitants(ville):
             f"{r['nom']} : {r['population'] / 1e6:.2f} millions d'habitants, commune seule, sans l'agglomération.".replace(".", ",", 1)) + "\nSource : https://geo.api.gouv.fr"
 
 
+def sorties_cine(page):
+    """[(titre, genre)] de la page « sorties de la semaine » d'AlloCiné."""
+    out = []
+    for b in re.split(r'class="card entity-card', page)[1:]:
+        t = re.search(r'class="meta-title-link"[^>]*>(.*?)</a>', b, re.S)
+        if not t:
+            continue
+        i = re.search(r'meta-body-info">(.*?)</div>', b, re.S)
+        g = [x for x in (html.unescape(re.sub(r"<[^>]+>|\s+", " ", x)).strip() for x in re.findall(r">([^<>]{3,30})</(?:span|a)>", i.group(1) if i else "")) if x and not re.search(r"\d|cin[ée]ma|\|", x)]
+        n = html.unescape(re.sub(r"<[^>]+>", "", t.group(1))).strip()
+        if n and n not in [x[0] for x in out]:
+            out.append((n, ", ".join(dict.fromkeys(g))[:40]))
+    return out
+
+
+def cinema_semaine():
+    try:
+        f = sorties_cine(_get("https://www.allocine.fr/film/sorties-semaine/").text)
+    except Exception:
+        f = []
+    if not f:
+        return None
+    j = datetime.date.today()
+    m = j - datetime.timedelta((j.weekday() - 2) % 7)
+    return f"Sorties au cinéma depuis le mercredi {m.day} {MOIS[m.month - 1]} :\n" + "\n".join(f"- {n}" + (f" ({g})" if g else "") for n, g in f[:12]) + "\nSource : https://www.allocine.fr/film/sorties-semaine/"
+
+
 RELU = {
+    "passerelle": "Passer du permis A2 au permis A en France :\n- Condition : 2 ans de permis A2.\n- Formation de 7 heures en moto-école, sur une journée : théorie, plateau, circulation.\n- Aucun examen, pas de code à repasser.\n"
+                  "- Prix courant : 250 à 400 €, jusqu'à 500 € à Paris.\n- Ensuite : demande en ligne du nouveau permis (ANTS), avec l'attestation.\n- La formation peut se faire dans les 3 mois avant la date des 2 ans.\nSource : https://www.service-public.gouv.fr/particuliers/vosdroits/F31119",
+    "froid": "Moto qui ne démarre pas par temps froid (450SR, injection) :\n1. Point mort, coupe-circuit sur marche, béquille relevée. Contact mis : attendez 3 secondes la pompe à essence.\n"
+             "2. Écoutez le démarreur. Lent ou claquement : batterie faible, cause la plus fréquente. Rechargez-la avec un chargeur moto.\n3. Démarreur vif, moteur muet : essence, fusible ou voyant moteur allumé.\n"
+             "4. Essais de 5 secondes au plus, 30 secondes de repos entre deux. Ne touchez pas à l'accélérateur.\n5. Toujours rien après cinq essais : arrêtez, sinon la batterie se vide. Atelier, surtout si la moto est sous garantie.\n"
+             "N'essayez pas de démarrer moteur ou batterie chauffés à la flamme ou au décapeur.",
+    "prise": "Renforcer la prise (grip) pour la lutte, 2 à 3 fois par semaine, en fin de séance :\n- Suspension à la barre : 4 × 30 à 45 s, repos 60 s.\n- Tractions avec une serviette ou un kimono sur la barre : 4 × 5 à 8, repos 90 s.\n"
+             "- Marche du fermier, haltères lourds : 4 × 30 m, repos 90 s.\n- Pincement de disques, bouts des doigts : 3 × 20 s par main.\n- Combat de mains avec partenaire (poignet, nuque) : 4 × 1 min.\n"
+             "- Extension des doigts avec un élastique : 2 × 20, pour protéger les coudes.\nDouleur au coude ou au poignet : réduisez de moitié. Laissez 48 h entre deux séances lourdes.",
     "lamal": "Assurance maladie de base en Suisse, 2027, adulte :\n- Moyenne suisse : 487,60 francs par mois.\n- Canton de Vaud : environ 545 francs (calculé d'après la hausse annoncée de 16,90 francs, soit 3,2 %).\n- 19 à 25 ans : 338,80 francs en moyenne.\n"
              "Le prix change selon l'assureur, la commune et la franchise (300 à 2 500 francs) : franchise haute, prime plus basse.\n- Après votre installation : 3 mois pour vous affilier.\n- Frontalier habitant en France : autres tarifs.\n"
              "Comparateur officiel : https://www.priminfo.admin.ch\nSource : https://www.bag.admin.ch/fr/newnsb/BfuGvedj0OOX",

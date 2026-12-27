@@ -1419,6 +1419,36 @@ def test_page_isolee():
         server.auth = anc; f.unlink(); server._memo("Applis", f.name).unlink(missing_ok=True)
 
 
+def test_diapos_et_visuels():
+    import json, pathlib, creator, diapo as d, docmaker, visuel as v, studio as s, instant, pratique, verif, brain, tools
+    from pptx import Presentation
+    p = docmaker._pptx("Essai diapos", docmaker.parse("## Trois idées\n- Un : le début\n- Deux : le milieu\n" + "\n".join(f"- Ligne {i}" for i in range(9)) + "\n\n## Prix\n| a | b |\n|---|---|\n| x | 12 € |"))
+    pr = Presentation(p); txt = " ".join(x.text_frame.text for sl in pr.slides for x in sl.shapes if x.has_text_frame)
+    assert "Ligne 8" in txt and "le milieu" in txt and any(x.has_table for sl in pr.slides for x in sl.shapes) and all(sl.shapes.title is not None and sl.shapes.title.text for sl in pr.slides), txt      # avant : coupé à dix lignes
+    p.unlink()
+    anc, anc_f = creator._llm, creator._faits
+    creator._faits = lambda q="": ""
+    creator._llm = lambda *a: "Voici : " + json.dumps({"theme": "nuit", "diapos": [{"genre": "titre", "titre": "Bilan"}, {"genre": "graphique", "titre": "En hausse", "type": "barres", "unite": "€", "noms": ["a", "b"], "valeurs": [10, "20,5"], "notes": "Dire que ça monte."},
+        {"genre": "chiffres", "titre": "Deux", "chiffres": [{"v": "[tarif]", "d": "x"}]}, {"genre": "inconnu", "titre": "Rien"}]})
+    try:
+        r = d.create_presentation("Bilan essai", "ventes"); assert "4 diapos" in r and "tarif" in r, r
+        f = pathlib.Path(r.split(" : ", 1)[1].split(".pptx")[0] + ".pptx"); sl = Presentation(f).slides
+        assert any(x.has_chart for x in sl[1].shapes) and "monte" in sl[1].notes_slide.notes_text_frame.text; f.unlink()
+        creator._llm = lambda *a: "désolé"; assert "impossible" in d.create_presentation("x", "y")
+    finally: creator._llm, creator._faits = anc, anc_f
+    assert v._genre("Carte de visite") == "carte" and v._genre("post Instagram") == "publication" and v._genre("poster") == "affiche" and v._genre("miniature YouTube") == "miniature" and v._genre("") == "affiche"
+    h = v._cadre("<html><head></head><body><script>1</script>x</body></html>", "logo"); assert "<script" not in h and "1000px" in h and v._cadre(h, "logo") == h
+    n = lambda q: {x[0] for x in brain.select_tools([{"role": "user", "content": q}])}
+    assert "create_visual" in n("Fais-moi un flyer pour mes cours de lutte") and "create_presentation" in n("Prépare une présentation PowerPoint sur le SSIAP")
+    for q, m in (("Quels exercices pour renforcer la prise en lutte ?", "fermier"), ("Que faire si ma moto refuse de démarrer par temps froid ?", "batterie faible"), ("Combien coûte un permis moto A en passant depuis le A2 ?", "Aucun examen")):
+        assert m in (instant.answer(q) or ""), q
+    anc = pratique._get
+    class R: text = '<div class="card entity-card x"><a class="meta-title-link" href="/f">L&#039;Orage</a><div class="meta-body-item meta-body-info"><span class="date">23 décembre 2026</span><span>Drame</span></div></div>'
+    pratique._get = lambda u, **k: R
+    try: assert "- L'Orage (Drame)" in instant.answer("Quels films sortent au cinéma cette semaine ?")
+    finally: pratique._get = anc
+
+
 def test_recherche_rapide():
     import sys, types, time, verif, research
     vu = []

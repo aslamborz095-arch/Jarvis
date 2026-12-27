@@ -213,37 +213,8 @@ def _num(c):
 
 
 def _pptx(title, blocks):
-    from pptx import Presentation
-    from pptx.util import Pt
-    pr = Presentation()
-    s = pr.slides.add_slide(pr.slide_layouts[0])
-    s.shapes.title.text = title
-    slides, cur = [], None
-    for k, v in blocks:
-        if k in ("h1", "h2") or k == "page" or cur is None:
-            cur = {"title": v if k in ("h1", "h2") else "", "lines": []}
-            slides.append(cur)
-            if k in ("h1", "h2", "page"):
-                continue
-        if k in ("ul", "ol"):
-            cur["lines"] += v
-        elif k in ("p", "h3"):
-            cur["lines"].append(v)
-        elif k == "table":
-            cur["lines"] += [" | ".join(r) for r in v]
-    for sl in slides:
-        if not sl["title"] and not sl["lines"]:
-            continue
-        x = pr.slides.add_slide(pr.slide_layouts[1])
-        x.shapes.title.text = sl["title"]
-        tf = x.placeholders[1].text_frame
-        for i, line in enumerate(sl["lines"][:10]):
-            para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-            para.text = line.replace("**", "")
-            para.font.size = Pt(20 if len(sl["lines"]) <= 6 else 16)
-    p = _out(title, "pptx")
-    pr.save(p)
-    return p
+    import diapo
+    return diapo.rendu(title, diapo.depuis_blocs(title, blocks))
 
 
 def create_document(title: str, content: str, format: str = "docx"):
