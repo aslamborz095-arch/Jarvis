@@ -117,6 +117,11 @@ MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|pro
 
 
 MEMOS += [
+    (re.compile(r"(?=.*\b(?:planning|emploi du temps|semaine type|organise)\b)(?=.*\b(?:nuits?|gardes?)\b)"),
+     "Planning avec nuits de travail : jours en français, une ligne par jour du lundi au dimanche. Après une nuit, sommeil de 7 h 30 à 14 h environ. Jamais d'entraînement juste après une nuit ni juste avant de prendre le poste : "
+     "place les séances en fin d'après-midi un jour de repos, ou vers 16 h entre deux nuits. Regroupe les nuits et garde au moins un jour entier de repos. N'invente pas les horaires de travail : écris « horaires à confirmer » s'ils ne sont pas donnés."),
+    (re.compile(r"(?=.*\b(?:message|texto|sms|mot|carte)\b)(?=.*\b(?:anniversaire|mere|maman|pere|papa|copine|frere|soeur|ami|amie|voeux|bonne annee|feliciter|remercier)\b)(?!.*\bmail\b)"),
+     "Message personnel : 2 à 4 phrases simples et chaleureuses, prêtes à envoyer. Pas d'« Objet », pas de nom de famille en signature (prénom seul ou rien), aucun détail de sa vie qu'il n'a pas demandé d'y mettre, pas de grandes formules."),
     (re.compile(r"(?=.*ssiap)(?=.*(?:recycl|revis|programme|plan|prepar))"),
      "Contenu réel du recyclage SSIAP 1 (14 h, arrêté du 2 mai 2005) : prévention et évolution de la réglementation, accessibilité du public (5 h) ; moyens de secours, extincteurs, SSI (3 h) ; "
      "mises en situation : début d'incendie, fumées, évacuation, prise en charge d'une victime (6 h). Il faut aussi un secourisme à jour et 1 607 heures d'activité sur 36 mois. N'ajoute ni code du travail ni épreuve inventée."),

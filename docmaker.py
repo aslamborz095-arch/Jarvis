@@ -5,10 +5,16 @@ Le contenu s'écrit en Markdown simple :
   « --- » = nouvelle page (Word/PDF) ou nouvelle diapo (PowerPoint).
 Excel : chaque tableau Markdown devient une feuille (« ## Nom » juste avant = nom de la feuille) ; sinon une ligne par ligne.
 """
+import glob, json, threading
 import re, uuid, pathlib, datetime
 
 
+_CIBLE = [None]      # retouche : on réécrit le même fichier au lieu d'en créer un autre
+
+
 def _out(title, ext):
+    if _CIBLE[0]:
+        return _CIBLE[0]
     d = pathlib.Path.home() / "Documents" / "Jarvis"
     d.mkdir(parents=True, exist_ok=True)
     name = re.sub(r'[<>:"/\\|?*\n\r\t]+', " ", title).strip()[:80] or "Document Jarvis"
@@ -83,6 +89,23 @@ def _runs(par, text):
 
 ACCENT = "1F5F52"
 LETTRE = re.compile(r"(?i)(lettre|courrier)\b")
+
+
+def _totaux(blocks):
+    """Ligne « Total » laissée vide par l'IA : la somme est calculée ici."""
+    for k, v in blocks:
+        if k != "table" or len(v) < 4 or not re.match(r"(?i)\W*total", v[-1][0] if v[-1] else ""):
+            continue
+        for j in range(1, len(v[0])):
+            if j < len(v[-1]) and v[-1][j].strip():
+                continue
+            u = [re.fullmatch(r"\**\s*(-?[\d\s]*\d(?:[,.]\d+)?)\s*(€|CHF|kg|km|h|min)?\s*\**", r[j].strip()) if j < len(r) else None for r in v[1:-1]]
+            if not all(u) or len({m[2] for m in u}) > 1 or not u[0][2]:
+                continue
+            x = sum(float(re.sub(r"\s", "", m[1]).replace(",", ".")) for m in u)
+            v[-1] += [""] * (j + 1 - len(v[-1]))
+            v[-1][j] = (f"{x:,.0f}" if abs(x - round(x)) < 0.005 else f"{x:,.2f}").replace(",", " ").replace(".", ",") + f" {u[0][2]}"
+    return blocks
 
 
 def _droite(t):
@@ -224,6 +247,9 @@ def en_html(title, blocks, papier=True):
             dr = [len(v) > 1 and all(_droite(r[j]) or not r[j].strip() for r in v[1:] if j < len(r)) for j in range(nc)]
             li = lambda r, b: f"<tr{' class=tot' if re.match(r'(?i)[^a-z]*total', r[0] if r else '') else ''}>" + "".join(f"<{b}{' class=n' if dr[j] or _droite(c) else ''}>{t(c)}</{b}>" for j, c in enumerate(r + [""] * (nc - len(r)))) + "</tr>"
             out.append(f"<table><thead>{li(v[0], 'th')}</thead><tbody>" + "".join(li(r, "td") for r in v[1:]) + "</tbody></table>")
+        elif k == "bars" and v[1]:
+            haut = max(abs(x) for _, x, _ in v[1]) or 1
+            out.append(f"<h3>{t(v[0])}</h3><div class=g>" + "".join(f"<span>{t(n)}</span><i><b style='width:{max(0, x) / haut * 100:.1f}%'></b></i><span class=n>{t(e)}</span>" for n, x, e in v[1]) + "</div>")
         elif k == "page":
             out.append("<div class=saut></div>")
     ecran = "@media screen{body{background:#0a1218;padding:18px}main{max-width:820px;margin:auto;background:#fff;padding:7% 8%;border-radius:8px}.saut{border-top:1px dashed #c9d2ce;margin:28px 0}}"
@@ -232,7 +258,7 @@ def en_html(title, blocks, papier=True):
 @page{{size:A4;margin:21mm 21mm 20mm;{pages}}}*{{box-sizing:border-box}}html{{scrollbar-width:thin;scrollbar-color:#3a5563 #0a1218}}body{{margin:0;color:#1b2422;font:10.8pt/1.5 "Segoe UI",Calibri,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow-wrap:break-word}}{ecran}
 h1,h2,h3{{line-height:1.22;break-after:avoid;text-wrap:balance}}.titre{{font-size:25pt;font-weight:650;letter-spacing:-.01em;margin:0 0 16pt;padding-bottom:12pt;border-bottom:2.5pt solid #{ACCENT};color:#1b2422}}h1{{font-size:17pt;color:#{ACCENT};margin:22pt 0 6pt}}h2{{font-size:13.5pt;color:#{ACCENT};margin:17pt 0 5pt}}h3{{font-size:11.3pt;margin:12pt 0 3pt}}
 p{{margin:0 0 7.5pt;orphans:3;widows:3}}.s{{margin:0}}.l{{margin-bottom:13pt}}ul,ol{{margin:0 0 9pt;padding-left:17pt}}li{{margin-bottom:3.5pt;break-inside:avoid}}li::marker{{color:#{ACCENT};font-weight:600}}a{{color:#{ACCENT}}}
-table{{width:100%;border-collapse:collapse;margin:6pt 0 13pt;font-size:10pt;font-variant-numeric:tabular-nums}}thead{{display:table-header-group}}tr{{break-inside:avoid}}th{{background:#{ACCENT};color:#fff;font-weight:600;text-align:left}}td,th{{padding:5.5pt 8pt;border-bottom:.6pt solid #d5dcd8;vertical-align:top}}.n{{text-align:right;white-space:nowrap}}.tot td{{font-weight:650;border-top:1.2pt solid #{ACCENT}}}.saut{{break-after:page}}
+table{{width:100%;border-collapse:collapse;margin:6pt 0 13pt;font-size:10pt;font-variant-numeric:tabular-nums}}thead{{display:table-header-group}}tr{{break-inside:avoid}}th{{background:#{ACCENT};color:#fff;font-weight:600;text-align:left}}td,th{{padding:5.5pt 8pt;border-bottom:.6pt solid #d5dcd8;vertical-align:top}}.n{{text-align:right;white-space:nowrap}}.tot td{{font-weight:650;border-top:1.2pt solid #{ACCENT}}}.saut{{break-after:page}}.g{{display:grid;grid-template-columns:auto 1fr auto;gap:7pt 10pt;align-items:center;font-size:10pt}}.g i{{display:block;height:11pt}}.g b{{display:block;height:100%;background:#{ACCENT};border-radius:0 3pt 3pt 0}}
 </style></head><body><main>{"".join(out)}</main></body></html>"""
 
 
@@ -240,7 +266,7 @@ def _apercu(p, title, blocks):
     try:
         import studio
         studio.APERCUS.mkdir(parents=True, exist_ok=True)
-        (studio.APERCUS / f"{p.stem}.html").write_text(en_html(title, blocks), encoding="utf-8")
+        (studio.APERCUS / f"{p.name}.html").write_text(en_html(title, blocks), encoding="utf-8")
     except Exception as e:
         print(f"[document] aperçu : {type(e).__name__} {e}", flush=True)
 
@@ -369,7 +395,45 @@ def _xlsx(title, blocks):
                 ws.append([it])
     p = _out(title, "xlsx")
     wb.save(p)
+    _apercu(p, title, _feuilles(wb) if any(k == "table" for k, _ in blocks) else blocks)
     return p
+
+
+def _feuilles(wb):
+    """Le classeur tel qu'Excel le montrera : sommes calculées, montants écrits à la française, petit graphique."""
+    out = []
+    def ecrit(x, fmt):
+        if not isinstance(x, (int, float)) or isinstance(x, bool):
+            return str(x if x is not None else "")
+        if "%" in fmt:
+            return f"{x * 100:.1f}".rstrip("0").rstrip(".").replace(".", ",") + " %"
+        u = re.search(r'"([^"]+)"', fmt)
+        dec = 2 if ".00" in fmt else 0 if float(x).is_integer() else 2
+        return f"{x:,.{dec}f}".replace(",", " ").replace(".", ",") + (f" {u[1].strip()}" if u else "")
+    for ws in wb.worksheets:
+        lignes, barres = [], []
+        for r in ws.iter_rows():
+            li = []
+            for c in r:
+                x, m = c.value, re.fullmatch(r"=SUM\(([A-Z]+)(\d+):[A-Z]+(\d+)\)", str(c.value or ""))
+                if m:
+                    x = sum(ws[f"{m[1]}{i}"].value or 0 for i in range(int(m[2]), int(m[3]) + 1))
+                elif str(x or "").startswith("="):
+                    x = "calculé dans Excel"
+                li.append(ecrit(x, c.number_format))
+            lignes.append(li)
+        out += [("h2", ws.title)] if len(wb.worksheets) > 1 else []
+        out.append(("table", lignes))
+        if ws._charts:
+            c = ws._charts[0].anchor
+            col = next((j for j in range(1, ws.max_column + 1) if str(ws.cell(1, j).value or "") == ws._titre_graphique), 0)
+            if col:
+                for i in range(2, ws.max_row + 1):
+                    x = ws.cell(i, col).value
+                    if isinstance(x, (int, float)):
+                        barres.append((str(ws.cell(i, 1).value or ""), x, lignes[i - 1][col - 1]))
+                out.append(("bars", (ws._titre_graphique, barres)))
+    return out
 
 
 def _unite(t):
@@ -401,6 +465,7 @@ def _graphique(ws):
     g.add_data(Reference(ws, min_col=c, min_row=2, max_row=n), titles_from_data=False)
     g.set_categories(Reference(ws, min_col=1, min_row=2, max_row=n))
     g.series[0].graphicalProperties.solidFill = ACCENT
+    ws._titre_graphique = str(ws.cell(1, c).value or "")
     g.x_axis.delete = g.y_axis.delete = False
     g.y_axis.majorGridlines = None
     ws.add_chart(g, f"{ws.cell(1, ws.max_column + 2).column_letter}2")
@@ -446,6 +511,8 @@ def create_document(title: str, content: str, format: str = "docx"):
         mots = lambda x: set(re.findall(r"\w{3,}|\d+", x.lower()))
         if len(mots(title) & mots(blocks[0][1])) >= 0.6 * max(1, len(mots(title))):      # titre répété par l'IA : une seule fois
             blocks[0] = ("h1", title)
+    if f in ("docx", "pdf"):
+        blocks = _totaux(blocks)
     try:
         if f == "docx":
             p = _docx(title, blocks)
@@ -462,14 +529,125 @@ def create_document(title: str, content: str, format: str = "docx"):
             return "Formats possibles : docx (Word), pdf, xlsx (Excel), pptx (PowerPoint), md."
     except ImportError as e:
         return f"Bibliothèque manquante ({e.name}) : elle sera installée à la prochaine mise à jour."
+    if f in ("docx", "pdf", "xlsx"):
+        _source(p, title, content)
     vides = list(dict.fromkeys(x.strip().lower() for x in re.findall(r"\[([^\[\]\n]{3,60})\](?!\()", content) if re.search(r"[a-zà-ÿ]{3}", x)))
     return f"Document créé : {p}" + (". À compléter : " + ", ".join(vides[:8]) + "." if vides else "")
 
 
+def _sources():
+    import studio
+    d = studio.ROOT / ".sources"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _source(p, title, content):
+    """Texte d'origine gardé à côté : une retouche ne repart jamais de zéro."""
+    try:
+        (_sources() / f"{p.name}.json").write_text(json.dumps({"titre": title, "texte": content, "date": p.stat().st_mtime}, ensure_ascii=False), encoding="utf-8")
+    except (OSError, AttributeError) as e:
+        print(f"[document] source : {e}", flush=True)
+
+
+def trouver(name=""):
+    """Dernier document créé ici, ou celui dont le nom ressemble le plus."""
+    from toolbox import plain
+    d = _sources()
+    x = re.search(r"\b(word|docx|excel|xlsx|classeur|pdf)\b", plain(name))
+    ext = {"word": "docx", "excel": "xlsx", "classeur": "xlsx"}.get(x[1], x[1]) if x else ""
+    fs = [(d.parent / s.name[:-5], s) for s in d.glob("*.json") if (d.parent / s.name[:-5]).is_file()]
+    mots = [w for w in re.findall(r"[a-z0-9]{3,}", plain(name)) if w not in ("document", "fichier", "word", "excel", "pdf", "tableau", "docx", "xlsx", "classeur", "dernier", "derniere", "mon", "les", "des")]
+    note = lambda x: sum(w in plain(x[0].stem) for w in mots)
+    fs.sort(key=lambda x: (note(x), bool(ext) and x[0].suffix[1:] == ext, x[1].stat().st_mtime), reverse=True)
+    return fs[0] if fs and (not mots or note(fs[0])) else None
+
+
+MODIF = """Voici un document en Markdown. Modification demandée par l'utilisateur : {q}
+{forme}
+N'invente aucun fait, prix, nom ni date : si une information manque, écris un repère entre crochets, par exemple [montant]. Recalcule les totaux touchés.
+
+DOCUMENT :
+{t}"""
+BLOCS = """Réponds UNIQUEMENT par des blocs de remplacement, un par passage modifié :
+<<<<<<< AVANT
+lignes copiées à l'identique depuis le document (assez long pour être unique)
+=======
+nouvelles lignes
+>>>>>>> APRES
+Ne touche à rien d'autre."""
+
+
+def document_edit(changes: str = "", name: str = "", format: str = ""):
+    """Modifie, convertit ou remet en arrière un document créé par Jarvis."""
+    import shutil, studio, time
+    x = trouver(name)
+    if not x:
+        return "Aucun document de ce nom créé ici. Pour un fichier de l'utilisateur, lis-le (read_file) puis crée une nouvelle version avec create_document."
+    p, src = x
+    s = json.loads(src.read_text(encoding="utf-8"))
+    ext, f = p.suffix[1:], re.sub(r"\W", "", (format or "").lower())
+    f = {"word": "docx", "excel": "xlsx", "": ext}.get(f, f)
+    vs = sorted(studio.VERSIONS.glob(f"{glob.escape(p.name)}.2*.json"))
+    if re.match(r"(?i)\W*(annule|reviens|remets|version pr[ée]c[ée]dente|undo)", changes):
+        if not vs:
+            return "Aucune version précédente gardée pour ce document."
+        v = vs[-1].with_suffix("")      # le fichier gardé porte le même nom, sans .json
+        try:
+            shutil.copyfile(v, p)
+        except PermissionError:
+            return f"{p.name} est ouvert dans un autre logiciel : fermez-le, puis redemandez."
+        s = json.loads(vs[-1].read_text(encoding="utf-8"))
+        _source(p, s["titre"], s["texte"])
+        _apercu(p, s["titre"], parse(s["texte"]))
+        vs[-1].unlink(); v.unlink(missing_ok=True)
+        return f"Document créé : {p}. Version précédente remise."
+    texte = s["texte"]
+    if changes.strip():
+        long = len(texte) > 5000
+        rep = studio._llm(MODIF.format(q=changes, forme=BLOCS if long else "Rends le document ENTIER en Markdown avec ce changement, sans rien perdre du reste, sans commentaire ni balise de code.", t=texte[:60000]), 6000)
+        if long:
+            neuf, n = studio._appliquer(texte, rep)
+            neuf = neuf if n else texte
+        else:
+            neuf = re.sub(r"\A\s*```\w*\n|\n```\s*\Z", "", rep or "").strip()
+            coupe = re.search(r"(?i)supprim|enl[eè]v|retir|raccour|r[ée]sum|r[ée]dui|condens|garde (?:seulement|que)", changes)
+            if len(neuf) < len(texte) * (0.15 if coupe else 0.7):      # réponse tronquée : l'original reste
+                neuf = texte
+        if neuf.strip() == texte.strip():
+            return f"Modification impossible sur {p.name} : l'IA n'a rien changé (quota ?). Le document est intact."
+        texte = neuf
+    elif f == ext:
+        return "Dis quoi changer (changes) ou le format voulu (format)."
+    if f != ext:
+        return create_document(s["titre"], texte, f)
+    if abs(p.stat().st_mtime - s.get("date", 0)) > 3:      # changé à la main depuis : son travail n'est jamais écrasé
+        return create_document(f"{s['titre']} (modifié)", texte, ext) + " Votre fichier d'origine, changé à la main depuis, est resté intact ; vos ajouts n'y sont pas repris."
+    studio.VERSIONS.mkdir(parents=True, exist_ok=True)
+    garde = studio.VERSIONS / f"{p.name}.{time.strftime('%Y%m%d-%H%M%S')}"
+    shutil.copyfile(p, garde)
+    pathlib.Path(f"{garde}.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    for vieux in vs[:-9]:
+        vieux.with_suffix("").unlink(missing_ok=True); vieux.unlink()
+    with _VERROU:
+        _CIBLE[0] = p
+        try:
+            r = create_document(s["titre"], texte, ext)
+        except PermissionError:
+            return f"{p.name} est ouvert dans un autre logiciel : fermez-le, puis redemandez."
+        finally:
+            _CIBLE[0] = None
+    return r.replace("Document créé", "Document créé (modifié)", 1)
+
+
+_VERROU = threading.Lock()
 S = {"type": "string"}
-SPECS = [("create_document", "Crée un vrai document rangé dans Documents\\Jarvis : format docx (Word), pdf, xlsx (Excel), pptx (PowerPoint) ou md. "
+SPECS = [("document_edit", "Modifie un document Word, PDF ou Excel déjà créé par Jarvis (ajouter une ligne, changer un texte, corriger, raccourcir), le convertit (format = docx, pdf, xlsx) "
+          "ou remet la version précédente (changes = annule). name vide = le dernier. Jamais create_document pour une retouche.",
+          {"type": "object", "properties": {"changes": S, "name": S, "format": S}}),
+         ("create_document", "Crée un vrai document rangé dans Documents\\Jarvis : format docx (Word), pdf, xlsx (Excel), pptx (PowerPoint) ou md. "
           "content en Markdown : # titres, - puces, 1. listes, **gras**, tableaux | a | b |, --- = nouvelle page/diapo. "
           "Pour Excel : un tableau Markdown par feuille (## Nom avant le tableau). Ouvre-le ensuite avec open_target si l'utilisateur veut le voir.",
           {"type": "object", "properties": {"title": S, "content": S, "format": S}, "required": ["title", "content"]})]
-FUNCS = {"create_document": create_document}
+FUNCS = {"create_document": create_document, "document_edit": document_edit}
 DANGEROUS = set()

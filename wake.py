@@ -52,7 +52,7 @@ def speak(text):
 _SENT = re.compile(r"^[\s\S]*?[.!?…:](?=\s)|^[\s\S]*?\n")
 _MD = re.compile(r"\*\*|__|`+|^#+\s*|^\s*[-*•]\s+", re.M)
 TOOL_FR = {"web_search": "RECHERCHE WEB", "fetch_url": "LECTURE PAGE", "deep_research": "RECHERCHE", "read_file": "LECTURE FICHIER",
-           "python_run": "CALCUL", "create_document": "DOCUMENT", "generate_image": "IMAGE", "create_webpage": "SITE",
+           "python_run": "CALCUL", "create_document": "DOCUMENT", "document_edit": "RETOUCHE", "generate_image": "IMAGE", "create_webpage": "SITE",
            "memory_search": "MÉMOIRE", "skill_get_weather": "MÉTÉO", "weather_forecast": "MÉTÉO"}
 
 

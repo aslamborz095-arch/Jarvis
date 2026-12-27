@@ -1329,6 +1329,63 @@ def test_fiches_28():
         assert not any(m in str(instant.answer(q) or "") for m in ("Buvez normalement", "cerfa 15776", "896 francs")), q
 
 
+def test_retouche_document():
+    import docmaker as d, studio, brain, openpyxl, docx, time
+    md = "| Poste | Mensuel |\n|---|---|\n| Assurance | 45 € |\n| Essence | 80 € |\n| Entretien | 25,50 € |\n| Total | |"
+    vrai = studio._llm
+    try:
+        d.create_document("Budget essai retouche", md, "xlsx")
+        p = d.trouver("budget essai retouche")[0]
+        assert "150,50 €" in (studio.APERCUS / f"{p.name}.html").read_text(encoding="utf-8") and studio.carte(p)["page"] == f"{p.name}.html"
+        studio._llm = lambda *a: md.replace("| Total", "| Casque | 20 € |\n| Total")
+        r = d.document_edit("ajoute casque 20 €", "budget essai retouche"); assert "modifié" in r and len(list(openpyxl.load_workbook(p).active)) == 6, r
+        r = d.document_edit("", "budget essai retouche", "word"); q = d.trouver("budget essai retouche word")[0]
+        assert q.suffix == ".docx" and "170,50 €" in docx.Document(q).tables[0].rows[-1].cells[1].text, r
+        studio._llm = lambda *a: "Voilà."
+        assert "intact" in d.document_edit("ajoute une ligne", "budget essai retouche excel")
+        assert "précédente remise" in d.document_edit("annule", "budget essai retouche excel") and len(list(openpyxl.load_workbook(p).active)) == 5
+        import os
+        os.utime(p, (time.time() + 60, time.time() + 60)); avant = p.read_bytes()      # changé à la main
+        studio._llm = lambda *a: md.replace("45 €", "50 €")
+        assert "intact" in d.document_edit("assurance à 50 €", "budget essai retouche excel") and p.read_bytes() == avant
+    finally:
+        studio._llm = vrai
+    u = lambda t: [{"role": "user", "content": t}]
+    assert brain.retouche_doc(u("Ajoute une ligne au tableau")) and brain.retouche_doc(u("mets-le en PDF")) and not brain.retouche_doc(u("supprime la tâche moto"))
+    assert "document_edit" in [x[0] for x in brain.select_tools(u("mets-le en PDF"))]
+
+
+def test_image_en_attente():
+    import creator, evolve, httpx, time
+    v, g, dit = (evolve._llm, httpx.get, creator._dire), creator._gemini_image, []
+    n = [0]
+    class R:
+        headers, content, text = {"content-type": "image/jpeg"}, b"x", "FREE_LIMIT"
+        def __init__(s, c): s.status_code = c
+    def get(*a, **k):
+        n[0] += 1; return R(402 if n[0] <= 2 else 200)
+    dort = time.sleep
+    try:
+        evolve._llm, httpx.get, creator._gemini_image, creator._dire = (lambda *a, **k: "wolf"), get, (lambda *a: None), (lambda t, p=None: dit.append(t))
+        time.sleep = lambda s: dort(0.01)
+        assert "en attente" in creator.generate_image("loup essai attente")
+        for _ in range(200):
+            if dit: break
+            dort(0.02)
+    finally:
+        time.sleep = dort; evolve._llm, httpx.get, creator._dire = v; creator._gemini_image = g
+    assert dit and "prête" in dit[0] and not creator.ATTENTE, dit
+
+
+def test_fiches_29():
+    import instant, verif, brain
+    for q, m in (("Que faire si un patient me menace avec un couteau aux urgences ?", "obstacle"), ("Comment prouver mes heures de nuit non payées ?", "3 ans"),
+                 ("Quels papiers pour un Français qui s'installe à Lausanne ?", "14 jours"), ("Combien de protéines par jour pour un lutteur de 80 kg ?", "110 à 160")):
+        assert m in str(instant.answer(q)), (q, instant.answer(q))
+    assert "Objet" in verif.memo("Écris un message pour souhaiter l'anniversaire de ma mère") and "sommeil" in verif.memo("Fais-moi un planning de ma semaine avec 3 nuits de travail")
+    assert brain.pas_francais({"messages": [{"content": "planning"}]}, "Mon 22h\nTue 7h\nWed 22h") and not brain.pas_francais({"messages": [{"content": "x"}]}, "Mon planning\nMon repos")
+
+
 def test_divague():
     import verif, instant
     assert verif.divague("Idée : cinéma. Je vérifie les séances. Utilisez cinema_today ? Je propose un film. Dites-moi un jour. Je lance une recherche.")

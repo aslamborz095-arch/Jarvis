@@ -279,7 +279,7 @@ REGLES = [
      "Changer une création existante : creation_edit, jamais une nouvelle page. "),
     ({"deep_research"}, "Comparatif ou recherche sérieuse : deep_research (sources citées) plutôt qu'une simple recherche. "),
     ({"python_run"}, "Pour tout calcul, analyse de données ou graphique, utilise python_run (ne calcule pas de tête). "),
-    ({"create_document"}, "Pour un livrable à garder (rapport, planning, CV, lettre, tableau, présentation), crée un vrai fichier avec create_document (Word par défaut, PDF/Excel/PowerPoint si demandé) puis donne son chemin. "),
+    ({"create_document"}, "Pour un livrable à garder (rapport, planning, CV, lettre, tableau, présentation), crée un vrai fichier avec create_document (Word par défaut, PDF/Excel/PowerPoint si demandé) puis dis en une phrase ce qu'il contient. Changer ou convertir un document déjà créé : document_edit. "),
     ({"screen_task"}, "Pour toute tâche dans une interface sans outil direct (appli, site, réglages, formulaire), appelle screen_task avec le but complet ; screen_stop l'arrête. "),
     ({"delegate"}, "Tâche lourde décomposable : délègue les sous-tâches simples avec delegate. "),
 ]
@@ -424,7 +424,7 @@ GROUPS = {
                 lambda n: n == "python_run"),
     "creation": (("document", "word", "pdf", "excel", "powerpoint", "diaporama", "presentation", "rapport", "fiche", "cv",
                   "lettre", "devis", "facture", "planning", "programme", "tableau", "cree un fichier", "fais-moi un", "redige"),
-                 lambda n: n == "create_document"),
+                 lambda n: n in ("create_document", "document_edit")),
     "commande": (("commande", "powershell", "terminal", "script", "installe", "desinstalle", "processus", "redemarre", "eteins"),
                  lambda n: n == "run_command"),
 }
@@ -440,7 +440,18 @@ def _plain(s):
 
 
 RETOUCHE = re.compile(r"\b(?:cette|ma|mon|l'|la|le|ce) ?(?:derniere? |nouvelle? )?(?:appli\w*|page|jeu|site|creation|affiche|flyer|logo|visuel|banniere|miniature|carte de visite)\b")
+DOCU = re.compile(r"\b(?:ce|cette|ma|mon|l'|la|le|du|au) ?(?:derniere? |nouveau |nouvelle )?(?:document|pdf|word|excel|tableau|classeur|fichier|lettre|programme|planning|rapport|cv|budget|devis|contrat|fiche)\b|\b(?:mets|passe|convertis|transforme)[- ](?:le|la|moi ca|ca) (?:en|au format) ?(?:pdf|word|excel)\b")
 CHANGE = re.compile(r"\b(?:ajoute\w*|change\w*|modifi\w*|corrig\w*|renomm\w*|remplac\w*|enlev\w*|retir\w*|supprim\w*|mets|mettre|agrandi\w*|reduis|deplac\w*|traduis|ameliore\w*|annule\w*)\b")
+
+
+def retouche_doc(messages):
+    """« Ajoute une ligne au tableau », « mets-le en PDF » : le document créé par Jarvis il y a moins de deux jours."""
+    q = next((_plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", m["content"])) for m in reversed(messages) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
+    if len(q) > 600 or not DOCU.search(q) or not re.search(CHANGE.pattern + r"|\b(?:passe|convertis|transforme|raccourcis|complete|refais|version precedente)\b", q):
+        return False
+    import docmaker, time
+    x = docmaker.trouver()
+    return bool(x and time.time() - x[1].stat().st_mtime < 2 * 86400)
 
 
 def retouche(messages):
@@ -459,6 +470,9 @@ def select_tools(messages, extra=(), local=False):
     if retouche(messages):      # « dans cette appli, ajoute… » : l'IA voulait piloter l'écran à la souris (27/12)
         out = [s for s in out if s[0] not in ("screen_task", "mouse", "keyboard", "create_skill", "create_app", "create_webpage", "open_target", "write_file")]
         out += [s for s in tools.SPECS if s[0] in ("creation_edit", "creation_undo") and s[0] not in {x[0] for x in out}]
+    if retouche_doc(messages):
+        out = [s for s in out if s[0] not in ("screen_task", "mouse", "keyboard", "create_skill", "open_target", "write_file")]
+        out += [s for s in tools.SPECS if s[0] == "document_edit" and s[0] not in {x[0] for x in out}]
     if local:             # à place fixe, après le noyau (texte déjà lu par Ollama)
         n = sum(s[0] in toolbox.LOCAL_CORE for s in out)
         return out[:n] + [MORE_TOOLS] + out[n:]
@@ -508,7 +522,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit"}
+CREE = {"create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -631,7 +645,7 @@ ETRANGER = re.compile(r"[ãõñßøåłęśżğşčěřžůőűțșđáíóú]|\
 
 def pas_francais(st, text):
     """Les petits modèles gratuits glissent du portugais ou de l'anglais (« certidão de antecedentes », entretien d'embauche du 25/12)."""
-    sus = lambda t: bool(ETRANGER.search(t)) or len(set(x.lower() for x in ANGLAIS.findall(t))) >= 2
+    sus = lambda t: bool(ETRANGER.search(t)) or len(set(re.findall(r"(?m)^\W*(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b", t))) >= 3 or len(set(x.lower() for x in ANGLAIS.findall(t))) >= 2
     if st.get("sub") or st.get("redit") or not sus(text):
         return False
     vu = " ".join(str(m.get("content") or "") for m in st["messages"][-8:])
@@ -793,7 +807,7 @@ def fichier_cree(out):
     nom, vu = m.group(1), (studio.cartes(out) or [None])[0]
     if vu:      # le fichier existe : son vrai titre, sans date ni tirets
         nom = f"{vu['titre']}.{vu['nom'].rsplit('.', 1)[-1]}"
-    return (f"C'est fait, monsieur : « {nom} », dans « Fichiers de Jarvis »" + (f", dossier {d.group(1)}" if d and d.group(1) else "") + ". Dites « ouvre-le » pour le voir."
+    return (f"C'est fait, monsieur : « {nom} », dans « Fichiers de Jarvis »" + (f", dossier {d.group(1)}" if d and d.group(1) else "") + ("." if vu else ". Dites « ouvre-le » pour le voir.")
             + (" " + v.group(0) if v else ""))
 
 

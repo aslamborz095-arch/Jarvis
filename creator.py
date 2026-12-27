@@ -91,6 +91,50 @@ def _titre(p, t):
         pass
 
 
+ATTENTE = []      # images demandées pendant que le quota gratuit est vide
+
+
+def _nom(p):
+    import studio
+    return (studio.carte(p) or {}).get("titre") or p.stem
+
+
+def _plus_tard(description, format, toutes=600, essais=18):
+    """Réessaie toutes les 10 minutes pendant 3 heures, puis prévient."""
+    import threading
+    if (description, format) in ATTENTE or len(ATTENTE) >= 5:
+        return
+    ATTENTE.append((description, format))
+    if len(ATTENTE) > 1:
+        return      # le fil déjà lancé s'en occupe
+
+    def go():
+        for _ in range(essais):
+            time.sleep(toutes)
+            while ATTENTE:
+                r = generate_image(*ATTENTE[0])
+                if not r.startswith("Image créée"):
+                    break
+                ATTENTE.pop(0)
+                p = pathlib.Path(r.split(" : ", 1)[1].splitlines()[0].strip())
+                _dire(f"Votre image est prête : {_nom(p)}.", p)
+            if not ATTENTE:
+                return
+        n = len(ATTENTE)
+        ATTENTE.clear()
+        _dire(f"Quota d'images toujours vide après 3 heures : {n} image(s) abandonnée(s). Redemandez plus tard.")
+    threading.Thread(target=go, daemon=True).start()
+
+
+def _dire(t, p=None):
+    try:
+        import studio, wake
+        c = studio.carte(p) if p else None
+        wake.push("notice", text=t, **({"carte": c} if c else {}))
+    except Exception as e:
+        print(f"[image] {t} ({type(e).__name__})", flush=True)
+
+
 def generate_image(description: str, format: str = "carre"):
     """format : carre | portrait | paysage | story | banniere."""
     import httpx
@@ -121,6 +165,9 @@ def generate_image(description: str, format: str = "carre"):
         except Exception as e:
             last = str(e)
         time.sleep(3)
+    if re.search(r"402|429|FREE_LIMIT|rate", last):
+        _plus_tard(description, format)
+        return "Image en attente : le quota gratuit d'images est atteint. Dis à l'utilisateur, en une phrase, qu'elle sera créée toute seule dès qu'il se libère et qu'il sera prévenu. Ne propose rien d'autre."
     return f"Génération d'image impossible pour l'instant ({last})."
 
 

@@ -667,6 +667,7 @@ $("cfg-save").onclick = async () => {
 };
 
 // ---------- Conversations vocales lancées sur le PC (« Hey Jarvis ») ----------
+const VUS = new Set(["state", "live", "user", "reply", "confirm", "reminder", "evolve", "suggest", "health", "bilan", "mission", "idea"]);
 let lastEvt = -1;
 async function pollEvents() {
   if (SOLO) return;
@@ -688,6 +689,10 @@ async function pollEvents() {
       if (e.type === "health") line("🩺 " + e.text, "log");
       if (e.type === "bilan") { line("📋 Bilan du jour : " + e.text, "log"); typeOut("📋 " + e.text); }
       if (e.type === "mission") { line("🎯 " + e.text, "log"); typeOut("🎯 " + e.text); }
+      if (e.text && !VUS.has(e.type)) {      // colis, annonces, échéances, image prête… : ces alertes n'arrivaient jamais à l'écran
+        line(e.text, "avis"); typeOut(e.text);
+        if (e.carte) window.Scene?.carte(e.carte);
+      }
       if (e.type === "idea") line("💡 Idée de nouvelle compétence : " + e.text + " — dites « crée cette compétence » pour que je l'apprenne.", "log");
     }
   } catch {}

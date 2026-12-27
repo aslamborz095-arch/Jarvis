@@ -81,6 +81,7 @@ header{position:fixed;top:0;left:var(--rail);right:0;z-index:3;display:flex;just
 .line{font-size:14.5px;line-height:1.5;color:#c4dbe4;animation:in .35s cubic-bezier(.2,.8,.2,1);white-space:pre-line;overflow-wrap:anywhere}
 .line.user{align-self:flex-end;max-width:88%;padding:9px 14px;border-radius:16px 16px 4px 16px;background:rgba(111,220,255,.13);color:var(--ink)}
 .line.log{position:static;width:auto;display:block;font-size:12px;color:#5d7a87;white-space:normal;max-height:3em;overflow:hidden}
+.line.avis{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(92,200,242,.07);color:#dcecf3}
 .line.log.evolve{max-height:none;font-size:14px;color:#c4dbe4;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
 
