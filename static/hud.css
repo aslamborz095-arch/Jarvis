@@ -114,7 +114,7 @@ body.fx3d:not(.eco) #stage{backdrop-filter:blur(14px);-webkit-backdrop-filter:bl
 #s-corps{overflow:auto;padding:0 22px 20px;min-height:0;scrollbar-width:thin;scrollbar-color:#2a4654 transparent}
 #stage.plein #s-corps{flex:1;padding:0;display:flex}
 #s-corps iframe{flex:1;width:100%;border:0;background:#fff}
-#s-corps>img,#s-corps>video{max-width:100%;max-height:calc(100vh - 380px);margin:0 auto;display:block;border-radius:10px}
+#s-corps>img,#s-corps>video{max-width:100%;max-height:calc(100vh - 430px);margin:0 auto;display:block;border-radius:10px}
 #s-corps audio{width:100%}
 .s-p{font-size:15.5px;line-height:1.55;color:#c9dee6;margin:4px 0 10px;max-width:68ch}
 .s-l{list-style:none;counter-reset:n}

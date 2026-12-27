@@ -275,6 +275,7 @@ function speakBrowser(text) {
 async function speak(text) {
   if (!text) return setState("");
   window.speechSynthesis?.cancel(); player?.pause(); window.JarvisAndroid?.stopSpeak?.();
+  setState("");      // le travail est fini ; « réponse » s'affiche quand la voix part vraiment (sinon l'orbe restait en « écriture »)
   if (SOLO) return speakBrowser(text);
   try {
     const r = await fetch("/api/tts?t=" + encodeURIComponent(text.slice(0, 1500)), { headers: { "X-Jarvis-Token": TOKEN } });

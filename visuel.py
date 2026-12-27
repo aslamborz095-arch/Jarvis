@@ -2,7 +2,7 @@
 
 Différence avec generate_image : le texte est toujours juste et lisible, le fichier s'imprime (PDF) et se retouche (creation_edit).
 """
-import pathlib, re, shutil, tempfile, time
+import pathlib, random, re, shutil, tempfile, time
 import studio
 
 ROOT = pathlib.Path.home() / "Documents" / "Jarvis"
@@ -17,7 +17,10 @@ DEMANDE = """Tu es directeur artistique et graphiste. Compose un visuel fini : {
 Demande : {b}
 {vrai}
 Méthode : trouve d'abord UNE idée visuelle forte, propre au sujet (pas un fond décoré avec du texte dessus). Puis compose.
-- Image faite en SVG intégré : grandes formes simples et bien dessinées, silhouettes, motifs, lettres géantes recadrées, découpes, répétitions. Jamais d'emoji. Pas de personnage connu, de logo ni de marque existante.
+- Composition imposée : {piste}
+- NE DESSINE JAMAIS de personne, de visage, de main, de corps ni d'animal : ces tracés sont toujours ratés. Évoque le sujet par ses objets, ses lignes, son terrain, ses mots.
+- SVG intégré : formes géométriques exactes (cercles, bandes, arcs, grilles, découpes). Jamais d'emoji. Pas de personnage connu, de logo ni de marque existante.
+- Diplômes, titres et palmarès : recopiés mot pour mot depuis les faits connus, jamais abrégés ni gonflés (« arbitre national » ne devient pas « coach national »).
 - Hiérarchie nette : un élément domine (au moins un tiers de la surface), une information principale, le reste discret. Peu de texte, uniquement utile. Aucune phrase creuse.
 - Palette de 2 à 4 couleurs, contraste franc. Pas de dégradé violet, pas de halo flou, pas de rangée de cartes ou d'icônes.
 - Typographie système forte : "Segoe UI Black", "Bahnschrift", "Impact", "Georgia", "Franklin Gothic Heavy", "Cascadia Mono" ; tailles très contrastées, interlignage serré sur les titres.
@@ -25,6 +28,14 @@ Méthode : trouve d'abord UNE idée visuelle forte, propre au sujet (pas un fond
 {plus}
 Technique : un fichier HTML complet ; body sans marge, overflow hidden, exactement {l}px × {h}px ; CSS et SVG intégrés ; aucune ressource externe, aucun script, aucune animation.
 Réponds uniquement avec le code HTML."""
+
+# Pistes solides sans dessin figuratif : une au hasard, pour que deux affiches ne se ressemblent pas
+PISTES = ("un seul mot du sujet en lettres géantes (plus de la moitié de la hauteur), recadré par les bords, coupé par une forme géométrique ; les informations dans l'espace restant.",
+          "le terrain ou l'objet du sujet vu exactement du dessus, réduit à trois ou quatre formes pleines qui débordent du cadre ; texte posé dans une zone calme.",
+          "deux grands aplats de couleur qui s'affrontent en diagonale ; le titre passe de l'un à l'autre et change de couleur à la frontière.",
+          "le même mot ou la même forme répété du haut en bas, dont une seule ligne change (couleur, position ou taille) et porte le message.",
+          "grille suisse : fond uni clair, titre immense calé à gauche, un disque ou un arc énorme coupé par le bord, informations en petites colonnes nettes.",
+          "un chiffre ou une lettre gigantesque utilisé comme fenêtre, avec un motif de lignes à l'intérieur ; tout le reste très sobre.")
 
 PLUS = {"logo": "- Logo : un symbole simple, reconnaissable en 24 px, 2 couleurs au plus, plus le nom ; fond uni ; aucune illustration détaillée, aucun slogan non demandé.",
         "carte": "- Carte de visite : nom, activité, coordonnées ; textes d'au moins 26 px ; beaucoup de vide.", "miniature": "- Miniature vidéo : 5 mots au plus, lisibles sur un téléphone (110 px au moins).",
@@ -85,7 +96,7 @@ def controle(html, genre, titre, png, regarder=True):
             import vision
             from PIL import Image
             studio._etape("CONTRÔLE VISUEL")
-            avis = vision.ask(Image.open(png).convert("RGB"), studio.OEIL.format(t=titre) + "\nC'est un visuel graphique : signale aussi une illustration maladroite ou sans rapport avec le sujet, et un texte mal orthographié.")[0].strip()
+            avis = vision.ask(Image.open(png).convert("RGB"), studio.OEIL.format(t=titre) + "\nC'est un visuel graphique : signale aussi un dessin informe ou une illustration maladroite (à remplacer par une forme géométrique franche) ou sans rapport avec le sujet, et un texte mal orthographié.")[0].strip()
             if avis and not re.match(r"\W*RAS\b", avis) and "indisponible" not in avis[:40].lower():
                 defauts += [avis[:1200]]
         except Exception as e:
@@ -103,7 +114,7 @@ def create_visual(title: str, brief: str, kind: str = "affiche"):
     t0, g = time.time(), _genre(kind)
     l, h, *_ = FORMATS[g]
     studio._etape("CONCEPTION")
-    html = studio._complet(DEMANDE.format(genre=g, l=l, h=h, m=round(min(l, h) * 0.06), t=title, b=brief, vrai=creator.VRAI.format(f=creator._faits(brief)), plus=PLUS.get(g, "")), 12000)
+    html = studio._complet(DEMANDE.format(genre=g, l=l, h=h, m=round(min(l, h) * 0.06), t=title, b=brief, vrai=creator.VRAI.format(f=creator._faits(brief)), plus=PLUS.get(g, ""), piste=random.choice(PISTES) if g != "logo" else "un symbole géométrique unique, centré, et le nom."), 12000)
     if not html:
         return "Visuel impossible : l'IA n'a pas rendu de composition complète (quota ?). Réessaie dans un moment."
     html = _cadre(creator._ville(creator._sans_prix(html, brief), brief), g)

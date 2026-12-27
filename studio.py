@@ -381,7 +381,7 @@ def carte(p):
         except OSError:
             pass
     return {"genre": g, "nom": p.name, "titre": titre or re.sub(r"-\d{6,8}(-\d{4,6})?$", "", p.stem).replace("-", " ").strip().capitalize() or p.name, "dossier": "_" if p.parent == ROOT else p.parent.name,
-            "apercu": f"{p.stem}.png" if (APERCUS / f"{p.stem}.png").is_file() else ""}
+            "apercu": f"{p.stem}.png" if (APERCUS / f"{p.stem}.png").is_file() else "", **({"page": f"{p.stem}.html"} if ext == "pptx" and (APERCUS / f"{p.stem}.html").is_file() else {})}
 
 
 def cartes(texte):

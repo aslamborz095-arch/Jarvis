@@ -30,6 +30,8 @@ Le titre d'une diapo dit son message (« Deux séances suffisent »), pas son su
 
 
 def _t(x):
+    if isinstance(x, (list, tuple)):      # l'IA rend parfois une liste de phrases (notes affichées « ['…', '…'] » le 27/12)
+        x = " ".join(map(str, x))
     return re.sub(r"\*\*|__|`", "", str(x or "")).strip()
 
 
@@ -151,7 +153,7 @@ def rendu(title, diapos, theme="clair"):
                     boite(s, M + i * w, 3.55, w - 0.35, 1.0, e.get("t"), tt, f=police)
                     boite(s, M + i * w, 4.6, w - 0.35, 2.0, e.get("d"), td, doux)
             elif g == "graphique" and d.get("valeurs"):
-                vs = [float(str(v).replace(",", ".").replace(" ", "") or 0) for v in d["valeurs"]]
+                vs = [_nb(v) for v in d["valeurs"]]
                 noms = [_t(x) for x in (d.get("noms") or [])][:len(vs)] + [""] * (len(vs) - len(d.get("noms") or []))
                 cd = CategoryChartData(); cd.categories = noms; cd.add_series(_t(d.get("unite")) or titre, vs)
                 typ = {"courbe": XL_CHART_TYPE.LINE_MARKERS, "anneau": XL_CHART_TYPE.DOUGHNUT}.get(d.get("type"), XL_CHART_TYPE.COLUMN_CLUSTERED)
@@ -211,7 +213,62 @@ def rendu(title, diapos, theme="clair"):
             s.notes_slide.notes_text_frame.text = _t(d["notes"])
     p = docmaker._out(title, "pptx")
     pr.save(p)
+    try:
+        import studio
+        studio.APERCUS.mkdir(parents=True, exist_ok=True)
+        (studio.APERCUS / f"{p.stem}.html").write_text(apercu(title, diapos, theme), encoding="utf-8")
+    except Exception as e:
+        print(f"[diapo] aperçu : {type(e).__name__} {e}", flush=True)
     return p
+
+
+def apercu(title, diapos, theme="clair"):
+    """Les mêmes diapos en page web, pour les montrer tout de suite dans l'interface (PowerPoint reste le vrai fichier)."""
+    import html as h
+    f, e, d, a, s, l = ("#" + x for x in THEMES.get(theme, THEMES["clair"]))
+    t = lambda x: h.escape(_t(x)).replace("\n", "<br>")
+    out = []
+    for n, x in enumerate(diapos, 1):
+        g, c = x.get("genre") or "points", ""
+        if g in ("titre", "section", "fin"):
+            c = f"<h1>{t(x.get('titre') or title)}</h1><p class=d>{t(x.get('sous'))}</p>"
+        elif g == "citation":
+            c = f"<h1>« {t(x.get('texte'))} »</h1><p class=a>{t(x.get('auteur'))}</p>"
+        else:
+            c = f"<h2>{t(x.get('titre'))}</h2>"
+            if g == "points":
+                c += "<dl>" + "".join(f"<div><dt>{t(p.get('t') if isinstance(p, dict) else '')}</dt><dd>{t(p.get('d') if isinstance(p, dict) else p)}</dd></div>" for p in x.get("points") or []) + "</dl>"
+            elif g == "chiffres":
+                c += "<div class=r>" + "".join(f"<div><b class=v>{t(p.get('v'))}</b><p class=d>{t(p.get('d'))}</p></div>" for p in x.get("chiffres") or []) + "</div>"
+            elif g == "deux":
+                c += "<div class=r>" + "".join(f"<div class=c><h3>{t(k.get('t'))}</h3>" + "".join(f"<p>{t(i)}</p>" for i in k.get("l") or []) + "</div>" for k in (x.get("gauche") or {}, x.get("droite") or {})) + "</div>"
+            elif g == "etapes":
+                c += "<div class=r>" + "".join(f"<div><b class=n>{i}</b><h3>{t(p.get('t'))}</h3><p class=d>{t(p.get('d'))}</p></div>" for i, p in enumerate(x.get("etapes") or [], 1)) + "</div>"
+            elif g == "graphique":
+                vs = [_nb(v) for v in x.get("valeurs") or []]
+                m = max(vs + [0]) or 1
+                c += "<div class='r g'>" + "".join(f"<div><small>{v:g} {t(x.get('unite'))}</small><i style='height:{max(1, v / m * 34):.1f}cqh'></i><small>{t(k)}</small></div>" for k, v in zip(list(x.get("noms") or []) + [""] * len(vs), vs)) + "</div>"
+            elif g == "tableau":
+                c += "<table>" + "".join("<tr>" + "".join(f"<td>{t(k)}</td>" for k in li) + "</tr>" for li in x.get("lignes") or []) + "</table>"
+        out.append(f"<section class='{g if g in ('titre', 'section', 'fin', 'citation') else 'p'}'>{c}<em>{n} / {len(diapos)}</em></section>")
+    return f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{h.escape(title)}</title><style>
+*{{box-sizing:border-box;margin:0}}html{{scrollbar-width:thin}}body{{background:#0a1218;padding:14px;display:grid;gap:14px;font:400 16px "Segoe UI",system-ui,sans-serif}}
+section{{container-type:size;position:relative;aspect-ratio:16/9;width:100%;max-width:1200px;margin:auto;border-radius:10px;overflow:hidden;background:{f};color:{e}}}section>*{{margin-left:6cqw;margin-right:6cqw}}
+h1,h2,h3,dt,.v{{font-family:{"Georgia,serif" if theme == "papier" else '"Segoe UI Semibold","Segoe UI",system-ui,sans-serif'};font-weight:600;text-wrap:balance}}
+h1{{font-size:6cqw;line-height:1.08;margin-top:20cqh;max-width:80cqw}}h1+p{{font-size:2.3cqw;margin-top:3cqh;max-width:70cqw}}.titre,.fin{{border-right:3cqw solid {a}}}.section{{background:{a};color:{f}}}.citation h1{{font-size:4.4cqw}}
+h2{{font-size:3.3cqw;line-height:1.15;padding-top:9cqh;margin-bottom:6cqh}}h3{{font-size:2.1cqw;margin-bottom:1.5cqh}}p,dd,td{{font-size:1.75cqw;line-height:1.35}}.d{{color:{d}}}.a{{color:{a}}}
+dl div{{display:grid;grid-template-columns:24cqw 1fr;gap:2cqw;border-top:1px solid {l};padding:1.8cqh 0}}dt{{color:{a};font-size:1.9cqw}}dt:empty{{display:none}}dt:empty+dd{{grid-column:1/3}}
+.r{{display:flex;gap:4cqw;margin-top:9cqh}}.r>div{{flex:1}}.v{{font-size:7cqw;line-height:1.1;display:block;margin-bottom:2cqh}}.r>div:first-child .v{{color:{a}}}.c{{border-top:3px solid {a};padding-top:2.5cqh}}.c+.c{{border-color:{s}}}.c p{{margin-bottom:1.5cqh}}
+.n{{display:grid;place-items:center;width:4.4cqw;height:4.4cqw;border-radius:50%;background:{a};color:{f};font-size:1.7cqw;margin-bottom:3cqh}}.g{{align-items:end;text-align:center;gap:2.5cqw;margin-top:4cqh}}.g i{{display:block;background:{a};margin:1cqh 0;border-radius:3px 3px 0 0}}small{{font-size:1.5cqw}}
+table{{width:calc(100% - 12cqw);border-collapse:collapse}}td{{padding:1.6cqh 1cqw;border-bottom:1px solid {l}}}tr:first-child td{{background:{a};color:{f};font-weight:600}}em{{position:absolute;right:0;bottom:3cqh;font-size:1.1cqw;font-style:normal;color:{d}}}
+</style></head><body>{"".join(out)}</body></html>"""
+
+
+def _nb(v):
+    try:
+        return float(re.sub(r"[^\d.,-]", "", str(v)).replace(",", ".") or 0)
+    except ValueError:
+        return 0.0
 
 
 def depuis_blocs(title, blocks):
@@ -248,7 +305,7 @@ def depuis_blocs(title, blocks):
 def create_presentation(title: str, brief: str, slides: int = 8, theme: str = ""):
     import creator, studio
     studio._etape("PLAN")
-    rep = creator._llm(PLAN.format(t=title, b=brief[:9000], n=max(3, min(int(slides or 8), 25)), vrai=creator.VRAI.format(f=creator._faits(brief))), 6500, False)
+    rep = creator._llm(PLAN.format(t=title, b=brief[:9000], n=max(3, min(int(slides or 8), 25)), vrai=creator.VRAI.format(f=creator._faits(brief) if re.search(r"\b(?:mon|ma|mes|moi|mien\w*|coach\w*|lutte)\b", title + " " + brief, re.I) else "- (aucun : sujet général)")), 6500, False)
     m = re.search(r"(?s)\{.*\}", rep)
     try:
         d = json.loads(m.group(0)) if m else {}
