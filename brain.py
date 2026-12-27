@@ -274,7 +274,8 @@ REGLES = [
     ({"team_task"}, "Pour un livrable travaillé (synthèse, plan, comparatif), team_task : chercheur, rédacteur et relecteur travaillent pour toi. "),
     ({"mission_start", "routine_add"}, "Objectif long en plusieurs étapes : mission_start (tu le mènes seul en arrière-plan) ; tâche récurrente (« chaque lundi à 8 h… ») : routine_add. "),
     ({"project_note", "project_recall"}, "Tu gardes le fil des projets : project_note pour toute décision ou avancée, project_recall pour reprendre un projet. "),
-    ({"generate_image", "create_webpage"}, "Tu crées des images (generate_image) et des pages web complètes (create_webpage), puis tu donnes leur chemin. "),
+    ({"generate_image", "create_webpage", "create_app"}, "Tu crées des images (generate_image), des pages web (create_webpage) et de vraies applis ou jeux (create_app). Elles s'affichent seules à l'écran : dis en une phrase ce que tu as fait, sans recopier le chemin. "
+     "Changer une création existante : creation_edit, jamais une nouvelle page. "),
     ({"deep_research"}, "Comparatif ou recherche sérieuse : deep_research (sources citées) plutôt qu'une simple recherche. "),
     ({"python_run"}, "Pour tout calcul, analyse de données ou graphique, utilise python_run (ne calcule pas de tête). "),
     ({"create_document"}, "Pour un livrable à garder (rapport, planning, CV, lettre, tableau, présentation), crée un vrai fichier avec create_document (Word par défaut, PDF/Excel/PowerPoint si demandé) puis donne son chemin. "),
@@ -411,8 +412,9 @@ GROUPS = {
                    "etude", "statistique", "prix", "tendance", "marche", "explique-moi", "c'est quoi", "qu'est-ce", "pourquoi"),
                   lambda n: n == "deep_research"),
     "creatif": (("dessine", "genere une image", "cree une image", "illustration", "visuel", "affiche", "logo", "fond d'ecran",
-                 "miniature", "site", "page web", "landing", "html", "vitrine"),
-                lambda n: n in ("generate_image", "create_webpage")),
+                 "miniature", "site", "page web", "landing", "html", "vitrine", "appli", "application", "jeu", "outil", "calculateur", "simulateur", "quiz", "tableau de bord", "minuteur", "tracker",
+                 "suivi", "carte mentale", "frise", "la page", "ma page", "creation", "bouton", "version precedente"),
+                lambda n: n in ("generate_image", "create_webpage", "create_app", "creation_edit", "creation_undo", "creations_list")),
     "image": (("image", "photo", "capture", "scan", "ticket", "facture", "document scanne"),
               lambda n: n == "image_look"),
     "atelier": (("calcul", "combien", "moyenne", "pourcentage", "statisti", "graphique", "courbe", "diagramme", "donnees",
@@ -487,6 +489,24 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
+CREE = {"create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit"}
+MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
+
+
+def _cartes(nom, out):
+    """Ce qu'un outil vient de créer s'affiche tout de suite dans l'interface."""
+    if nom not in MONTRE or getattr(_TLS, "cartes", None) is None:
+        return
+    try:
+        import studio
+        for c in studio.cartes(str(out)):
+            if c not in _TLS.cartes:
+                _TLS.cartes.append(c)
+                emit({"t": "carte", "carte": c})
+    except Exception as e:
+        print(f"[cartes] {type(e).__name__} : {e}", flush=True)
+
+
 def _exec(st, c):
     """Exécute un outil ; « plus_d_outils » ajoute les outils proches du besoin pour la suite de la demande."""
     if c["name"] in ("web_search", "fetch_url"):      # 25/12 : 241 s et 17 recherches pour un appartement
@@ -506,6 +526,7 @@ def _exec(st, c):
     if c["name"] == "plus_d_outils":
         return toolbox.more(str((c["args"] or {}).get("besoin", "")), tools.SPECS, st)
     st["dernier_outil"] = out = bouclier.filtre(c["name"], tools.execute(c["name"], c["args"]), st["log"])
+    _cartes(c["name"], out)
     return out
 
 
@@ -736,7 +757,6 @@ AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|pu
 TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 
 
-CREE = {"create_document", "generate_image", "qr_code", "create_webpage"}
 
 
 def fichier_cree(out):
@@ -970,6 +990,7 @@ def _dedupe(text):
 
 
 def _finish(st, text):
+    riche = text or ""
     if text:   # réponses lues à voix haute : pas de markdown
         text = re.sub(r"\*\*|__|`+|^#+\s*", "", text, flags=re.M)
         text = re.sub(r"^\s*[-*•]\s+", "", text, flags=re.M)
@@ -977,7 +998,7 @@ def _finish(st, text):
     HISTORY.append({"role": "assistant", "content": text})
     del HISTORY[:-60]
     save_history()
-    return {"reply": text, "log": st["log"], "backend": st["backend"]}
+    return {"reply": text, "log": st["log"], "backend": st["backend"], **({"riche": riche} if "\n" in riche.strip() else {})}      # listes et tableaux gardés pour l'écran, pas pour la voix
 
 
 LIVE = re.compile(r"\b(mails?|gmail|agenda|rendez|evenements?|meteo|temps|colis|batterie|prix|cours|solde|budget|rappels?|taches?|routines?|heure)\b")
@@ -1011,7 +1032,22 @@ def fresh(msgs, message, verifie=False):
     return msgs
 
 
+def _avec_cartes(f, *a):
+    _TLS.cartes = []
+    try:
+        res = f(*a)
+        if _TLS.cartes and isinstance(res, dict):
+            res["cartes"] = _TLS.cartes
+        return res
+    finally:
+        _TLS.cartes = None
+
+
 def ask(message):
+    return _avec_cartes(_ask, message)
+
+
+def _ask(message):
     try:
         import fastpath
         quick = fastpath.answer(message)
@@ -1257,6 +1293,10 @@ def learn(message, res):
 
 
 def resume(pid, approve):
+    return _avec_cartes(_resume, pid, approve)
+
+
+def _resume(pid, approve):
     st = PENDING.pop(pid, None)
     if not st:
         return {"reply": "Cette demande a expiré.", "log": []}

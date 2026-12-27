@@ -156,6 +156,35 @@ async def chat_stream(request: Request, m: Msg, x_jarvis_token: str = Header("")
     return _ndjson(lambda cb: brain.ask_stream(m.message, cb))
 
 
+# Dans son cadre isolé, une page n'a pas de localStorage : celui-ci le remplace et confie les données à Jarvis (les mêmes sur le PC et le téléphone)
+MEMOIRE = ("<script>(()=>{const cree=(m,dire)=>({getItem:k=>Object.prototype.hasOwnProperty.call(m,k)?m[k]:null,setItem(k,v){m[k]=String(v);dire(m)},removeItem(k){delete m[k];dire(m)},"
+           "clear(){for(const k in m)delete m[k];dire(m)},key:i=>Object.keys(m)[i]??null,get length(){return Object.keys(m).length}});let t;"
+           "const dire=m=>{clearTimeout(t);t=setTimeout(()=>parent.postMessage({memo:JSON.stringify(m)},'*'),150)};"
+           "for(const [n,s] of [['localStorage',cree(__M__,dire)],['sessionStorage',cree({},()=>{})]])try{Object.defineProperty(window,n,{value:s,configurable:true})}catch(e){}})()</script>")
+
+
+def _memo(sub, name):
+    import hashlib
+    return BASE / "data" / "applis" / (hashlib.sha1(f"{sub}/{name}".encode()).hexdigest()[:20] + ".json")
+
+
+@app.post("/api/memo/{sub}/{name}")
+async def memo_app(sub: str, name: str, request: Request, x_jarvis_token: str = Header("")):
+    """Données gardées par une appli créée (4 Mo au plus)."""
+    auth(x_jarvis_token, request)
+    root = (pathlib.Path.home() / "Documents" / "Jarvis").resolve()
+    p = (root / ("" if sub == "_" else sub) / name).resolve()
+    b = await request.body()
+    if root not in p.parents or not p.is_file():
+        raise HTTPException(404, "introuvable")
+    if len(b) > 4 * 2**20 or not isinstance(__import__("json").loads(b), dict):
+        raise HTTPException(413, "refusé")
+    f = _memo(sub, name)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(b.decode("utf-8"), encoding="utf-8")
+    return {"ok": True}
+
+
 @app.get("/api/doc/{sub}/{name}")
 def doc_file(sub: str, name: str, request: Request, t: str = "", x_jarvis_token: str = Header("")):
     """Ouvre depuis le téléphone un fichier créé par Jarvis (Documents\\Jarvis\\Images|Sites|Photos|racine). ?t=code accepté."""
@@ -164,7 +193,46 @@ def doc_file(sub: str, name: str, request: Request, t: str = "", x_jarvis_token:
     p = (root / ("" if sub == "_" else sub) / name).resolve()
     if root not in p.parents or not p.is_file():
         raise HTTPException(404, "introuvable")
+    if p.suffix.lower() in (".html", ".htm", ".svg"):      # page écrite par une IA : isolée de Jarvis (ni ses données, ni ses commandes, ni le réseau)
+        texte = p.read_text(encoding="utf-8", errors="replace")
+        if p.suffix.lower() != ".svg":
+            memo = _memo(sub, name)
+            j = (memo.read_text(encoding="utf-8") if memo.is_file() else "{}").replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+            texte = re.sub(r"(?i)(<head[^>]*>)", lambda m: m.group(1) + MEMOIRE.replace("__M__", j), texte, count=1)
+        return Response(texte, media_type="image/svg+xml" if p.suffix.lower() == ".svg" else "text/html", headers={"Cache-Control": "no-store", "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock; "
+                                        "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:"})
     return FileResponse(p)
+
+
+@app.get("/voir/{sub}/{name}")
+def voir_page(sub: str, name: str):
+    """Une création en plein écran, dans un cadre isolé ; ses données sont gardées ici (page publique, contenu protégé)."""
+    return FileResponse(BASE / "static" / "voir.html")
+
+
+@app.get("/creations")
+def creations_page():
+    return FileResponse(BASE / "static" / "creations.html")
+
+
+@app.get("/api/creations")
+def creations_api(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    return {"creations": __import__("studio").liste()}
+
+
+_JOUR = [0.0, ""]
+
+
+@app.get("/api/jour")
+def jour(request: Request, x_jarvis_token: str = Header("")):
+    """Panneau « Aujourd'hui » : météo (relue toutes les 20 min), prochains rappels, tâches. Sans IA."""
+    auth(x_jarvis_token, request)
+    import time, proactive
+    if time.time() - _JOUR[0] > 1200 or not _JOUR[1]:
+        _JOUR[:] = [time.time(), proactive.weather()]
+    return {"meteo": _JOUR[1], "rappels": [x.lstrip("- ").strip() for x in proactive.reminders_list().splitlines() if x.strip() and not x.startswith("Aucun")][:3],
+            "taches": [x.lstrip("- ").strip() for x in proactive.tasks_list().splitlines() if x.strip() and not x.startswith("Aucun")][:4]}
 
 
 @app.delete("/api/doc/{sub}/{name}")

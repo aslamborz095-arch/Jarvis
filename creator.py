@@ -19,8 +19,10 @@ PAGE = """Tu es un excellent designer web. Écris une page web COMPLÈTE en un s
 - <!DOCTYPE html>, <meta charset="utf-8">, viewport, titre « {t} » ;
 - CSS intégré soigné et moderne (typographie système, palette cohérente, espacements généreux, responsive mobile, mode sombre si pertinent) ;
 - contenu réel et utile en français (pas de lorem ipsum), sections claires ; JavaScript intégré seulement si utile ;
-- aucune ressource externe (pas de CDN, pas de police web, pas d'image distante ; icônes en emoji ou SVG intégré) ;
-- pas de faux témoignages, faux avis, ni imitation d'une vraie marque.
+- aucune ressource externe (pas de CDN, pas de police web, pas d'image distante ; icônes en SVG intégré) ;
+- pas de faux témoignages, faux avis, ni imitation d'une vraie marque ;
+- direction artistique propre au sujet, tenue du début à la fin : palette courte, grande hiérarchie de tailles, compositions variées d'une section à l'autre ;
+  pas de dégradé violet, pas de rangées de cartes identiques partout, contrastes lisibles, aucun débordement à 390 px de large.
 - niveau agence : section d'accroche (hero) forte avec appel à l'action, au moins 6 sections riches (bénéfices, détails, étapes,
   tarifs ou offre si pertinent, FAQ, contact), cartes, dégradés subtils, ombres douces, animations légères au défilement
   (IntersectionObserver), menu fixe avec ancres, pied de page complet ; textes précis et convaincants, pas de remplissage.
@@ -151,28 +153,26 @@ def _ville(html, demande):
 
 
 def create_webpage(title: str, brief: str):
-    """3 passes : plan (IA rapide) → page (IA puissante) → enrichissement si la page est trop maigre."""
+    """Plan (IA rapide) → page (IA puissante) → enrichissement si elle est trop maigre → ouverte, testée, regardée et corrigée (studio.py)."""
+    from studio import _complet, _nouveau, finition
     demande = brief
     brief += VRAI.format(f=_faits(demande))
     plan = _llm(PLAN.format(t=title, b=brief), 900, True) or "(libre)"
-    html = _html(_llm(PAGE.format(t=title, b=brief, plan=plan[:2500]), 12000, False))
+    html = _complet(PAGE.format(t=title, b=brief, plan=plan[:2500]), 14000)
     if not html:
         return "Page impossible : l'IA n'a pas rendu de HTML (quota ?). Réessaie dans un moment."
     if len(html) < 9000 or html.lower().count("<section") < 5:
-        better = _html(_llm(ENRICH.format(html=html[:20000]) + VRAI.format(f=_faits(demande)), 14000, False))
+        better = _complet(ENRICH.format(html=html[:20000]) + VRAI.format(f=_faits(demande)), 14000)
         if len(better) > len(html):
             html = better
     html = re.sub(r'(?is)<(script|link)[^>]+(src|href)="https?://[^"]+"[^>]*>(\s*</script>)?', "", html)   # aucune ressource externe
     html = _sans_prix(html, demande)
     html = _ville(html, demande)
+    p = _nouveau(ROOT / "Sites", title)
+    html, bilan = finition(html, title, p.stem)
     vides = sorted({x.lower() for x in re.findall(r"\[([A-Za-zÀ-ÿ' -]{3,40})\]", re.sub(r"(?is)<(script|style).*?</\1>", "", html))})[:8]
-    d = ROOT / "Sites"
-    d.mkdir(parents=True, exist_ok=True)
-    p = d / f"{_slug(title)}.html"
-    if p.exists():
-        p = d / f"{_slug(title)}-{time.strftime('%H%M%S')}.html"
     p.write_text(html, encoding="utf-8")
-    return f"Page créée : {p} ({len(html) // 1024} Ko)\n(lien téléphone : /api/doc/Sites/{p.name}) — ouvre-la avec open_target si l'utilisateur veut la voir." + (f"\nÀ compléter : {', '.join(vides)}." if vides else "")
+    return f"Page créée : {p} ({len(html) // 1024} Ko)\n(lien téléphone : /api/doc/Sites/{p.name}) — déjà affichée à l'écran de l'utilisateur. {bilan}" + (f"\nÀ compléter : {', '.join(vides)}." if vides else "")
 
 
 S = {"type": "string"}

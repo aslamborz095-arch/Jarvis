@@ -1,0 +1,122 @@
+// JARVIS — la scène : listes, tableaux, météo et créations montrés au centre, au lieu d'un bloc de texte.
+(() => {
+  const $ = (id) => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const jeton = () => { try { return window.JarvisAndroid?.kvGet?.("jarvis_token") || localStorage.getItem("jarvis_token") || ""; } catch { return ""; } };
+  const svg = (d) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = d; return s; };
+  const NUAGE = '<path d="M7 17.500a4 4 0 0 1 .3-8 5.5 5.5 0 0 1 10.5 1.2 3.5 3.5 0 0 1-.3 6.800z"/>';
+  const CIEL = [[/orage/, NUAGE + '<path d="M12.5 13l-2 3.500h3L11.5 21"/>'], [/neige/, '<path d="M12 3v18M4.2 7.500l15.6 9M19.8 7.500l-15.6 9"/>'],
+    [/pluie|averse|bruine/, '<path d="M7 14a4 4 0 0 1 .3-8 5.5 5.5 0 0 1 10.5 1.200A3.5 3.5 0 0 1 17.5 14z"/><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3"/>'], [/brouillard/, '<path d="M4 8h16M6 12h12M4 16h16"/>'],
+    [/couvert/, NUAGE], [/partiel|plut[oô]t/, '<circle cx="8" cy="8" r="3.2"/><path d="M8 1.800v1.400M1.8 8h1.400M3.6 3.600l1 1M12.4 3.600l-1 1"/><path d="M9 19.500a3.5 3.5 0 0 1 .3-7 4.8 4.8 0 0 1 9 1 3 3 0 0 1-.3 6z"/>'],
+    [/./, '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.600L7 7M17 17l1.4 1.400M18.4 5.600L17 7M7 17l-1.4 1.4"/>']];
+  const ciel = (t) => svg(CIEL.find(([r]) => r.test(t.toLowerCase()))[1]);
+  const GENRE = { appli: ["Appli", '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6M12 9v6"/>'], site: ["Page web", '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18M6 6.800h.01M8.5 6.800h.01"/>'],
+    image: ["Image", '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5 5 4.5"/><circle cx="15.5" cy="9" r="1.2"/>'], video: ["Vidéo", '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M10.5 9.500v5l4-2.500z"/>'],
+    audio: ["Audio", '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/>'], "3d": ["Objet 3D", '<path d="M12 3l7.8 4.500v9L12 21l-7.8-4.500v-9z"/><path d="M4.2 7.500L12 12l7.8-4.500M12 12v9"/>'], document: ["Document", '<path d="M6.5 3h7.500l4 4v14h-11.500zM14 3v4h4M9.5 12h5M9.5 16h5"/>'] };
+  const lien = (c, page) => (page ? "/voir/" : "/api/doc/") + encodeURIComponent(c.dossier) + "/" + encodeURIComponent(c.nom) + (!page && jeton() ? "?t=" + encodeURIComponent(jeton()) : "");
+
+  function ouvrir(titre, plein) {
+    $("s-titre").textContent = titre; $("s-outils").replaceChildren(); $("s-corps").replaceChildren(); $("s-corps").scrollTop = 0;
+    $("stage").classList.toggle("plein", !!plein);
+    $("stage").hidden = false; document.body.classList.add("scene");
+    window.FX3D?.suivre?.();
+    return $("s-corps");
+  }
+  function fermer() {
+    if ($("stage").hidden) return;
+    $("stage").hidden = true; $("s-corps").replaceChildren(); document.body.classList.remove("scene"); window.FX3D?.suivre?.();
+  }
+  const outil = (txt, faire) => { const b = el(typeof faire === "string" ? "a" : "button", "", txt); if (typeof faire === "string") { b.href = faire; b.target = "_blank"; b.rel = "noopener"; } else b.onclick = faire; $("s-outils").append(b); return b; };
+
+  function carte(c) {
+    if (WALL()) return;
+    const page = c.genre === "appli" || c.genre === "site";
+    if (c.genre === "3d") { const k = ouvrir(c.titre); k.append(fiche(c)); return; }
+    const k = ouvrir(c.titre, page);
+    if (page) { window.cadre(k, c, jeton()); outil("Plein écran", lien(c, true)); return; }
+    if (c.genre === "document") return k.append(fiche(c));
+    const m = el({ image: "img", video: "video", audio: "audio" }[c.genre]);
+    m.src = lien(c); if (c.genre === "image") m.alt = c.titre; else m.controls = true;
+    k.append(m); outil("Ouvrir", lien(c));
+  }
+  function fiche(c) {
+    const [nom, d] = GENRE[c.genre] || GENRE.document, a = el("a", "fiche"); a.append(svg(d), el("span", "", c.titre), el("small", "", nom + " · " + c.nom.split(".").pop().toUpperCase()));
+    a.href = c.genre === "3d" ? "/atelier" : c.genre === "appli" || c.genre === "site" ? lien(c, true) : lien(c); if (c.genre !== "3d") a.target = "_blank";
+    return a;
+  }
+  const WALL = () => document.body.classList.contains("wallpaper");
+
+  // « **gras** » et « Étiquette : détail » sans jamais interpréter de HTML
+  function riche(ou, t, etiquette) {
+    const m = etiquette && !/\*\*/.test(t) && t.match(/^([^:.!?]{2,42}?) ?: (?=\S)/);
+    if (m && !/^https?$/.test(m[1])) { ou.append(el("b", "", m[1]), " : "); t = t.slice(m[0].length); }
+    for (const p of t.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s)]+)/)) {
+      if (/^\*\*/.test(p)) ou.append(el("b", "", p.slice(2, -2)));
+      else if (/^https?:/.test(p)) { const a = el("a", "", hote(p)); a.href = p.replace(/[.,;]$/, ""); a.target = "_blank"; a.rel = "noopener"; a.style.color = "var(--c)"; ou.append(a); }
+      else ou.append(p.replace(/`/g, ""));
+    }
+    return ou;
+  }
+  const hote = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+  const PUCE = /^\s*(?:[-*•–]|(\d{1,2})[.)])\s+/, METEO = /^(?:[-•]\s*)?(?:([^,:]{2,30}), )?([^:]{3,30}) : (.+?), entre (-?\d+) et (-?\d+) °C(?:, (\d+) % de risque de pluie)?/;
+
+  // Renvoie true si la réponse mérite la scène (sinon elle reste en grand sous l'orbe)
+  function reponse(res, demande) {
+    if (WALL() || !res) return false;
+    if (res.cartes?.length) {
+      if (res.cartes.length === 1) carte(res.cartes[0]);
+      else { const g = el("div", "s-cartes"); res.cartes.forEach((c) => g.append(fiche(c))); ouvrir(res.cartes.length + " fichiers créés").append(g); }
+      return true;
+    }
+    const txt = (res.riche || res.reply || "").trim(), ls = txt.split("\n").map((l) => l.replace(/^#+\s*/, "").trimEnd()).filter((l) => l.trim());
+    const dit = ls.length === 1 && ls[0].match(/^(.{5,140}?\.) (?=[A-ZÉ][^,:.]{1,30}, [^:.]{3,30} : )/);      // « Plutôt non : pluie probable. Tours, dimanche… »
+    if (dit) ls.splice(0, 1, dit[1], ls[0].slice(dit[0].length));
+    const met = ls.map((l) => l.match(METEO)).filter(Boolean);
+    if (met.length && met.length >= ls.length - 1) {
+      const k = ouvrir("Météo" + (met.find((m) => m[1]) ? " à " + met.find((m) => m[1])[1] : "")), g = el("div", "s-met");
+      const avis = ls.find((l) => !METEO.test(l));
+      if (avis) k.append(el("p", "s-p", avis));
+      met.forEach((m, i) => { const d = el("div"); d.style.setProperty("--i", i); d.append(el("em", "", m[2]), ciel(m[3]), el("strong", "", `${m[5]}°`), el("small", "", `${m[3]}, minimum ${m[4]}°` + (m[6] ? `, pluie ${m[6]} %` : ""))); g.append(d); });
+      k.append(g); return true;
+    }
+    if (ls.length < 3) return false;
+    const src = [], corps = [];
+    for (const l of ls) { const u = l.match(/^\s*(?:source|en ligne|comparateur officiel)s?\s*:\s*(.+)$/i); if (u) src.push(u[1].trim()); else corps.push(l); }
+    const tete = /[:?]\s*$/.test(corps[0] || "") && corps.length > 1 ? corps.shift().replace(/\s*:\s*$/, "").replace(/\*\*/g, "") : demande || "Réponse";
+    const k = ouvrir(tete.length > 110 ? demande || "Réponse" : tete);
+    for (let i = 0; i < corps.length; ) {
+      if (/^\s*\|/.test(corps[i])) {
+        const t = el("table"), ligne = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((x) => x.trim());
+        for (let n = 0; i < corps.length && /^\s*\|/.test(corps[i]); i++) { if (/^[\s|:-]+$/.test(corps[i])) continue; const tr = el("tr"); ligne(corps[i]).forEach((x) => tr.append(riche(el(n ? "td" : "th"), x))); t.append(tr); n++; }
+        k.append(t); continue;
+      }
+      const court = (l) => !PUCE.test(l) && l.length < 170 && !/^\s*\|/.test(l) && corps.length > 3;
+      if (PUCE.test(corps[i]) || (court(corps[i]) && i + 1 < corps.length && court(corps[i + 1]))) {
+        const puce = PUCE.test(corps[i]), u = el("ul", "s-l" + (corps[i].match(PUCE)?.[1] ? " num" : ""));
+        for (let n = 0; i < corps.length && (puce ? PUCE.test(corps[i]) : court(corps[i])); i++, n++) { const li = riche(el("li"), corps[i].replace(PUCE, ""), true); li.style.setProperty("--i", Math.min(n, 12)); u.append(li); }
+        k.append(u); continue;
+      }
+      k.append(riche(el("p", "s-p"), corps[i++]));
+    }
+    if (src.length) { const d = el("div", "s-src"); src.forEach((s) => { const u = s.match(/https?:\/\/\S+/); const a = el(u ? "a" : "span", "", u ? hote(u[0]) : s); if (u) { a.href = u[0]; a.target = "_blank"; a.rel = "noopener"; } d.append(a); }); k.append(d); }
+    outil("Copier", async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(txt.replace(/\*\*/g, "")); b.textContent = "Copié"; } catch { b.textContent = "Copie refusée"; } });
+    return true;
+  }
+  $("s-fermer").onclick = fermer;
+  addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });
+  window.Scene = { reponse, carte, fermer, fiche, ciel, GENRE, svg };
+
+  // ---------- Panneau « Aujourd'hui » ----------
+  async function jour() {
+    try {
+      const r = await fetch("/api/jour", { headers: { "X-Jarvis-Token": jeton() } }); if (!r.ok) return;
+      const d = await r.json(), m = (d.meteo || "").match(/: (-?\d+) °C, (.+?), entre (-?\d+) et (-?\d+) °C, (\d+) %/), z = $("meteo");
+      z.hidden = !m;
+      if (m) { const t = el("div"); t.append(el("b", "", m[1] + "°"), el("div", "", `${m[2]}, pluie ${m[5]} %`)); z.replaceChildren(ciel(m[2]), t); }
+      const a = $("agenda"); a.replaceChildren();
+      const bloc = (nom, l, f) => { if (l?.length) { a.append(el("h3", "", nom)); l.forEach((x) => a.append(f(x))); } };
+      bloc("Rappels", d.rappels, (x) => { const g = x.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d) — (.+)$/), p = el("p"); if (g) { const j = new Date(+g[1], g[2] - 1, +g[3]), auj = j.toDateString() === new Date().toDateString(); p.append(el("i", "", (auj ? "" : `${g[3]}/${g[2]} `) + `${+g[4]} h ${g[5]}`), g[6]); } else p.append(x); return p; });
+      bloc("À faire", d.taches, (x) => el("p", "", x));
+    } catch {}
+  }
+  if (location.host !== "appassets.androidplatform.net") { setTimeout(jour, 600); setInterval(jour, 60000); }
+})();

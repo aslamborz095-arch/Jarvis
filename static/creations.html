@@ -1,0 +1,39 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Jarvis — Créations</title>
+<style>
+@font-face{font-family:Saira;src:url(/static/fonts/saira-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Saira;src:url(/static/fonts/saira-latin-500-normal.woff2) format("woff2");font-weight:500}
+@font-face{font-family:Saira;src:url(/static/fonts/saira-latin-300-normal.woff2) format("woff2");font-weight:300}
+:root{--c:#6fdcff;--ink:#e6f4fa;--mute:#7d9aa8;--line:rgba(140,205,230,.16)}*{box-sizing:border-box;margin:0}
+body{background:#03080d;color:var(--ink);font:400 15px/1.5 Saira,system-ui,sans-serif;min-height:100vh;padding:28px clamp(16px,4vw,56px) 60px}
+header{display:flex;flex-wrap:wrap;align-items:end;gap:18px 28px;margin-bottom:26px}h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1;flex:1;min-width:240px}
+a{color:inherit}.retour{color:var(--mute);text-decoration:none;font-size:14px;display:block;margin-bottom:14px}.retour:hover{color:var(--ink)}
+input{height:44px;width:min(280px,100%);padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(140,205,230,.05);color:var(--ink);font:inherit;outline:0}input:focus{border-color:var(--c)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:22px}nav button{height:40px;padding:0 15px;border:0;border-radius:12px;background:none;color:var(--mute);font:inherit;cursor:pointer}nav button:hover{color:var(--ink)}nav .on{background:rgba(111,220,255,.15);color:var(--c)}
+#g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:24px 20px}
+article{position:relative}article>a{display:block;text-decoration:none}.vue{display:grid;place-items:center;aspect-ratio:16/10.7;border-radius:14px;overflow:hidden;background:#0b1a24;border:1px solid var(--line);transition:border-color .2s}a:hover .vue,a:focus-visible .vue{border-color:var(--c)}
+.vue img{width:100%;height:100%;object-fit:cover;object-position:top}.vue svg{width:44px;height:44px;fill:none;stroke:var(--c);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+h2{font-size:15.5px;font-weight:500;margin:10px 40px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}small{color:var(--mute);font-size:13px}
+.x{position:absolute;right:0;bottom:6px;width:36px;height:36px;border:0;border-radius:10px;background:none;color:#55717e;font:20px/1 system-ui;cursor:pointer}.x:hover{color:#ff5a6e;background:rgba(255,90,110,.1)}
+.sur{width:auto;padding:0 12px;font:inherit;font-size:13px;color:#ff8a98;background:rgba(255,90,110,.14)}#vide{color:var(--mute);max-width:46ch}
+</style></head><body>
+<header><div style="flex:1;min-width:240px"><a class="retour" href="/">Retour à Jarvis</a><h1>Créations</h1></div><input id="q" type="search" placeholder="Chercher" aria-label="Chercher"></header>
+<nav id="f"></nav><div id="g"></div><p id="vide" hidden></p>
+<script>
+const jeton=(()=>{try{return window.JarvisAndroid?.kvGet?.("jarvis_token")||localStorage.getItem("jarvis_token")||""}catch{return ""}})(),H={"X-Jarvis-Token":jeton},$=i=>document.getElementById(i);
+const G={appli:["Applis",'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6M12 9v6"/>'],site:["Sites",'<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/>'],image:["Images",'<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M4 16l4.5-4.5 4 4L15 13l5 4.5"/>'],video:["Vidéos",'<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M10.5 9.5v5l4-2.5z"/>'],audio:["Audio",'<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/>'],"3d":["Objets 3D",'<path d="M12 3l7.8 4.500v9L12 21l-7.8-4.500v-9z"/><path d="M4.2 7.500L12 12l7.8-4.500M12 12v9"/>'],document:["Documents",'<path d="M6.5 3h7.500l4 4v14H6.500zM14 3v4h4M9.5 12h5M9.5 16h5"/>']};
+let L=[],quoi="";const u=c=>encodeURIComponent(c.dossier)+"/"+encodeURIComponent(c.nom),t=jeton?"?t="+encodeURIComponent(jeton):"";
+const el=(n,c,x)=>{const e=document.createElement(n);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function dessine(){
+  const q=$("q").value.toLowerCase(),v=L.filter(c=>(!quoi||c.genre===quoi)&&(c.titre+c.nom).toLowerCase().includes(q));
+  $("f").replaceChildren(...[["","Tout"],...Object.entries(G).filter(([k])=>L.some(c=>c.genre===k)).map(([k,x])=>[k,x[0]])].map(([k,n])=>{const b=el("button",k===quoi?"on":"",n);b.onclick=()=>{quoi=k;dessine()};return b}));
+  $("vide").hidden=!!v.length;$("vide").textContent=L.length?"Rien ne correspond à cette recherche.":"Rien ici pour l'instant. Demandez à Jarvis : « Crée une appli pour suivre mes séances ».";
+  $("g").replaceChildren(...v.map(c=>{
+    const a=el("article"),l=el("a"),d=el("div","vue"),im=c.genre==="image"?"/api/doc/"+u(c)+t:c.apercu?"/api/doc/.apercus/"+encodeURIComponent(c.apercu)+t:"";
+    if(im){const i=el("img");i.src=im;i.loading="lazy";i.alt="";d.append(i)}else d.innerHTML='<svg viewBox="0 0 24 24">'+G[c.genre][1]+"</svg>";
+    l.href=c.genre==="appli"||c.genre==="site"?"/voir/"+u(c):c.genre==="3d"?"/atelier":"/api/doc/"+u(c)+t;l.append(d,el("h2","",c.titre),el("small","",new Date(c.date*1000).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})+", "+(c.taille>1e6?(c.taille/1e6).toFixed(1).replace(".",",")+" Mo":Math.ceil(c.taille/1000)+" Ko")));
+    const x=el("button","x","×");x.setAttribute("aria-label","Mettre à la corbeille : "+c.titre);x.onclick=async()=>{if(!x.classList.contains("sur")){x.classList.add("sur");x.textContent="Corbeille ?";setTimeout(()=>{x.classList.remove("sur");x.textContent="×"},3000);return}
+      const r=await fetch("/api/doc/"+u(c),{method:"DELETE",headers:H});if(r.ok){L=L.filter(y=>y!==c);dessine()}};
+    a.append(l,x);return a}))}
+$("q").oninput=dessine;
+fetch("/api/creations",{headers:H}).then(async r=>{if(r.status===401)throw "Ouvrez d'abord Jarvis sur cet appareil pour entrer le code.";L=(await r.json()).creations;dessine()}).catch(e=>{$("vide").hidden=false;$("vide").textContent=typeof e==="string"?e:"PC injoignable."});
+</script></body></html>

@@ -1361,6 +1361,52 @@ def test_metier_27():
     assert "487,60" in f("Combien coûte l'assurance maladie en Suisse pour un adulte à Lausanne ?")
 
 
+def test_studio():
+    import pathlib, tempfile, studio as s, creator, brain, tools
+    d = pathlib.Path(tempfile.mkdtemp()) / "Jarvis"; anc = {k: getattr(s, k) for k in ("ROOT", "APPS", "SITES", "APERCUS", "VERSIONS", "essai", "_llm")}
+    s.ROOT, s.APPS, s.SITES, s.APERCUS, s.VERSIONS = d, d / "Applis", d / "Sites", d / ".apercus", d / ".versions"
+    page = lambda x: f"<!DOCTYPE html><html><head><title>Suivi</title></head><body><h1>{x}</h1><button>ok</button></body></html>"
+    dit, essais = [], [["erreur JavaScript : toto"], [], []]
+    def llm(p, n, fast=False):
+        dit.append(p)
+        if "s'est arrêté en route" in p: return "<h1>Un</h1><button>ok</button></body></html>"
+        if p.startswith("Voici une page"): return "<<<<<<< AVANT\n<h1>Un</h1>\n=======\n<h1>Deux</h1>\n>>>>>>> APRES"
+        return "<!DOCTYPE html><html><head><title>Suivi</title></head><body>"
+    try:
+        s._llm, s.essai = llm, lambda h, c=None: essais.pop(0) if essais else []
+        r = s.create_app("Suivi séances", "note mes séances"); assert "Appli créée" in r and "1 défaut" in r, r      # coupée puis reprise, testée, corrigée
+        f = d / "Applis" / "Suivi-seances.html"; assert "<h1>Deux</h1>" in f.read_text(encoding="utf-8")
+        c = s.cartes(r); assert c and c[0]["genre"] == "appli" and c[0]["titre"] == "Suivi", c
+        s._llm = lambda p, n, fast=False: "<<<<<<< AVANT\n<h1>Deux</h1>\n=======\n<h1>Trois</h1>\n>>>>>>> APRES"
+        assert "modifiée" in s.creation_edit("titre trois") and "Trois" in f.read_text(encoding="utf-8")
+        assert "précédente" in s.creation_undo() and "Deux" in f.read_text(encoding="utf-8")
+        assert s._appliquer(page("Un"), "<<<<<<< AVANT\nabsent\n=======\nx\n>>>>>>> APRES")[1] == 0
+        assert not s.cartes("C:\\Users\\x\\secret.pdf") and "Suivi" in s.creations_list()
+    finally:
+        for k, v in anc.items(): setattr(s, k, v)
+    import toolbox
+    noms = lambda q: {x[0] for x in toolbox.select([{"role": "user", "content": q}], tools.SPECS, brain.GROUPS)}
+    for q, o in (("Crée une appli pour suivre mes séances de lutte", "create_app"), ("Fais-moi un jeu de serpent", "create_app"), ("Change la couleur de la page en vert", "creation_edit")):
+        assert o in noms(q), (q, noms(q))
+
+
+def test_page_isolee():
+    import pathlib, server
+    from fastapi.testclient import TestClient
+    d = pathlib.Path.home() / "Documents" / "Jarvis" / "Applis"; d.mkdir(parents=True, exist_ok=True)
+    f = d / "zz-essai-isolement.html"; f.write_text("<html><head></head><body>x</body></html>", encoding="utf-8")
+    anc = server.auth; server.auth = lambda *a, **k: None
+    try:
+        c = TestClient(server.app, client=("127.0.0.1", 1))
+        r = c.get("/api/doc/Applis/" + f.name); p = r.headers["content-security-policy"]
+        assert "sandbox" in p and "allow-same-origin" not in p and "connect-src 'none'" in p and "localStorage" in r.text
+        assert c.post("/api/memo/Applis/" + f.name, content='{"n":"</script>3"}').json()["ok"]
+        t = c.get("/api/doc/Applis/" + f.name).text; assert "u003c/script>3" in t and t.count("</script>") == 1
+        assert c.post("/api/memo/Applis/absent.html", content="{}").status_code == 404 and any(x["nom"] == f.name for x in c.get("/api/creations").json()["creations"])
+    finally:
+        server.auth = anc; f.unlink(); server._memo("Applis", f.name).unlink(missing_ok=True)
+
+
 def test_recherche_rapide():
     import sys, types, time, verif, research
     vu = []

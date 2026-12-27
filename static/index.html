@@ -14,21 +14,16 @@
 <body class="booting">
 <canvas id="bg"></canvas>
 <div class="vignette"></div>
-<div class="scan"></div>
 
 <!-- Séquence de démarrage -->
 <div id="boot">
-  <div class="boot-logo">J.A.R.V.I.S.</div>
+  <div class="boot-logo">JARVIS</div>
   <div id="boot-lines"></div>
   <div class="boot-bar"><i></i></div>
 </div>
 
 <header>
-  <div class="brand">
-    <b>J.A.R.V.I.S.</b>
-    <small>Just A Rather Very Intelligent System</small>
-  </div>
-  <div class="clock"><span id="clock">--:--</span><span id="sec">00</span><div id="date"></div></div>
+  <div class="brand"><b>JARVIS</b></div>
   <div class="chips">
     <span id="st-net" class="chip">RÉSEAU</span>
     <span id="st-brain" class="chip">CERVEAU</span>
@@ -37,40 +32,52 @@
   </div>
 </header>
 
-<aside class="panel sys">
-  <div class="ptitle">SYSTÈME</div>
-  <div class="meter"><label>PROCESSEUR</label><div class="track"><i id="bar-cpu"></i></div><b id="v-cpu">--</b></div>
-  <div class="meter"><label>MÉMOIRE</label><div class="track"><i id="bar-ram"></i></div><b id="v-ram">--</b></div>
-  <div class="meter"><label>BATTERIE PC</label><div class="track"><i id="bar-bat"></i></div><b id="v-bat">--</b></div>
-  <div class="meter"><label>BATTERIE MOBILE</label><div class="track"><i id="bar-pbat"></i></div><b id="v-pbat">--</b></div>
-  <div class="spark"><canvas id="spark"></canvas></div>
-  <div class="pfoot" id="ver">—</div>
+<nav class="rail" aria-label="Espaces">
+  <a class="tool" href="/creations" data-nom="Créations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z"/><path d="M4 8.5l8 4.5 8-4.5M12 13v7"/></svg></a>
+  <a class="tool" href="/tableau" data-nom="Urgences"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="1.6"/></svg></a>
+  <a class="tool" href="/missions" data-nom="Missions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><path d="M12 1.8v4M12 18.2v4M1.8 12h4M18.2 12h4"/></svg></a>
+  <a class="tool" href="/atelier" data-nom="Atelier 3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="2.6"/></svg></a>
+  <button id="btn-hands" class="tool" data-nom="Mains"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V6.2a1.6 1.6 0 0 1 3.2 0V11m0-6.3a1.6 1.6 0 0 1 3.2 0V11m0-4.6a1.6 1.6 0 0 1 3.2 0V15c0 3.6-2.4 6-6 6-2.7 0-4.2-1-5.6-3.400L3.7 13.600a1.5 1.5 0 0 1 2.5-1.600L8 14"/></svg></button>
+  <button id="btn-phone" class="tool" data-nom="Téléphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.8 18.500h2.4"/></svg></button>
+  <button id="btn-cfg" class="tool" data-nom="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+</nav>
+
+<aside class="jour">
+  <div class="clock"><span id="clock">--:--</span><span id="sec">00</span></div>
+  <div id="date"></div>
+  <div id="meteo" hidden></div>
+  <div id="agenda"></div>
+  <div class="sys">
+    <div class="meter"><label>Processeur</label><b id="v-cpu">--</b><div class="track"><i id="bar-cpu"></i></div></div>
+    <div class="meter"><label>Mémoire</label><b id="v-ram">--</b><div class="track"><i id="bar-ram"></i></div></div>
+    <div class="meter"><label>Batterie PC</label><b id="v-bat">--</b><div class="track"><i id="bar-bat"></i></div></div>
+    <div class="meter"><label>Batterie mobile</label><b id="v-pbat">--</b><div class="track"><i id="bar-pbat"></i></div></div>
+    <canvas id="spark" hidden></canvas>
+    <div id="ver">—</div>
+  </div>
 </aside>
 
 <main>
   <button id="reactor" aria-label="Parler à Jarvis"><canvas id="core"></canvas></button>
   <div id="state" data-text="EN VEILLE">EN VEILLE</div>
   <div id="say" aria-live="polite"></div>
-  <div id="hint">Touchez le réacteur · ∞ pour converser à la voix</div>
+  <div id="hint">Touchez l'orbe pour parler</div>
+  <section id="stage" hidden aria-label="Résultat">
+    <div class="s-tete"><h2 id="s-titre"></h2><span id="s-outils"></span><button id="s-fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="s-corps"></div>
+  </section>
 </main>
 
-<section class="panel log">
-  <div class="ptitle">JOURNAL</div>
-  <div id="feed"></div>
-</section>
+<section class="log" aria-label="Conversation"><div id="feed"></div></section>
 
 <footer>
-  <button id="btn-hands" class="tool" title="Contrôle par les mains">✋</button>
-  <button id="btn-phone" class="tool" title="Téléphone">📱</button>
-  <button class="tool" title="Urgences : mails, agenda, tâches" onclick="location.href='/tableau'">☰</button>
-  <button class="tool" title="Missions & projets" onclick="location.href='/missions'">🎯</button>
-  <button class="tool" title="Atelier holographique 3D" onclick="location.href='/atelier'">⬡</button>
-  <button id="btn-cfg" class="tool" title="Réglages">⚙</button>
-  <button id="btn-img" class="tool" title="Envoyer une photo ou un document">📎</button>
-  <input id="img-file" type="file" accept="image/*,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv" hidden>
-  <form id="form"><input id="input" placeholder="Votre ordre, monsieur…" autocomplete="off" enterkeyhint="send"></form>
-  <button id="btn-talk" class="tool" title="Conversation mains libres">∞</button>
-  <button id="btn-mic" class="tool mic" title="Parler (Espace)">🎙</button>
+  <div class="barre">
+    <button id="btn-img" class="tool" aria-label="Envoyer une photo ou un document"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11.500l-7.3 7.300a4.6 4.6 0 0 1-6.5-6.500l7.8-7.800a3.1 3.1 0 0 1 4.4 4.400l-7.8 7.800a1.5 1.5 0 0 1-2.2-2.200l7-7"/></svg></button>
+    <input id="img-file" type="file" accept="image/*,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv" hidden>
+    <form id="form"><input id="input" placeholder="Votre ordre, monsieur…" autocomplete="off" enterkeyhint="send"></form>
+    <button id="btn-talk" class="tool" aria-label="Conversation mains libres" title="Conversation mains libres"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 8.500c-2.3 0-4 1.5-4 3.500s1.7 3.5 4 3.500c3.6 0 5.4-7 9-7 2.3 0 4 1.5 4 3.500s-1.7 3.5-4 3.500c-3.6 0-5.4-7-9-7z"/></svg></button>
+    <button id="btn-mic" class="tool mic" aria-label="Parler" title="Parler (Espace)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.500a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+  </div>
 </footer>
 
 <div id="confirm" class="modal" hidden>
@@ -159,6 +166,8 @@
 
 <script src="/static/fx.js"></script>
 <script type="module">import("/static/fx3d.js").catch((e) => console.warn("3D indisponible, rendu 2D", e));</script>
+<script src="/static/cadre.js"></script>
+<script src="/static/stage.js"></script>
 <script src="/static/hud.js"></script>
 <script type="module" src="/static/hands.js?v=5"></script>
 </body>

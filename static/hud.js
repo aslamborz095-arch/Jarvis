@@ -40,8 +40,8 @@ if (WALL) {
   const box = $("boot-lines");
   lines.forEach((l, i) => setTimeout(() => {
     const d = document.createElement("div"); d.innerHTML = `${l}<span class="okk">OK</span>`; box.appendChild(d);
-  }, 280 + i * 380));
-  setTimeout(() => document.body.classList.remove("booting"), 2900);
+  }, 160 + i * 220));
+  setTimeout(() => document.body.classList.remove("booting"), 1800);
 })();
 
 // ---------- Mémoire commune PC ⇄ téléphone ----------
@@ -167,7 +167,7 @@ async function poll() {
     chip("st-brain", s.claude ? "CLAUDE" : live.length ? live[0].name.toUpperCase() + (live.length > 1 ? " +" + (live.length - 1) : "") : s.local ? "LOCAL" : "AUCUN CERVEAU", s.claude || live.length ? "ok" : s.local ? "warn" : "bad");
     chip("st-wake", s.wake_dead ? "MICRO MUET" : s.wake ? "HEY JARVIS" : "MICRO OFF", s.wake && !s.wake_dead ? "ok" : "warn");
     if (s.wake_dead && !window._deadSaid) { window._deadSaid = 1; line("Le micro du PC ne capte rien : branchez un micro ou un casque (je bascule dessus automatiquement).", "log"); }
-    $("ver").textContent = (s.version ? "VERSION " + s.version.toUpperCase() : "") + "  ·  " + (s.update || "").toUpperCase();
+    $("ver").textContent = (s.version ? "Version " + s.version : "") + "  ·  " + (s.update || "").toUpperCase();
   } catch (e) { if (e.message !== "auth") setSolo(true); }
 }
 setInterval(poll, 5000); poll();
@@ -307,6 +307,7 @@ function handle(res, voice = true) {
   }
   line(res.reply || "…");
   if (live.on) liveEnd(res.reply || "…"); else typeOut(res.reply || "…", lastAsked);
+  window.Scene?.reponse(res, lastAsked);
   if (voice === "streamed") return sayDone(res.reply || "");
   if (voice) speak(res.reply || ""); else { setState(""); nextTurn(); }
 }
@@ -381,7 +382,7 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", generate_image: "IMAGE", create_webpage: "SITE", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+  python_run: "CALCUL", create_document: "DOCUMENT", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
   if (form) form.append("live", "1");
@@ -408,6 +409,7 @@ async function askLive(text, form) {   // form : photo (FormData) ; sinon messag
       else if (e.t === "reset") liveReset();
       else if (e.t === "tool") setState("thinking", TOOL_FR[e.name] || e.name.replace(/_/g, " ").toUpperCase());
       else if (e.t === "stage") setState("thinking", e.label);
+      else if (e.t === "carte") window.Scene?.carte(e.carte);
       else if (e.t === "done") res = e.res;
     }
   }
@@ -424,7 +426,7 @@ async function send(text) {
   if (CONV && /^(stop|arr[eê]te|merci jarvis|c'est tout|fin de la conversation)\b/i.test(text)) {
     CONV = false; $("btn-talk").classList.remove("on"); typeOut("Très bien, monsieur."); return speak("Très bien, monsieur.");
   }
-  lastAsked = text; line(text, "user"); setState("thinking"); typeOut("…", text);
+  lastAsked = text; line(text, "user"); window.Scene?.fermer(); setState("thinking"); typeOut("…", text);
   try {
     if (SOLO) return handle(await soloAsk(text));
     const { res, streamed } = await askLive(text);
@@ -675,7 +677,7 @@ async function pollEvents() {
         if (!live.on) { liveStart(lastWake); live.failed = true; }   // pas de voix navigateur en double
         live.buf = e.text; live.node.data = clean(e.text);
       }
-      if (e.type === "user") { line(e.text, "user"); lastWake = e.text; }
+      if (e.type === "user") { line(e.text, "user"); lastWake = lastAsked = e.text; window.Scene?.fermer(); }
       if (e.type === "reply" || e.type === "confirm") handle(e.res, false);
       if (e.type === "reminder") { line("⏰ Rappel : " + e.text); typeOut("⏰ " + e.text); }
       if (e.type === "evolve") evolveCard(e);

@@ -228,8 +228,19 @@ def corbeille():
     return "fichier mis à la corbeille"
 
 
+def creations():
+    import studio
+    assert studio.navigateur(), "ni Edge ni Chrome"
+    vue = pathlib.Path(os.environ.get("TEMP", ".")) / "vue-essai.png"; vue.unlink(missing_ok=True)
+    bon = "<!DOCTYPE html><html><head><title>é</title></head><body><h1>Une page correcte, avec des accents éàç</h1><button onclick='this.textContent=1'>a</button><script>localStorage.setItem('x',1)</script></body></html>"
+    r = studio.essai(bon, vue); assert r == [] and vue.stat().st_size > 3000, r
+    r = studio.essai(bon.replace("this.textContent=1", "absent()").replace("<h1>", "<h1 style='width:900px'>"))
+    assert len(r) == 2 and "absent" in r[0] and "déborde" in r[1], r
+    return "page ouverte, défauts trouvés"
+
+
 ko = 0
-for f in (corbeille, reparation_micro, mot_eveil, commandes, python_run, documents, modele_3d, voix, video, livre_audio, ecran, mains, ecoute):
+for f in (corbeille, creations, reparation_micro, mot_eveil, commandes, python_run, documents, modele_3d, voix, video, livre_audio, ecran, mains, ecoute):
     t = time.time()
     try:
         print("✓", f.__name__, "—", str(f())[:700], f"({time.time() - t:.0f} s)", flush=True)

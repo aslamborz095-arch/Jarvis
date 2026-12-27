@@ -1,0 +1,13 @@
+// Une création (page ou appli) dans un cadre isolé de Jarvis. Ses données sont confiées au serveur : les mêmes sur le PC et le téléphone.
+window.cadre = (ou, c, jeton) => {
+  const f = document.createElement("iframe"), chemin = encodeURIComponent(c.dossier) + "/" + encodeURIComponent(c.nom);
+  f.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock");
+  f.title = c.titre || c.nom;
+  f.src = "/api/doc/" + chemin + (jeton ? "?t=" + encodeURIComponent(jeton) : "");
+  addEventListener("message", (e) => {
+    if (e.source !== f.contentWindow || typeof e.data?.memo !== "string" || e.data.memo.length > 4e6) return;
+    fetch("/api/memo/" + chemin, { method: "POST", headers: { "X-Jarvis-Token": jeton || "", "Content-Type": "application/json" }, body: e.data.memo, keepalive: e.data.memo.length < 6e4 }).catch(() => {});
+  });
+  ou.replaceChildren(f);
+  return f;
+};

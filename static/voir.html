@@ -1,0 +1,10 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Jarvis</title>
+<style>html,body{margin:0;height:100%;background:#03080d;color:#e6f4fa;font:16px system-ui}iframe{display:block;width:100%;height:100%;border:0;background:#fff}p{padding:40px 24px}a{color:#6fdcff}</style></head><body><div id="ou" style="height:100%"></div>
+<script src="/static/cadre.js"></script><script>
+const jeton=(()=>{try{return window.JarvisAndroid?.kvGet?.("jarvis_token")||localStorage.getItem("jarvis_token")||""}catch{return ""}})();
+const [,,dossier,nom]=location.pathname.split("/").map(decodeURIComponent);
+document.title=nom.replace(/\.html?$/,"").replace(/-/g," ");
+fetch("/api/doc/"+encodeURIComponent(dossier)+"/"+encodeURIComponent(nom),{headers:{"X-Jarvis-Token":jeton}}).then(r=>{
+  if(r.ok)cadre(document.getElementById("ou"),{dossier,nom,titre:document.title},jeton);
+  else document.getElementById("ou").innerHTML='<p>'+(r.status===401?"Ouvrez d'abord Jarvis sur cet appareil pour entrer le code.":"Cette création n'existe plus.")+' <a href="/creations">Mes créations</a></p>'}).catch(()=>{document.getElementById("ou").innerHTML="<p>PC injoignable.</p>"});
+</script></body></html>
