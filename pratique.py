@@ -219,6 +219,16 @@ RELU = {
                 "En France : prévenez impôts, Assurance maladie, banque et employeur.\nSource : https://www.lausanne.ch/vie-pratique/integration/vivre-a-lausanne/s-installer-a-lausanne",
     "proteines": "Protéines pour un lutteur de 80 kg : 110 à 160 g par jour, soit 1,4 à 2 g par kilo.\n- Entraînement normal : vers 130 g.\n- Perte de poids ou grosse semaine : plutôt 160 g.\n- Répartissez : 25 à 35 g par repas, quatre fois par jour.\n"
                  "Repères : 100 g de poulet cuit = 30 g, 3 œufs = 19 g, 200 g de fromage blanc = 15 g, 100 g de lentilles cuites = 9 g.\nMaladie des reins : demandez d'abord à un médecin.\nRepère : Société internationale de nutrition sportive (ISSN, 2017).",
+    "ivre": "Personne ivre et agressive aux urgences :\n1. Placez-vous de côté, à plus de deux longueurs de bras, sortie libre pour vous et pour elle.\n2. Une seule personne parle. Voix basse, phrases courtes, son nom si vous le connaissez.\n"
+            "3. Reconnaissez l'émotion, pas l'insulte : « Je vois que l'attente vous énerve. »\n4. Donnez une limite claire et deux choix : « Vous vous asseyez ici, ou nous parlons dehors. »\n5. Écartez le public et tout objet qui peut servir d'arme. Appelez un collègue avant que ça monte.\n"
+            "6. Ni leçon de morale, ni menace, ni contact sans raison.\nPrévenez toujours un soignant : confusion, chute, somnolence ou malaise peuvent cacher un traumatisme crânien ou une hypoglycémie. Ne la laissez pas partir seule sans avis médical.\n"
+            "Coups ou arme : renfort, puis 17. Ensuite, compte rendu écrit.",
+    "double_jambe": "Double jambe (double leg), étape par étape :\n1. Préparation : gagnez les mains ou faites réagir. N'attaquez jamais de loin.\n2. Changement de niveau : pliez les genoux, dos droit, tête haute.\n3. Pénétration : grand pas entre ses pieds, le genou avant touche le tapis et glisse.\n"
+                    "4. Contact : épaule contre son ventre, tête collée à son flanc, regard vers l'avant. Mains derrière ses genoux, coudes serrés.\n5. Remontez vite le pied arrière et poussez en continu.\n6. Finition : tournez côté tête en fauchant ses jambes, ou soulevez et déposez. Suivez au sol pour contrôler.\n"
+                    "Erreurs : tête basse (danger pour le cou, guillotine), dos rond, arrêt après le contact.\nExercice : 5 × 10 pénétrations à vide, puis 5 × 5 avec un partenaire qui résiste peu.",
+    "permis_lb": "Suisse, permis des citoyens de l'Union européenne :\n- L (courte durée) : contrat de plus de 3 mois et de moins d'un an. Valable le temps du contrat.\n- B (séjour) : contrat d'un an ou plus, ou sans limite de durée. Valable 5 ans, renouvelable.\n"
+                 "- G (frontalier) : vous habitez en France et rentrez au moins une fois par semaine.\n- Moins de 3 mois de travail : pas de permis, l'employeur annonce en ligne.\nLe contrat de travail décide du permis. Demande à la commune, avant de commencer.\n"
+                 "Source : https://www.sem.admin.ch/fr/faq-libre-circulation-des-personnes",
     "poids": "Perdre du poids avant une compétition de lutte, sans se mettre en danger :\n- Commencez plusieurs semaines avant, progressivement. C'est la meilleure stratégie pour la santé et la performance, selon l'INSEP.\n"
              "- Réduisez un peu les quantités, gardez les protéines à chaque repas et les légumes. Gardez assez de glucides autour des entraînements.\n- Buvez normalement jusqu'au bout. Ni sauna, ni combinaison de sudation, ni diurétique, ni privation d'eau.\n"
              "- Une perte rapide fait surtout perdre de l'eau et du muscle, donc de la force. Des lutteurs en sont morts.\n- Trop loin du poids à une semaine de la pesée : combattez dans la catégorie au-dessus.\n"
@@ -550,3 +560,20 @@ SPECS = [("fuel_prices", "Prix des carburants autour d'une ville française (don
          ("cinema_today", "Films et horaires du jour dans les cinémas de Tours (CGR Centre et Studio). soir=true : à partir de 18 h.", {"type": "object", "properties": {"soir": {"type": "boolean"}}})]
 FUNCS = {"salaire_suisse": salaire_suisse, "fuel_prices": fuel_prices, "numero_urgence": secours, "cinema_today": cinema_today}
 DANGEROUS = set()
+
+
+def placement(capital, taux, ans, mois=0.0):
+    """Intérêts composés, une fois par an ; versements mensuels facultatifs."""
+    fr = lambda x: f"{x:,.0f}".replace(",", " ")
+    n = round(ans * 12)
+    if capital and not mois:
+        total = capital * (1 + taux / 100) ** ans
+    else:
+        m = (1 + taux / 100) ** (1 / 12) - 1
+        total = capital * (1 + m) ** n + (mois * ((1 + m) ** n - 1) / m if m else mois * n)
+    verse = capital + mois * n
+    t = f"{taux:g}".replace(".", ",")
+    a = f"{ans:g}".replace(".", ",") + (" an" if ans < 2 else " ans")
+    quoi = " et ".join(([f"{fr(capital)} €"] if capital else []) + ([f"{fr(mois)} € par mois"] if mois else []))
+    return (f"{quoi} à {t} % pendant {a} : {fr(total - verse)} € d'intérêts, monsieur. Vous auriez {fr(total)} € au total, pour {fr(verse)} € versés.\n"
+            f"Intérêts gardés et replacés chaque année, avant impôts et frais. Hors livrets exonérés, comptez environ 30 % d'impôts sur les intérêts.")

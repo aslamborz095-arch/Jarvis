@@ -91,6 +91,20 @@ ACCENT = "1F5F52"
 LETTRE = re.compile(r"(?i)(lettre|courrier)\b")
 
 
+def _unites(blocks):
+    """« 30 » dans une colonne de montants en € → « 30 € »."""
+    for k, v in blocks:
+        for j in range(1, len(v[0]) if k == "table" and v else 0):
+            c = [r[j].strip() for r in v[1:] if j < len(r) and r[j].strip()]
+            u = [x[-1] for x in c if re.fullmatch(r"[\d\s,.]*\d\s*€", x)]
+            nus = [x for x in c if re.fullmatch(r"\d[\d\s]*(?:[,.]\d+)?", x)]
+            if nus and len(u) + len(nus) == len(c) and len(u) > len(nus):
+                for r in v[1:]:
+                    if j < len(r) and r[j].strip() in nus:
+                        r[j] = r[j].strip() + " €"
+    return blocks
+
+
 def _totaux(blocks):
     """Ligne « Total » laissée vide par l'IA : la somme est calculée ici."""
     for k, v in blocks:
@@ -468,7 +482,8 @@ def _graphique(ws):
     ws._titre_graphique = str(ws.cell(1, c).value or "")
     g.x_axis.delete = g.y_axis.delete = False
     g.y_axis.majorGridlines = None
-    ws.add_chart(g, f"{ws.cell(1, ws.max_column + 2).column_letter}2")
+    from openpyxl.utils import get_column_letter
+    ws.add_chart(g, f"{get_column_letter(ws.max_column + 2)}2")      # ws.cell() créait des colonnes vides
 
 
 def _total(ws):
@@ -511,6 +526,7 @@ def create_document(title: str, content: str, format: str = "docx"):
         mots = lambda x: set(re.findall(r"\w{3,}|\d+", x.lower()))
         if len(mots(title) & mots(blocks[0][1])) >= 0.6 * max(1, len(mots(title))):      # titre répété par l'IA : une seule fois
             blocks[0] = ("h1", title)
+    blocks = _unites(blocks)
     if f in ("docx", "pdf"):
         blocks = _totaux(blocks)
     try:
@@ -565,7 +581,7 @@ def trouver(name=""):
 
 MODIF = """Voici un document en Markdown. Modification demandée par l'utilisateur : {q}
 {forme}
-N'invente aucun fait, prix, nom ni date : si une information manque, écris un repère entre crochets, par exemple [montant]. Recalcule les totaux touchés.
+N'invente aucun fait, prix, nom ni date : si une information manque, écris un repère entre crochets, par exemple [montant]. Recalcule les totaux touchés. Une ligne ajoutée suit la forme des autres (majuscule, unité, colonnes) et se place avant le total.
 
 DOCUMENT :
 {t}"""

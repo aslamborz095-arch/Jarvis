@@ -452,6 +452,19 @@ def _dimanche(m):
     return pratique.dimanche(proactive.CITY)
 
 
+def _placement(m):
+    import pratique
+    q = m.string
+    n = lambda x: float(re.sub(r"\s", "", x).replace(",", "."))
+    t, a = re.search(r"(\d+(?:[.,]\d+)?) ?(?:%|pour ?cent)", q), re.search(r"(\d+(?:[.,]\d+)?) ?ans?\b", q)
+    par = re.search(r"(\d[\d ]*(?:[.,]\d+)?) ?(?:€|euros?) (?:par|chaque|tous les) mois", q)
+    c = re.search(r"(\d[\d ]*(?:[.,]\d+)?) ?(?:€|euros?)", q.replace(par[0], " ") if par else q)
+    if not (t and a and (par or c)):
+        return None
+    t, a, c, p = n(t[1]), n(a[1]), n(c[1]) if c else 0.0, n(par[1]) if par else 0.0
+    return pratique.placement(c, t, a, p) if 0 < t <= 30 and 0 < a <= 60 and 0 < c + p < 1e8 else None
+
+
 def _demission(m):
     import pratique
     return pratique.lettre_demission()
@@ -929,6 +942,10 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?=.*\b(?:demarr\w*|allum\w*)\b)(?=.*\b(?:froid|hiver|gel|gele)\b)(?!.*\b(?:voiture|acheter)\b).{12,120}", _relu("froid")),
     (r"(?=.*\b(?:renforcer|ameliorer|travailler|muscler|exercices?)\b)(?=.*\b(?:la prise|ma prise|grip|la poigne|ma poigne|avant-bras)\b)(?!.*\b(?:masse|electrique|poids)\b).{12,110}", _relu("prise")),
     (r"(?=.*\b(?:idees?|que faire|quoi faire|sortir|sorties?|activites?)\b)(?=.*\b(?:tours|couple|copine|deux|amoureux)\b)(?=.*\b(?:tours|week-end|soir|sortie|sortir)\b)(?!.*\b(?:film|cinema|cadeau|repas|recette|restaurant|resto|voyage|paris|suisse|enfants?|plusieurs tours|demi-tours|anniversaire|rupture|dispute)\b).{12,110}", _relu("sortie_tours")),
+    (r"(?=.*(?:€|\beuros?\b))(?=.*(?:%|pour ?cent))(?=.*\d ?ans?\b)(?=.*\b(?:place\w*|rapporte\w*|interets?|epargne\w*|investi\w*|livret|verse\w*)\b)(?!.*\b(?:pret|credit|emprunt\w*|mensualites?|rembours\w*|loyer|inflation|perds?|frais)\b).{15,130}", _placement),
+    (r"(?=.*\b(?:calmer|gerer|apaiser|reagir|faire face|que faire|maitriser)\b)(?=.*\b(?:ivre|alcoolise\w*|saoule?|bourre\w*|sous l'alcool)\b)(?!.*\b(?:conduire|volant|ami|amie|copine|enfant|mere|pere)\b).{15,130}", _relu("ivre")),
+    (r"(?=.*\b(?:double jambe|double leg|double jambes|ramassement de jambes|deux jambes)\b)(?=.*\b(?:explique\w*|comment|etapes?|technique|apprendre|faire|enseigner)\b)(?!.*\b(?:programme|seance|contre|defendre|bloquer|video|muscler)\b).{12,110}", _relu("double_jambe")),
+    (r"(?=.*\b(?:permis|autorisation)\b)(?=.*\bl\b)(?=.*\bb\b)(?=.*\b(?:suisse|difference|sejour)\b)(?!.*\b(?:conduire|moto|a2|remorque)\b).{12,110}", _relu("permis_lb")),
     (r"(?=.*\b(?:couteau|arme blanche|arme|cutter|machette)\b)(?=.*\b(?:patient|urgences|hopital|menace\w*|agresseur|visiteur)\b)(?=.*\b(?:que faire|quoi faire|comment|reagir|reagis|dois-je|je fais)\b)(?!.*\b(?:film|histoire|chapitre|roman|jeu|port d'arme|loi)\b).{15,130}", _relu("arme")),
     (r"(?=.*\b(?:prouver|preuve|reclamer|recuperer|non payees?|impayees?|pas payees?)\b)(?=.*\bheures?\b)(?=.*\b(?:nuits?|supp\w*|travail|payees?|impayees?)\b)(?!.*\b(?:suisse|mail|lettre|courrier|ecris|redige)\b).{15,130}", _relu("heures")),
     (r"(?=.*\b(?:papiers?|demarches?|documents?|formalites?|que faire|etapes?)\b)(?=.*\blausanne\b)(?=.*\b(?:install\w*|emmenag\w*|arriv\w*|habiter|vivre|demenag\w*)\b)(?!.*\b(?:etudiant|geneve|enfants?)\b).{15,130}", _relu("lausanne")),

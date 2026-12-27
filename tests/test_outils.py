@@ -1355,6 +1355,13 @@ def test_retouche_document():
     assert "document_edit" in [x[0] for x in brain.select_tools(u("mets-le en PDF"))]
 
 
+def test_colonnes_et_unites():
+    import docmaker as d, openpyxl
+    md = "| Poste | Montant |\n|---|---|\n| Assurance | 65 € |\n| Essence | 80 € |\n| Entretien | 40 € |\n| Parking | 30 |\n| Total | |"
+    d.create_document("Essai colonnes", md, "xlsx"); w = openpyxl.load_workbook(d.trouver("essai colonnes")[0]).active
+    assert w.max_column == 2 and w["B5"].value == 30 and "€" in w["B5"].number_format and len(w._charts) == 1
+
+
 def test_image_en_attente():
     import creator, evolve, httpx, time
     v, g, dit = (evolve._llm, httpx.get, creator._dire), creator._gemini_image, []
@@ -1378,7 +1385,12 @@ def test_image_en_attente():
 
 
 def test_fiches_29():
-    import instant, verif, brain
+    import instant, verif, brain, pratique
+    for q, m in (("Combien rapporte 5000 euros placés à 3 % pendant 10 ans ?", "1 720 € d'intérêts"), ("Si je place 100 € par mois à 3 % pendant 10 ans, combien j'aurai ?", "12 000 € versés"),
+                 ("Comment calmer une personne ivre agressive aux urgences ?", "deux choix"), ("Explique-moi la double jambe en lutte étape par étape", "Pénétration"),
+                 ("Quelle est la différence entre un permis L et un permis B en Suisse ?", "Valable 5 ans")):
+        assert m in str(instant.answer(q)).replace("\u202f", " ").replace("\xa0", " "), (q, instant.answer(q))
+    assert "d'intérêts" not in str(instant.answer("Mensualités d'un prêt de 5000 euros à 3 % sur 10 ans") or "")
     for q, m in (("Que faire si un patient me menace avec un couteau aux urgences ?", "obstacle"), ("Comment prouver mes heures de nuit non payées ?", "3 ans"),
                  ("Quels papiers pour un Français qui s'installe à Lausanne ?", "14 jours"), ("Combien de protéines par jour pour un lutteur de 80 kg ?", "110 à 160")):
         assert m in str(instant.answer(q)), (q, instant.answer(q))

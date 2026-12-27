@@ -471,7 +471,7 @@ def select_tools(messages, extra=(), local=False):
         out = [s for s in out if s[0] not in ("screen_task", "mouse", "keyboard", "create_skill", "create_app", "create_webpage", "open_target", "write_file")]
         out += [s for s in tools.SPECS if s[0] in ("creation_edit", "creation_undo") and s[0] not in {x[0] for x in out}]
     if retouche_doc(messages):
-        out = [s for s in out if s[0] not in ("screen_task", "mouse", "keyboard", "create_skill", "open_target", "write_file")]
+        out = [s for s in out if s[0] not in ("screen_task", "mouse", "keyboard", "create_skill", "open_target", "write_file", "list_dir", "read_file", "find_files", "search_in_files")]
         out += [s for s in tools.SPECS if s[0] == "document_edit" and s[0] not in {x[0] for x in out}]
     if local:             # à place fixe, après le noyau (texte déjà lu par Ollama)
         n = sum(s[0] in toolbox.LOCAL_CORE for s in out)
@@ -555,6 +555,9 @@ def _exec(st, c):
         q = next((_plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", m["content"])) for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
         if re.match(r"\W*(?:peux-tu |tu peux |jarvis,? )*(?:me )?(?:cree|creer|fais|fabrique|construis|code|genere|developpe)(?:-moi| moi)? (?:une?|le|la) (?:nouvelle? |petite? |vraie? )*(?:appli|application|jeu|outil|site|page|quiz|calculateur|simulateur)", q):
             return "Refusé : l'utilisateur demande une NOUVELLE création. Appelle create_app (ou create_webpage) maintenant, sans toucher à l'ancienne."
+    if c["name"] == "document_edit" and isinstance(c["args"], dict) and c["args"].get("changes") and not re.match(r"(?i)\W*annule", str(c["args"]["changes"])):      # l'IA oubliait le montant (« ajoute une ligne parking », 27/12)
+        q = next((re.sub(r"^\s*\[[^\]]*\]\s*", "", m["content"]) for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
+        c["args"]["changes"] = f"{c['args']['changes']} (ses mots exacts : « {q[:500]} »)"
     if c["name"] == "create_document" and isinstance(c["args"], dict):      # budget en « CHF » alors qu'il vit en France
         q = _plain(" ".join(m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str)))
         if not re.search(r"chf|franc|suisse|geneve|lausanne|sion", q):
@@ -1186,7 +1189,7 @@ def _ask(message):
         keep = 30 if backend in ("claude", "ollama") else 12
         # jusqu'à CETTE demande : une autre, posée en même temps, peut avoir ajouté des messages après
         fin = next((i + 1 for i in range(len(HISTORY) - 1, -1, -1) if HISTORY[i] is mine), None)
-        msgs = fresh([dict(m) for m in (HISTORY[:fin][-keep:] if fin else [mine])], message, bool(src or doux))
+        msgs = fresh([dict(m) for m in (HISTORY[:fin][-keep:] if fin else [mine])], message, bool(src or doux or memo))
         if keep == 12:
             msgs = alleger(msgs)
         if lessons:
