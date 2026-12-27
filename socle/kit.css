@@ -5,7 +5,7 @@
 [data-theme=acier]{--fond:#eef1f5;--carte:#fff;--encre:#17202e;--doux:#5f6d80;--trait:#d7dee8;--accent:#2455c3;--second:#d3572f;--r:10px}
 [data-theme=corail]{--fond:#fff5f1;--carte:#fff;--encre:#33201d;--doux:#86655e;--trait:#f0dcd5;--accent:#d3483a;--second:#2a7f86;--r:20px}
 [data-theme=foret]{--fond:#121a16;--carte:#1b2620;--encre:#eaf1ea;--doux:#9bb0a2;--trait:#2b3a32;--accent:#7fd49b;--sur:#0b2114;--second:#e8b45e;--rouge:#ff8a80;--vert:#7fd49b;color-scheme:dark}
-*{box-sizing:border-box;margin:0}html{-webkit-text-size-adjust:100%}[hidden]{display:none!important}
+*{box-sizing:border-box;margin:0}html{-webkit-text-size-adjust:100%;scrollbar-width:thin}html:has([data-theme=nuit],[data-theme=sport],[data-theme=foret]){color-scheme:dark}[hidden]{display:none!important}
 body{min-height:100vh;background:var(--fond);color:var(--encre);font:16px/1.5 var(--texte);padding:clamp(18px,4vw,44px) clamp(14px,4vw,44px) 72px;overflow-wrap:break-word}
 main,.page{max-width:1080px;margin:0 auto}
 h1{font:650 clamp(28px,4.6vw,44px)/1.08 var(--titre);letter-spacing:-.02em;text-wrap:balance}h2{font:620 20px/1.25 var(--titre)}h3{font:600 16px/1.35 var(--texte)}p{max-width:68ch}.doux,small{color:var(--doux)}

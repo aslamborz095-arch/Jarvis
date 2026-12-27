@@ -44,7 +44,7 @@ RELECTURE = """Demande de l'utilisateur : {b}
 Voici le code de l'application (le socle Kit est injecté ailleurs et fonctionne) :
 {html}
 
-Compare point par point. Liste seulement ce que l'utilisateur a demandé et qui manque ou ne marche pas, puis les bogues certains de logique (calcul faux, donnée perdue, bouton sans effet).
+Compare point par point. Liste seulement ce que l'utilisateur a demandé et qui manque ou ne marche pas, puis toute valeur inventée visible au premier lancement (score, total ou historique déjà rempli), puis les bogues certains de logique (calcul faux, donnée perdue, bouton sans effet).
 Réponds RAS si tout y est, sinon une ligne par problème, 6 au plus, précise."""
 
 APP = """Tu es à la fois développeur et designer d'applications. Crée « {t} », une application web qui marche vraiment.
@@ -53,7 +53,7 @@ APP = """Tu es à la fois développeur et designer d'applications. Crée « {t} 
 {k}
 Reprends d'abord chaque élément cité dans la demande : aucun ne doit manquer. Puis choisis les 4 à 7 fonctions qui rendent l'outil vraiment utile (saisie rapide, modification, suppression avec annulation, tri ou filtre, bilan chiffré,
 export si pertinent). Pour un jeu : boucle fluide (requestAnimationFrame), score, meilleur score gardé, difficulté qui monte, pause, commandes clavier ET tactiles, écran de fin.
-Textes en français. N'invente aucun chiffre, aucun nom ni aucun avis : les données viennent de l'utilisateur. Un exemple de démonstration est permis seulement s'il est annoncé comme exemple et effaçable.
+Textes en français, titre compris. AU PREMIER LANCEMENT tout est à zéro : scores, records, totaux, compteurs, historique vides (jamais « Meilleur score 1 450 » avant la première partie). N'invente aucun chiffre, aucun nom ni aucun avis : les données viennent de l'utilisateur. Un exemple de démonstration est permis seulement s'il est annoncé comme exemple et effaçable.
 Demande : {b}
 Réponds uniquement avec le code HTML complet."""
 
