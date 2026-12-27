@@ -437,9 +437,26 @@ def _plain(s):
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
 
 
+RETOUCHE = re.compile(r"\b(?:cette|ma|mon|l'|la|le|ce) ?(?:derniere? |nouvelle? )?(?:appli\w*|page|jeu|site|creation)\b")
+CHANGE = re.compile(r"\b(?:ajoute\w*|change\w*|modifi\w*|corrig\w*|renomm\w*|remplac\w*|enlev\w*|retir\w*|supprim\w*|mets|mettre|agrandi\w*|reduis|deplac\w*|traduis|ameliore\w*|annule\w*)\b")
+
+
+def retouche(messages):
+    """La demande porte sur une appli ou une page que Jarvis a créée il y a moins de deux jours."""
+    q = next((_plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", m["content"])) for m in reversed(messages) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
+    if len(q) > 600 or not (RETOUCHE.search(q) and CHANGE.search(q)):
+        return False
+    import studio, time
+    p = studio.trouver()
+    return bool(p and time.time() - p.stat().st_mtime < 2 * 86400)
+
+
 def select_tools(messages, extra=(), local=False):
     """Outils utiles à la demande (voir toolbox.py) + « plus_d_outils » en secours."""
     out = toolbox.select(messages, tools.SPECS, GROUPS, extra, local)
+    if retouche(messages):      # « dans cette appli, ajoute… » : l'IA voulait piloter l'écran à la souris (27/12)
+        out = [s for s in out if s[0] not in ("screen_task", "mouse", "keyboard", "create_skill", "create_app", "create_webpage", "open_target", "write_file")]
+        out += [s for s in tools.SPECS if s[0] in ("creation_edit", "creation_undo") and s[0] not in {x[0] for x in out}]
     if local:             # à place fixe, après le noyau (texte déjà lu par Ollama)
         n = sum(s[0] in toolbox.LOCAL_CORE for s in out)
         return out[:n] + [MORE_TOOLS] + out[n:]

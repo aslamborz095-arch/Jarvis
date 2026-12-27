@@ -1388,6 +1388,14 @@ def test_studio():
         for k, v in anc.items(): setattr(s, k, v)
     st = lambda q: {"messages": [{"role": "user", "content": q}], "log": []}
     assert "NOUVELLE" in brain._exec(st("[dimanche] Crée une appli pour suivre mes séances"), {"name": "creation_edit", "args": {"changes": "x"}})
+    import time
+    anc_t, s.trouver = s.trouver, lambda n="": pathlib.Path(__file__)
+    try:
+        import os; os.utime(__file__)
+        n = {x[0] for x in brain.select_tools([{"role": "user", "content": "Dans cette appli, ajoute un champ note à chaque séance"}])}
+        assert "creation_edit" in n and "screen_task" not in n
+        assert not brain.retouche([{"role": "user", "content": "Ouvre le site de la SNCF"}])
+    finally: s.trouver = anc_t
     import toolbox
     noms = lambda q: {x[0] for x in toolbox.select([{"role": "user", "content": q}], tools.SPECS, brain.GROUPS)}
     for q, o in (("Crée une appli pour suivre mes séances de lutte", "create_app"), ("Fais-moi un jeu de serpent", "create_app"), ("Change la couleur de la page en vert", "creation_edit")):

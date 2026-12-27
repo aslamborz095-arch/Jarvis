@@ -288,6 +288,8 @@ async function speak(text) {
 window.speechSynthesis?.getVoices();
 
 // ---------- Ordres ----------
+const ACTIONS = { screen_task: "Piloter l'écran du PC (souris et clavier)", run_command: "Exécuter une commande sur le PC", write_file: "Écrire un fichier", gmail_send: "Envoyer un mail", calendar_delete: "Supprimer un rendez-vous",
+  phone_sms: "Préparer un SMS", call_phone: "Appeler", pc_power: "Éteindre, redémarrer ou mettre en veille le PC", organize_folder: "Ranger un dossier", mcp_add: "Brancher un connecteur", evolution_apply: "Activer une amélioration" };
 function handle(res, voice = true) {
   (res.log || []).forEach((l) => line("› " + l, "log"));
   if (res.confirm) {
@@ -296,7 +298,7 @@ function handle(res, voice = true) {
     const a = c.args || {};
     $("cbody").textContent = c.tool === "create_skill"
       ? `NOUVELLE COMPÉTENCE : ${a.name}\n${a.description || ""}\n\n${(a.code || "").slice(0, 4000)}`
-      : `${c.tool}\n\n` + (a.command || a.path || a.to || a.event_id || a.name || "") +
+      : `${ACTIONS[c.tool] || c.tool.replace(/_/g, " ")}\n\n` + (a.command || a.goal || a.path || a.to || a.event_id || a.name || Object.entries(a).map(([k, v]) => `${k} : ${typeof v === "string" ? v : JSON.stringify(v)}`).join("\n").slice(0, 900)) +
         (a.subject ? "\nObjet : " + a.subject : "") + (a.content || a.body ? "\n\n" + (a.content || a.body).slice(0, 1500) : "");
     $("confirm").hidden = false;
     $("c-yes").onclick = () => decide(c.id, true);
