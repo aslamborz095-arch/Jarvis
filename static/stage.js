@@ -38,7 +38,7 @@
     }
     if (c.genre === "document") return k.append(fiche(c));
     const m = el({ image: "img", video: "video", audio: "audio" }[c.genre]);
-    m.src = lien(c); if (c.genre === "image") m.alt = c.titre; else m.controls = true;
+    m.src = lien(c); if (c.genre === "image") m.alt = c.titre; else m.controls = true; if (c.genre === "video" && c.apercu) m.poster = lien({ dossier: ".apercus", nom: c.apercu });
     k.append(m); outil("Ouvrir", lien(c));
   }
   function fiche(c) {

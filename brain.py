@@ -789,7 +789,11 @@ def fichier_cree(out):
         return None
     d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
     v = re.search(r"À compléter : .+", out)
-    return (f"C'est fait, monsieur : « {m.group(1)} », dans « Fichiers de Jarvis »" + (f", dossier {d.group(1)}" if d and d.group(1) else "") + ". Dites « ouvre-le » pour le voir."
+    import studio
+    nom, vu = m.group(1), (studio.cartes(out) or [None])[0]
+    if vu:      # le fichier existe : son vrai titre, sans date ni tirets
+        nom = f"{vu['titre']}.{vu['nom'].rsplit('.', 1)[-1]}"
+    return (f"C'est fait, monsieur : « {nom} », dans « Fichiers de Jarvis »" + (f", dossier {d.group(1)}" if d and d.group(1) else "") + ". Dites « ouvre-le » pour le voir."
             + (" " + v.group(0) if v else ""))
 
 

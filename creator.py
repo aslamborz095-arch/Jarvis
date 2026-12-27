@@ -81,17 +81,30 @@ def _gemini_image(prompt, w, h):
     return None
 
 
+def _titre(p, t):
+    """Le vrai titre, accents compris, pour l'interface."""
+    try:
+        import studio
+        studio.APERCUS.mkdir(parents=True, exist_ok=True)
+        (studio.APERCUS / f"{p.stem}.titre").write_text(t[:1].upper() + t[1:], encoding="utf-8")
+    except OSError:
+        pass
+
+
 def generate_image(description: str, format: str = "carre"):
     """format : carre | portrait | paysage | story | banniere."""
     import httpx
     w, h = SIZES.get(_slug(format).lower().replace("-", ""), SIZES["carre"])
     prompt = _llm(PROMPT.format(d=description), 200, True).strip('"').split("\n")[0][:600] or description
+    prompt = re.sub(r"(?i)\b(?:movie |vintage |film )?poster\b", "illustration", prompt) + ", full bleed artwork filling the entire frame, no border, no paper edges" + ("" if re.search(r"(?i)texte|[ée]crit|mot\b|slogan|titre", description) else ", no text")
     d = ROOT / "Images"
     d.mkdir(parents=True, exist_ok=True)
-    p = d / f"{_slug(description)[:40]}-{time.strftime('%Y%m%d-%H%M%S')}.jpg"
+    court = " ".join(description.split())[:60]
+    court = court if len(" ".join(description.split())) <= 60 else court.rsplit(" ", 1)[0]      # jamais coupé au milieu d'un mot
+    p = d / f"{_slug(court)}-{time.strftime('%Y%m%d-%H%M%S')}.jpg"
     img = _gemini_image(prompt, w, h)                  # 1) Gemini (meilleure qualité, clé déjà configurée)
     if img:
-        p.write_bytes(img)
+        p.write_bytes(img); _titre(p, court)
         return f"Image créée (Gemini) : {p}\n(lien téléphone : /api/doc/Images/{p.name})\nPrompt utilisé : {prompt}"
     url = (f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt)}"   # 2) Flux gratuit
            f"?width={w}&height={h}&model=flux&nologo=true&enhance=true&seed={random.randint(1, 10**6)}")
@@ -102,7 +115,7 @@ def generate_image(description: str, format: str = "carre"):
             tok = os.getenv("POLLINATIONS_TOKEN")   # jeton gratuit (auth.pollinations.ai) : haute définition, sans filigrane
             r = httpx.get(url, timeout=120, follow_redirects=True, headers={"Authorization": f"Bearer {tok}"} if tok else {})
             if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
-                p.write_bytes(r.content)
+                p.write_bytes(r.content); _titre(p, court)
                 return f"Image créée : {p}\n(lien téléphone : /api/doc/Images/{p.name})\nPrompt utilisé : {prompt}"
             last = f"{r.status_code} {r.text[:120]}"
         except Exception as e:

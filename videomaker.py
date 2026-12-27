@@ -34,19 +34,17 @@ def _planches(work, scenes, W, H, theme):
     fond, acc, enc = ("#" + x for x in COULEURS.get(theme, COULEURS["sport"]))
     v = dict(w=W, h=H, a=acc, b=int(H * .08), r=int(min(W, H) * .34), m=int(H * .62), c=W // 2, cx=int(W * .8), m2=int(H * .62), r2=int(min(W, H) * .24), e=int(min(W, H) * .07), m3=int(H * .19), ma=int(W * .08), bas=int(H * .9), f=max(6, W // 130),
              t1=int(H * .1), t2=int(H * .115), t3=int(H * .13))
-    n, larg = len(scenes), (0.66 if W > H else 0.84) * W
+    n = len(scenes)
     txt = ""
     for i, s in enumerate(scenes):
         g = h.escape(re.sub(r"[\[\]*_]", "", str(s.get("gros") or " ".join(str(s["texte"]).split()[:3]))).upper())
-        mot = max(map(len, g.split() or ["x"]))
-        pt = int(min(larg / (mot * 0.74), W * .2, H * .15 if W > H else H * .11))
-        txt += (f"<section style='top:{i * H}px'><b style='font-size:{pt}px'>{g}</b><p>{h.escape(str(s['texte']))}</p></section>")
+        txt += (f"<section style='top:{i * H}px'><b style='font-size:{int(min(W * .23, H * .17 if W > H else H * .13))}px'>{g}</b><p>{h.escape(str(s['texte']))}</p></section>")
     css = (f"*{{margin:0;box-sizing:border-box}}html,body{{width:{W}px;height:{H * n}px;overflow:hidden}}section{{position:absolute;left:0;width:{W}px;height:{H}px;overflow:hidden}}svg{{display:block}}"
            f"b{{position:absolute;left:8%;right:{'24%' if W > H else '8%'};top:{'20%' if W > H else '27%'};color:{enc};font-family:'Bahnschrift','Segoe UI Black','Arial Black',Impact,sans-serif;font-weight:800;line-height:1.02;letter-spacing:-.01em;text-wrap:balance}}"
-           f"p{{position:absolute;left:8%;right:8%;bottom:{'9%' if W > H else '19%'};padding:.55em .75em;border-radius:.35em;background:{'rgba(0,0,0,.72)'};color:#fff;font:600 {int(W * (.027 if W > H else .043))}px/1.32 'Segoe UI',Arial,sans-serif;text-wrap:balance}}")
+           f"p{{position:absolute;left:8%;right:8%;bottom:{'9%' if W > H else '19%'};padding:.55em .75em;border-radius:.35em;background:{'rgba(0,0,0,.72)'};color:#fff;font:600 {int(W * (.028 if W > H else .05))}px/1.32 'Segoe UI',Arial,sans-serif;text-wrap:balance}}")
     decor = "".join(f"<section style='top:{i * H}px;background:{fond}'><svg width={W} height={H}>{DECORS[i % len(DECORS)].format(**v)}</svg></section>" for i in range(n))
     for nom, corps in (("fond", decor), ("texte", txt)):
-        (work / f"{nom}.html").write_text(f"<!DOCTYPE html><meta charset=utf-8><style>{css}</style><body>{corps}", encoding="utf-8")
+        (work / f"{nom}.html").write_text(f"<!DOCTYPE html><meta charset=utf-8><style>{css}</style><body>{corps}<script>document.querySelectorAll('b').forEach(b=>{{let t=parseFloat(b.style.fontSize);while(t>40&&(b.scrollWidth>b.clientWidth+1||b.offsetHeight>{int(H * (.36 if W > H else .3))}))b.style.fontSize=(t-=4)+'px'}})</script>", encoding="utf-8")
         studio._ouvre(nav, work, f"--window-size={W},{H * n}", "--force-device-scale-factor=1", "--default-background-color=00000000", f"--screenshot={work / (nom + '.png')}", (work / f"{nom}.html").as_uri(), limite=90)
         if not (work / f"{nom}.png").is_file():
             return 0
@@ -168,6 +166,13 @@ def create_video(subject: str, seconds: int = 30, format: str = "story", voice: 
         _run([ff, "-y", "-f", "concat", "-safe", "0", "-i", "liste.txt", "-c", "copy", "-movflags", "+faststart", str(dest)], work)
     shutil.rmtree(work, ignore_errors=True)
     total = _duration(ff, dest)
+    try:      # vignette et vrai titre pour l'interface
+        import studio
+        studio.APERCUS.mkdir(parents=True, exist_ok=True)
+        _run([ff, "-y", "-ss", "1", "-i", str(dest), "-frames:v", "1", "-vf", "scale=540:-2", str(studio.APERCUS / f"{dest.stem}.png")], dest.parent)
+        (studio.APERCUS / f"{dest.stem}.titre").write_text(str(title), encoding="utf-8")
+    except Exception as e:
+        print(f"[video] vignette : {type(e).__name__} {str(e)[:100]}", flush=True)
     return (f"Vidéo créée : {dest} ({len(parts)} scènes, {total:.0f} s, {W}x{H})" + (f", {fails} scène(s) sautée(s)" if fails else "")
             + f"\nTitre : {title}\n(lien téléphone : /api/doc/Videos/{dest.name})")
 

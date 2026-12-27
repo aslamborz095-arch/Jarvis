@@ -229,7 +229,7 @@ def en_html(title, blocks, papier=True):
     ecran = "@media screen{body{background:#0a1218;padding:18px}main{max-width:820px;margin:auto;background:#fff;padding:7% 8%;border-radius:8px}.saut{border-top:1px dashed #c9d2ce;margin:28px 0}}"
     pages = "" if lettre else '@bottom-right{content:counter(page) " / " counter(pages);font:9pt "Segoe UI",sans-serif;color:#7a8682}'
     return f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{h.escape(title)}</title><style>
-@page{{size:A4;margin:21mm 21mm 20mm;{pages}}}*{{box-sizing:border-box}}html{{scrollbar-width:thin}}body{{margin:0;color:#1b2422;font:10.8pt/1.5 "Segoe UI",Calibri,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow-wrap:break-word}}{ecran}
+@page{{size:A4;margin:21mm 21mm 20mm;{pages}}}*{{box-sizing:border-box}}html{{scrollbar-width:thin;scrollbar-color:#3a5563 #0a1218}}body{{margin:0;color:#1b2422;font:10.8pt/1.5 "Segoe UI",Calibri,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow-wrap:break-word}}{ecran}
 h1,h2,h3{{line-height:1.22;break-after:avoid;text-wrap:balance}}.titre{{font-size:25pt;font-weight:650;letter-spacing:-.01em;margin:0 0 16pt;padding-bottom:12pt;border-bottom:2.5pt solid #{ACCENT};color:#1b2422}}h1{{font-size:17pt;color:#{ACCENT};margin:22pt 0 6pt}}h2{{font-size:13.5pt;color:#{ACCENT};margin:17pt 0 5pt}}h3{{font-size:11.3pt;margin:12pt 0 3pt}}
 p{{margin:0 0 7.5pt;orphans:3;widows:3}}.s{{margin:0}}.l{{margin-bottom:13pt}}ul,ol{{margin:0 0 9pt;padding-left:17pt}}li{{margin-bottom:3.5pt;break-inside:avoid}}li::marker{{color:#{ACCENT};font-weight:600}}a{{color:#{ACCENT}}}
 table{{width:100%;border-collapse:collapse;margin:6pt 0 13pt;font-size:10pt;font-variant-numeric:tabular-nums}}thead{{display:table-header-group}}tr{{break-inside:avoid}}th{{background:#{ACCENT};color:#fff;font-weight:600;text-align:left}}td,th{{padding:5.5pt 8pt;border-bottom:.6pt solid #d5dcd8;vertical-align:top}}.n{{text-align:right;white-space:nowrap}}.tot td{{font-weight:650;border-top:1.2pt solid #{ACCENT}}}.saut{{break-after:page}}
@@ -442,6 +442,10 @@ def create_document(title: str, content: str, format: str = "docx"):
     f = {"word": "docx", "doc": "docx", "excel": "xlsx", "xls": "xlsx", "powerpoint": "pptx", "ppt": "pptx",
          "diaporama": "pptx", "markdown": "md", "texte": "md", "txt": "md"}.get(f, f)
     blocks = parse(content)
+    if f in ("docx", "pdf") and blocks and blocks[0][0] in ("h1", "h2") and not LETTRE.match(title):
+        mots = lambda x: set(re.findall(r"\w{3,}|\d+", x.lower()))
+        if len(mots(title) & mots(blocks[0][1])) >= 0.6 * max(1, len(mots(title))):      # titre répété par l'IA : une seule fois
+            blocks[0] = ("h1", title)
     try:
         if f == "docx":
             p = _docx(title, blocks)

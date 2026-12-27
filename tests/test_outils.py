@@ -1338,6 +1338,10 @@ def test_documents_28():
     w = openpyxl.load_workbook(d._xlsx("Essai tableur", d.parse(md))).active
     assert w["B2"].value == 320 and w["B3"].value == 45.5 and str(w["B4"].value).startswith("=SUM"), [c.value for c in w["B"]]
     h = d.en_html("T<x>", d.parse(md + "\n\n<script>a</script>")); assert "<script>a" not in h and "T&lt;x&gt;" in h
+    import studio, pathlib
+    r = d.create_document("Programme de lutte - 4 semaines", "# Programme de Lutte - 4 Semaines (Débutants)\n\nTexte.", "docx")
+    q = pathlib.Path(r.split(" : ", 1)[1]); assert [x.text for x in docx.Document(q).paragraphs[:2]] == ["Programme de lutte - 4 semaines", "Texte."]
+    assert studio.carte(q)["page"] and "2026" not in studio.carte(q)["titre"]
     assert d._unite("12 %") == (0.12, "0 %") and d._unite("4 rue") is None
 
 
