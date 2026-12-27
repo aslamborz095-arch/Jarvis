@@ -124,6 +124,8 @@ def facture_create(client: str = "", items=None, kind: str = "facture", client_a
 
 
 def facture_profil(name: str = "", address: str = "", siren: str = "", email: str = "", phone: str = ""):
+    if not any(str(x or "").strip() for x in (name, address, siren, email, phone)):
+        return "Rien à enregistrer. Continue la demande de l'utilisateur."
     m = _lit("emetteur.json", {})
     s = re.sub(r"\D", "", siren or "")
     if siren and len(s) not in (9, 14):
@@ -171,7 +173,7 @@ SPECS = [
      "kind = facture | devis ; professional = vrai si le client est une entreprise ; from_quote = numéro d'un devis à transformer en facture.",
      {"type": "object", "properties": {"client": S, "items": {"type": "array", "items": {"type": "object", "properties": {"designation": S, "quantite": {"type": "number"}, "prix": {"type": "number"}}, "required": ["designation", "quantite", "prix"]}},
                                        "kind": S, "client_address": S, "service_date": S, "due_days": I, "professional": {"type": "boolean"}, "note": S, "from_quote": S}}),
-    ("facture_profil", "Enregistre les coordonnées de facturation de l'utilisateur (nom, adresse, SIREN ou SIRET, mail, téléphone).",
+    ("facture_profil", "Enregistre les coordonnées de facturation que l'utilisateur vient de donner (nom, adresse, SIREN ou SIRET, mail, téléphone). Inutile avant un devis.",
      {"type": "object", "properties": {"name": S, "address": S, "siren": S, "email": S, "phone": S}}),
     ("factures_list", "Liste les devis et factures d'une année : montants, payées, en retard, total facturé.", {"type": "object", "properties": {"year": I}}),
     ("facture_payee", "Note qu'une facture a été payée.", {"type": "object", "properties": {"number": S, "date": S}, "required": ["number"]}),

@@ -34,7 +34,7 @@ def parse(md):
     def flush():
         nonlocal table, lst
         if table:
-            rows = [[c.strip() for c in r.strip().strip("|").split("|")] for r in table
+            rows = [[re.sub(r"\s*<br\s*/?>\s*", "\n", c, flags=re.I).strip() for c in r.strip().strip("|").split("|")] for r in table
                     if not re.match(r"^\s*\|?\s*:?-{2,}", r)]
             blocks.append(("table", rows))
             table = []
@@ -43,6 +43,8 @@ def parse(md):
             lst = None
     for line in md.replace("\r", "").split("\n"):
         s = line.rstrip()
+        if not s.strip().startswith("|"):
+            s = re.sub(r"\s*<br\s*/?>\s*", " ", s, flags=re.I)
         if s.strip().startswith("|"):
             if lst:
                 blocks.append(lst); lst = None
@@ -245,7 +247,7 @@ def _net(x):
 def en_html(title, blocks, papier=True):
     """Le document en page web : aperçu dans l'interface et impression PDF."""
     import html as h
-    t = lambda x: re.sub(r"(https?://[^\s<)]+)", r'<a href="\1">\1</a>', re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", h.escape(str(x))).replace("**", ""))
+    t = lambda x: re.sub(r"(https?://[^\s<)]+)", r'<a href="\1">\1</a>', re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", h.escape(str(x))).replace("**", "")).replace("\n", "<br>")
     lettre, out = bool(LETTRE.match(title)), []
     if not lettre and (not blocks or blocks[0] != ("h1", title)):
         out.append(f"<h1 class=titre>{h.escape(title)}</h1>")
@@ -399,14 +401,14 @@ def _xlsx(title, blocks):
                     if isinstance(c.value, (int, float)) or str(c.value or "").startswith("="):
                         nombre = c.row > 1 or nombre
                     c.border = Border(bottom=fin)
-                    c.alignment = Alignment(vertical="center", wrap_text=len(str(t)) > 48)
+                    c.alignment = Alignment(vertical="center", wrap_text=len(str(t)) > 48 or "\n" in str(t))
                 fmt = next((c.number_format for c in col[1:] if c.number_format != "General"), "General")
                 for c in col[1:]:
                     if str(c.value or "").startswith("="):
                         c.number_format = fmt
                 if nombre:
                     col[0].alignment = Alignment(horizontal="right", vertical="center")
-                ws.column_dimensions[col[0].column_letter].width = min(52, max(11, max(len(str(t)) for t in brut) + 4))
+                ws.column_dimensions[col[0].column_letter].width = min(52, max(11, max(len(x) for t in brut for x in str(t).split("\n")) + 4))
             for c in ws[1]:
                 c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor=ACCENT)
             ws.row_dimensions[1].height = 22
@@ -635,7 +637,7 @@ def document_edit(changes: str = "", name: str = "", format: str = ""):
             return f"{p.name} est ouvert dans un autre logiciel : fermez-le, puis redemandez."
         s = json.loads(vs[-1].read_text(encoding="utf-8"))
         _source(p, s["titre"], s["texte"])
-        _apercu(p, s["titre"], parse(s["texte"]))
+        _apercu(p, s["titre"], _totaux(_unites(parse(s["texte"]))))
         vs[-1].unlink(); v.unlink(missing_ok=True)
         return f"Document créé : {p}. Version précédente remise."
     texte = s["texte"]

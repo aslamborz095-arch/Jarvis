@@ -1403,6 +1403,19 @@ def test_retouche_document():
     assert "document_edit" in [x[0] for x in brain.select_tools(u("mets-le en PDF"))]
 
 
+def test_retours_a_la_ligne():
+    import docmaker as d, docx, commerce
+    b = d.parse("| A | B |\n|---|---|\n| 1. un <br> 2. deux | x<br/>y |\n\nun <br> deux")
+    assert b[0][1][1] == ["1. un\n2. deux", "x\ny"] and b[1][1] == "un deux" and "1. un<br>2. deux" in d.en_html("T", b)
+    assert "<br" not in docx.Document(d._docx("Essai retours", b)).tables[0].rows[1].cells[0].text
+    v = commerce._llm
+    try:
+        commerce._llm = lambda *a, **k: "### Titre\n**Polo**\n***\nFin"
+        r = commerce.listing_generate("Polo", "leboncoin"); assert r.startswith("Titre\nPolo\nFin"), r
+    finally:
+        commerce._llm = v
+
+
 def test_factures():
     import billing as b, brain, pathlib, tempfile, docmaker, instant
     vrai, imp, mon = b.DATA, docmaker.imprime, docmaker.montre

@@ -46,11 +46,14 @@ def listing_generate(product: str, platform: str = "etsy", price_hint: str = "",
     out = _llm(f"Rédige une annonce de vente pour {plat}. Produit : {product}\n" + (f"Ce que montre la photo : {seen}\n" if seen else "") +
                (f"Indication de prix : {price_hint}\n" if price_hint else "") +
                f"Règles {plat} : {rules}.\nAjoute un prix conseillé réaliste (fourchette) et 3 conseils pour vendre plus vite. "
+               "N'invente AUCUN fait : ni motif de vente, ni état, ni entretien, ni option, ni boîte de vitesses. Ce qui manque s'écrit entre crochets, par exemple [kilométrage]. "
+               "Texte simple : pas de #, pas de **, pas de lignes de séparation. Titres suivis de deux-points. Ordre : titre, description prête à coller, prix conseillé, conseils. "
                "Aucune fausse promesse, aucun faux avis, aucune marque protégée qui n'est pas le vrai produit." +
                ("\nTermine par UNE ligne exactement sous cette forme : TAGS: tag1, tag2, … (16 propositions, 20 caractères maximum chacune, espaces compris)"
                 if plat == "etsy" else ""), 2500)
     if not out:
         return "Annonce impossible (IA indisponible)."
+    out = re.sub(r"(?m)^\s*(?:\*{3,}|-{3,})\s*$\n?|^#+\s*", "", out).replace("**", "")
     if plat == "etsy":   # contrôle des contraintes Etsy
         good, bad = etsy_tags(out)
         out = re.sub(r"^\W*TAGS\W*?:.*$", "", out, flags=re.M).rstrip()

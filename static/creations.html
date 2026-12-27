@@ -29,7 +29,7 @@ function dessine(){
   $("vide").hidden=!!v.length;$("vide").textContent=L.length?"Rien ne correspond à cette recherche.":"Rien ici pour l'instant. Demandez à Jarvis : « Crée une appli pour suivre mes séances ».";
   $("g").replaceChildren(...v.map(c=>{
     const a=el("article"),l=el("a"),d=el("div","vue"),im=c.genre==="image"?"/api/doc/"+u(c)+t:c.apercu?"/api/doc/.apercus/"+encodeURIComponent(c.apercu)+t:"";
-    if(im){const i=el("img");i.src=im;i.loading="lazy";i.alt="";d.append(i)}else d.innerHTML='<svg viewBox="0 0 24 24">'+G[c.genre][1]+"</svg>";
+    if(im){const i=el("img");i.src=im;i.loading="lazy";if(c.genre==="video")i.style.objectPosition="center 38%";i.alt="";d.append(i)}else d.innerHTML='<svg viewBox="0 0 24 24">'+G[c.genre][1]+"</svg>";
     l.href=c.genre==="appli"||c.genre==="site"?"/voir/"+u(c):c.genre==="3d"?"/atelier":"/api/doc/"+u(c)+t;l.append(d,el("h2","",c.titre),el("small","",new Date(c.date*1000).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})+", "+(c.taille>1e6?(c.taille/1e6).toFixed(1).replace(".",",")+" Mo":Math.ceil(c.taille/1000)+" Ko")));
     const x=el("button","x","×");x.setAttribute("aria-label","Mettre à la corbeille : "+c.titre);x.onclick=async()=>{if(!x.classList.contains("sur")){x.classList.add("sur");x.textContent="Corbeille ?";setTimeout(()=>{x.classList.remove("sur");x.textContent="×"},3000);return}
       const r=await fetch("/api/doc/"+u(c),{method:"DELETE",headers:H});if(r.ok){L=L.filter(y=>y!==c);dessine()}};
