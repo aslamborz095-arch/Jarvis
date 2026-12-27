@@ -18,6 +18,10 @@ def _out(title, ext):
     return p
 
 
+class Serre(str):
+    """Ligne suivie d'une autre sans ligne vide (adresse, signature) : pas d'espace entre les deux."""
+
+
 def parse(md):
     """→ liste de blocs (kind, data) : h1/h2/h3, p, ul, ol, table, page."""
     blocks, table, lst, brk, prec = [], [], None, True, ""
@@ -61,6 +65,8 @@ def parse(md):
         if blocks and blocks[-1][0] == "p" and not brk and not (len(prec) < 62 and re.match(r"[A-ZÀ-Ý\d\[(]", s.strip())):   # lignes consécutives = même paragraphe, sauf lignes courtes (adresse, signature)
             blocks[-1] = ("p", blocks[-1][1] + " " + s.strip())
         else:
+            if blocks and blocks[-1][0] == "p" and not brk:
+                blocks[-1] = ("p", Serre(blocks[-1][1]))
             blocks.append(("p", s.strip()))
         brk, prec = False, s.strip()
         continue
@@ -75,40 +81,192 @@ def _runs(par, text):
             par.add_run(part).bold = bool(i % 2)
 
 
+ACCENT = "1F5F52"
+LETTRE = re.compile(r"(?i)(lettre|courrier)\b")
+
+
+def _droite(t):
+    return bool(re.fullmatch(r"[-+]?[\d  ., ]+ ?(?:€|%|h|min|kg|km|CHF|francs?)?", t.strip())) and any(c.isdigit() for c in t)
+
+
 def _docx(title, blocks):
     import docx
-    from docx.shared import Pt
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH as AL
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt, RGBColor
     d = docx.Document()
-    d.styles["Normal"].font.name = "Calibri"
-    d.styles["Normal"].font.size = Pt(11)
-    if (not blocks or blocks[0] != ("h1", title)) and not re.match(r"(?i)(lettre|courrier)\b", title):      # une lettre commence par l'expéditeur, pas par un titre
-        d.add_heading(title, 0)
-    for k, v in blocks:
+    lettre = bool(LETTRE.match(title))
+    sec = d.sections[0]
+    sec.page_width, sec.page_height = Cm(21), Cm(29.7)
+    sec.left_margin = sec.right_margin = Cm(2.3)
+    sec.top_margin, sec.bottom_margin = Cm(2.2), Cm(2.0)
+    coul = RGBColor.from_string(ACCENT)
+    st = d.styles
+
+    def police(x, nom):
+        x.font.name = nom
+        rf = x.element.get_or_add_rPr().get_or_add_rFonts()
+        for k in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
+            rf.attrib.pop(qn(k), None)
+        rf.set(qn("w:eastAsia"), nom)
+    n = st["Normal"]
+    police(n, "Calibri"); n.font.size = Pt(11)
+    n.paragraph_format.space_after, n.paragraph_format.line_spacing = Pt(7), 1.12
+    for nom, pt, av, ap in (("Title", 27, 0, 14), ("Heading 1", 17, 20, 6), ("Heading 2", 13.5, 15, 4), ("Heading 3", 11.5, 10, 3)):
+        x = st[nom]
+        police(x, "Calibri"); x.font.size, x.font.bold = Pt(pt), True
+        x.font.color.rgb = RGBColor(0x1B, 0x24, 0x22) if nom in ("Title", "Heading 3") else coul
+        x.paragraph_format.space_before, x.paragraph_format.space_after, x.paragraph_format.keep_with_next = Pt(av), Pt(ap), True
+        for bord in x.element.findall(".//" + qn("w:pBdr")):
+            bord.getparent().remove(bord)
+    for nom in ("List Bullet", "List Number"):
+        st[nom].paragraph_format.space_after = Pt(3)
+    d.core_properties.title, d.core_properties.author, d.core_properties.language = title, "", "fr-FR"
+
+    def champ(par, code):
+        for typ, txt in (("begin", None), (None, code), ("end", None)):
+            r = par.add_run(); r.font.size, r.font.color.rgb = Pt(9), RGBColor(0x7A, 0x86, 0x82)
+            e = OxmlElement("w:fldChar" if typ else "w:instrText")
+            e.set(qn("w:fldCharType"), typ) if typ else setattr(e, "text", txt)
+            r._r.append(e)
+
+    def fond(cel, hexa):
+        e = OxmlElement("w:shd"); e.set(qn("w:val"), "clear"); e.set(qn("w:fill"), hexa); cel._tc.get_or_add_tcPr().append(e)
+    if not lettre:
+        pied = sec.footer.paragraphs[0]
+        pied.alignment = AL.RIGHT
+        champ(pied, "PAGE"); r = pied.add_run(" / "); r.font.size, r.font.color.rgb = Pt(9), RGBColor(0x7A, 0x86, 0x82); champ(pied, "NUMPAGES")
+        if not blocks or blocks[0] != ("h1", title):      # une lettre commence par l'expéditeur, pas par un titre
+            d.add_heading(title, 0)
+    num = 0
+    for i, (k, v) in enumerate(blocks):
         if k in ("h1", "h2", "h3"):
-            d.add_heading(v, int(k[1]))
+            d.add_heading(_net(v), 0 if i == 0 and (k, v) == ("h1", title) else int(k[1]))
         elif k == "p":
-            _runs(d.add_paragraph(), v)
+            p = d.add_paragraph()
+            _runs(p, v)
+            if isinstance(v, Serre):
+                p.paragraph_format.space_after = Pt(0)
+            elif lettre:
+                p.paragraph_format.space_after = Pt(13)
         elif k in ("ul", "ol"):
-            for it in v:
-                _runs(d.add_paragraph(style="List Bullet" if k == "ul" else "List Number"), it)
+            num += k == "ol"
+            for j, it in enumerate(v, 1):
+                if k == "ul":
+                    _runs(d.add_paragraph(style="List Bullet"), it)
+                else:      # numéros écrits : Word continuait la numérotation d'une liste à l'autre
+                    p = d.add_paragraph(); p.paragraph_format.left_indent, p.paragraph_format.first_line_indent, p.paragraph_format.space_after = Cm(0.9), Cm(-0.7), Pt(3)
+                    p.paragraph_format.tab_stops.add_tab_stop(Cm(0.9))
+                    r = p.add_run(f"{j}.\t"); r.bold, r.font.color.rgb = True, coul
+                    _runs(p, it)
         elif k == "table" and v:
-            t = d.add_table(rows=0, cols=max(len(r) for r in v))
-            t.style = "Light Grid Accent 1"
-            for i, row in enumerate(v):
-                cells = t.add_row().cells
-                for j, c in enumerate(row):
-                    cells[j].text = c.replace("**", "")
-                    if i == 0:
-                        for r in cells[j].paragraphs[0].runs:
+            nc = max(len(r) for r in v)
+            t = d.add_table(rows=0, cols=nc)
+            t.alignment = WD_TABLE_ALIGNMENT.CENTER
+            b = OxmlElement("w:tblBorders")
+            for cote in ("top", "bottom", "insideH"):
+                e = OxmlElement(f"w:{cote}")
+                for a_, val in (("val", "single"), ("sz", "4"), ("color", "D5DCD8")):
+                    e.set(qn(f"w:{a_}"), val)
+                b.append(e)
+            t._tbl.tblPr.append(b)
+            for i2, row in enumerate(v):
+                ligne = t.add_row()
+                e = OxmlElement("w:cantSplit"); ligne._tr.get_or_add_trPr().append(e)
+                if i2 == 0:
+                    ligne._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))      # en-tête répété à chaque page
+                for j, c in enumerate(row + [""] * (nc - len(row))):
+                    p = ligne.cells[j].paragraphs[0]
+                    p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(4)
+                    _runs(p, c)
+                    if _droite(c):
+                        p.alignment = AL.RIGHT
+                    if i2 == 0:
+                        fond(ligne.cells[j], ACCENT)
+                        if all(_droite(x[j]) or not x[j].strip() for x in v[1:] if j < len(x)) and len(v) > 1:
+                            p.alignment = AL.RIGHT
+                        for r in p.runs:
+                            r.bold, r.font.color.rgb = True, RGBColor(255, 255, 255)
+                    elif re.match(r"(?i)\W*total", row[0] if row else ""):
+                        for r in p.runs:
                             r.bold = True
+            d.add_paragraph().paragraph_format.space_after = Pt(2)
         elif k == "page":
             d.add_page_break()
     p = _out(title, "docx")
     d.save(p)
+    _apercu(p, title, blocks)
     return p
 
 
+def _net(x):
+    return re.sub(r"\*\*|__|`", "", str(x or ""))
+
+
+def en_html(title, blocks, papier=True):
+    """Le document en page web : aperçu dans l'interface et impression PDF."""
+    import html as h
+    t = lambda x: re.sub(r"(https?://[^\s<)]+)", r'<a href="\1">\1</a>', re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", h.escape(str(x))).replace("**", ""))
+    lettre, out = bool(LETTRE.match(title)), []
+    if not lettre and (not blocks or blocks[0] != ("h1", title)):
+        out.append(f"<h1 class=titre>{h.escape(title)}</h1>")
+    for i, (k, v) in enumerate(blocks):
+        if k in ("h1", "h2", "h3"):
+            out.append(f"<{k}{' class=titre' if i == 0 and (k, v) == ('h1', title) else ''}>{t(v)}</{k}>")
+        elif k == "p":
+            out.append(f"<p{' class=s' if isinstance(v, Serre) else ' class=l' if lettre else ''}>{t(v)}</p>")
+        elif k in ("ul", "ol"):
+            out.append(f"<{k}>" + "".join(f"<li>{t(x)}</li>" for x in v) + f"</{k}>")
+        elif k == "table" and v:
+            nc = max(map(len, v))
+            dr = [len(v) > 1 and all(_droite(r[j]) or not r[j].strip() for r in v[1:] if j < len(r)) for j in range(nc)]
+            li = lambda r, b: f"<tr{' class=tot' if re.match(r'(?i)[^a-z]*total', r[0] if r else '') else ''}>" + "".join(f"<{b}{' class=n' if dr[j] or _droite(c) else ''}>{t(c)}</{b}>" for j, c in enumerate(r + [""] * (nc - len(r)))) + "</tr>"
+            out.append(f"<table><thead>{li(v[0], 'th')}</thead><tbody>" + "".join(li(r, "td") for r in v[1:]) + "</tbody></table>")
+        elif k == "page":
+            out.append("<div class=saut></div>")
+    ecran = "@media screen{body{background:#0a1218;padding:18px}main{max-width:820px;margin:auto;background:#fff;padding:7% 8%;border-radius:8px}.saut{border-top:1px dashed #c9d2ce;margin:28px 0}}"
+    pages = "" if lettre else '@bottom-right{content:counter(page) " / " counter(pages);font:9pt "Segoe UI",sans-serif;color:#7a8682}'
+    return f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{h.escape(title)}</title><style>
+@page{{size:A4;margin:21mm 21mm 20mm;{pages}}}*{{box-sizing:border-box}}html{{scrollbar-width:thin}}body{{margin:0;color:#1b2422;font:10.8pt/1.5 "Segoe UI",Calibri,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow-wrap:break-word}}{ecran}
+h1,h2,h3{{line-height:1.22;break-after:avoid;text-wrap:balance}}.titre{{font-size:25pt;font-weight:650;letter-spacing:-.01em;margin:0 0 16pt;padding-bottom:12pt;border-bottom:2.5pt solid #{ACCENT};color:#1b2422}}h1{{font-size:17pt;color:#{ACCENT};margin:22pt 0 6pt}}h2{{font-size:13.5pt;color:#{ACCENT};margin:17pt 0 5pt}}h3{{font-size:11.3pt;margin:12pt 0 3pt}}
+p{{margin:0 0 7.5pt;orphans:3;widows:3}}.s{{margin:0}}.l{{margin-bottom:13pt}}ul,ol{{margin:0 0 9pt;padding-left:17pt}}li{{margin-bottom:3.5pt;break-inside:avoid}}li::marker{{color:#{ACCENT};font-weight:600}}a{{color:#{ACCENT}}}
+table{{width:100%;border-collapse:collapse;margin:6pt 0 13pt;font-size:10pt;font-variant-numeric:tabular-nums}}thead{{display:table-header-group}}tr{{break-inside:avoid}}th{{background:#{ACCENT};color:#fff;font-weight:600;text-align:left}}td,th{{padding:5.5pt 8pt;border-bottom:.6pt solid #d5dcd8;vertical-align:top}}.n{{text-align:right;white-space:nowrap}}.tot td{{font-weight:650;border-top:1.2pt solid #{ACCENT}}}.saut{{break-after:page}}
+</style></head><body><main>{"".join(out)}</main></body></html>"""
+
+
+def _apercu(p, title, blocks):
+    try:
+        import studio
+        studio.APERCUS.mkdir(parents=True, exist_ok=True)
+        (studio.APERCUS / f"{p.stem}.html").write_text(en_html(title, blocks), encoding="utf-8")
+    except Exception as e:
+        print(f"[document] aperçu : {type(e).__name__} {e}", flush=True)
+
+
 def _pdf(title, blocks):
+    """PDF mis en page par Edge ou Chrome ; sans navigateur, version simple."""
+    import shutil, studio, tempfile
+    nav = studio.navigateur()
+    if nav:
+        d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-pdf-"))
+        try:
+            (d / "p.html").write_text(en_html(title, blocks), encoding="utf-8")
+            studio._ouvre(nav, d, "--no-pdf-header-footer", f"--print-to-pdf={d / 'p.pdf'}", (d / "p.html").as_uri(), limite=60)
+            if (d / "p.pdf").is_file() and (d / "p.pdf").stat().st_size > 1500:
+                p = _out(title, "pdf")
+                shutil.copyfile(d / "p.pdf", p)
+                _apercu(p, title, blocks)
+                return p
+        except Exception as e:
+            print(f"[document] pdf : {type(e).__name__} {str(e)[:100]}", flush=True)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    return _pdf_simple(title, blocks)
+
+
+def _pdf_simple(title, blocks):
     from fpdf import FPDF
     pdf = FPDF()
     pdf.set_auto_page_break(True, 15)
@@ -169,12 +327,39 @@ def _xlsx(title, blocks):
             ws = wb.create_sheet(re.sub(r"[\[\]:*?/\\]", " ", name or f"Feuille {len(wb.sheetnames) + 1}")[:31])
             for row in v:
                 ws.append([_num(c) for c in row])
+            for r, l in enumerate(v[1:], 2):
+                for j, t in enumerate(l, 1):
+                    u = _unite(t)
+                    if u:      # « 600 € » reste un nombre, qui se calcule
+                        ws.cell(r, j).value, ws.cell(r, j).number_format = u
             _total(ws)
+            from openpyxl.styles import Alignment, Border, Side
+            fin = Side(style="thin", color="D5DCD8")
+            for j, col in enumerate(ws.iter_cols(min_row=1, max_row=ws.max_row), 1):
+                brut = [r[j - 1] if j - 1 < len(r) else "" for r in v]
+                nombre = False
+                for c, t in zip(col, brut):
+                    if isinstance(c.value, (int, float)) or str(c.value or "").startswith("="):
+                        nombre = c.row > 1 or nombre
+                    c.border = Border(bottom=fin)
+                    c.alignment = Alignment(vertical="center", wrap_text=len(str(t)) > 48)
+                fmt = next((c.number_format for c in col[1:] if c.number_format != "General"), "General")
+                for c in col[1:]:
+                    if str(c.value or "").startswith("="):
+                        c.number_format = fmt
+                if nombre:
+                    col[0].alignment = Alignment(horizontal="right", vertical="center")
+                ws.column_dimensions[col[0].column_letter].width = min(52, max(11, max(len(str(t)) for t in brut) + 4))
             for c in ws[1]:
-                c.font = Font(bold=True, color="FFFFFF")
-                c.fill = PatternFill("solid", fgColor="1F4E79")
-            for col in ws.columns:
-                ws.column_dimensions[col[0].column_letter].width = min(50, max(10, max(len(str(c.value or "")) for c in col) + 2))
+                c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor=ACCENT)
+            ws.row_dimensions[1].height = 22
+            if re.match(r"(?i)\W*total", str(ws.cell(ws.max_row, 1).value or "")):
+                for c in ws[ws.max_row]:
+                    c.font, c.border = Font(bold=True), Border(top=Side(style="medium", color=ACCENT))
+            else:
+                ws.auto_filter.ref = ws.dimensions
+            ws.sheet_view.showGridLines = False
+            _graphique(ws)
             ws.freeze_panes = "A2"
             name = None
     if not wb.sheetnames:   # pas de tableau : une ligne par ligne de texte
@@ -185,6 +370,40 @@ def _xlsx(title, blocks):
     p = _out(title, "xlsx")
     wb.save(p)
     return p
+
+
+def _unite(t):
+    """« 1 250,50 € » → (1250.5, format) ; rien si ce n'est pas un montant ou un pourcentage."""
+    m = re.fullmatch(r"\**\s*(-?[\d  .\s]*\d(?:,\d+)?)\s*(€|%|CHF|kg|km|h|min)\s*\**", str(t).strip())
+    if not m:
+        return None
+    try:
+        x = float(re.sub(r"[  \s]", "", m[1]).replace(".", "" if "," in m[1] else ".").replace(",", "."))
+    except ValueError:
+        return None
+    if m[2] == "%":
+        return x / 100, "0.0 %" if x % 1 else "0 %"
+    return (int(x) if x % 1 == 0 else x), ("#,##0" if x % 1 == 0 and m[2] != "€" else "#,##0.00") + f' "{m[2]}"'
+
+
+def _graphique(ws):
+    """Un tableau court avec une colonne de nombres mérite son graphique."""
+    from openpyxl.chart import BarChart, Reference
+    n = ws.max_row - (1 if re.match(r"(?i)\W*total", str(ws.cell(ws.max_row, 1).value or "")) else 0)
+    if not 4 <= n <= 25 or ws.max_column < 2 or any(isinstance(ws.cell(r, 1).value, (int, float)) for r in range(2, n + 1)):
+        return
+    cs = [c for c in range(2, ws.max_column + 1) if all(isinstance(ws.cell(r, c).value, (int, float)) for r in range(2, n + 1))]
+    c = next((c for c in cs if "€" in ws.cell(2, c).number_format), cs[0] if cs else 0)      # l'argent d'abord
+    if not c:
+        return
+    g = BarChart()
+    g.type, g.legend, g.title, g.gapWidth, g.height, g.width = "bar" if n > 9 else "col", None, str(ws.cell(1, c).value or ""), 60, 8.5, 16
+    g.add_data(Reference(ws, min_col=c, min_row=2, max_row=n), titles_from_data=False)
+    g.set_categories(Reference(ws, min_col=1, min_row=2, max_row=n))
+    g.series[0].graphicalProperties.solidFill = ACCENT
+    g.x_axis.delete = g.y_axis.delete = False
+    g.y_axis.majorGridlines = None
+    ws.add_chart(g, f"{ws.cell(1, ws.max_column + 2).column_letter}2")
 
 
 def _total(ws):

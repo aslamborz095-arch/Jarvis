@@ -1320,6 +1320,27 @@ def test_dates_meteo_et_suites():
         assert verif.factuel(q) or verif.concerne(q), q
 
 
+def test_fiches_28():
+    import instant
+    for q, m in (("Comment perdre du poids avant une compétition de lutte ?", "Buvez normalement"), ("Quels papiers faut-il pour vendre la Polo ?", "moins de 6 mois"),
+                 ("À partir de quand un auto-entrepreneur doit facturer la TVA ?", "41 250"), ("Combien coûte le loyer d'un studio à Lausanne ?", "896")):
+        assert m in str(instant.answer(q)), (q, instant.answer(q))
+    for q in ("Combien vendre la Polo ?", "Trouve-moi un studio à Lausanne", "Comment perdre du poids ?"):
+        assert not any(m in str(instant.answer(q) or "") for m in ("Buvez normalement", "cerfa 15776", "896 francs")), q
+
+
+def test_documents_28():
+    import docmaker as d, docx, openpyxl
+    md = "Intro **forte**.\n\n1. un\n2. deux\n\n| Poste | Montant |\n|---|---|\n| Tapis | 320 € |\n| Corde | 45,50 € |\n| Total | |"
+    p = d._docx("Essai mise en page", d.parse(md)); x = docx.Document(p)
+    assert "NUMPAGES" in x.sections[0].footer._element.xml and x.paragraphs[0].text == "Essai mise en page"
+    assert not docx.Document(d._docx("Lettre de test", d.parse("Moi\n[adresse]\n\nMadame,"))).sections[0].footer.paragraphs[0].text
+    w = openpyxl.load_workbook(d._xlsx("Essai tableur", d.parse(md))).active
+    assert w["B2"].value == 320 and w["B3"].value == 45.5 and str(w["B4"].value).startswith("=SUM"), [c.value for c in w["B"]]
+    h = d.en_html("T<x>", d.parse(md + "\n\n<script>a</script>")); assert "<script>a" not in h and "T&lt;x&gt;" in h
+    assert d._unite("12 %") == (0.12, "0 %") and d._unite("4 rue") is None
+
+
 def test_fiches_27():
     import re, verif
     from toolbox import plain

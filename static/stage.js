@@ -34,7 +34,7 @@
     const k = ouvrir(c.titre, page);
     if (page) { window.cadre(k, c, jeton()); outil("Plein écran", lien(c, true)); return; }
     if (c.page) {      // présentation : les diapos se feuillettent ici, le fichier PowerPoint reste à portée
-      const p = ouvrir(c.titre, true); window.cadre(p, { dossier: ".apercus", nom: c.page, titre: c.titre }, jeton()); outil("Fichier PowerPoint", lien(c)); return;
+      const p = ouvrir(c.titre, true); window.cadre(p, { dossier: ".apercus", nom: c.page, titre: c.titre }, jeton()); outil("Ouvrir le fichier", lien(c)); return;
     }
     if (c.genre === "document") return k.append(fiche(c));
     const m = el({ image: "img", video: "video", audio: "audio" }[c.genre]);

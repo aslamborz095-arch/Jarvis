@@ -24,7 +24,8 @@ def video():
     vrai, creator.generate_image = creator.generate_image, img
     llm(json.dumps({"titre": "L'été à Tours", "scenes": [{"texte": f"Scène {i} : l'été, ça commence déjà !", "image": "x"} for i in range(1, 4)]}))
     try:
-        r = tools.execute("create_video", {"subject": "été", "seconds": 15})
+        r = tools.execute("create_video", {"subject": "été", "seconds": 15, "style": "images"})
+        g = tools.execute("create_video", {"subject": "été", "seconds": 15}); assert "3 scènes" in g and "sautée" not in g, g
     finally:
         creator.generate_image = vrai
     f = pathlib.Path(r.split(" : ", 1)[1].split(" (")[0]); assert f.exists() and "3 scènes" in r and "sautée" not in r, r
