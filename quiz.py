@@ -26,11 +26,30 @@ def controle(questions):
             return f"Question {i} : deux choix identiques."
         if any(re.search(r"(?i)\b(?:toutes les r[ée]ponses|aucune des r[ée]ponses|r[ée]ponses? [a-f] et)\b", c) for c in ch):
             return f"Question {i} : pas de « toutes les réponses » ni « A et B », l'ordre des choix est mélangé."
+        nums = [re.findall(r"\d+(?:[.,]\d+)?", c) for c in ch]
+        dits = re.findall(r"\d+(?:[.,]\d+)?", str(q.get("pourquoi") or ""))
+        if all(nums) and dits and not set(nums[b]) & set(dits):      # « 112 » marqué juste, « le 114 » dans l'explication (27/12)
+            return f"Question {i} : l'explication contredit la réponse marquée juste (« {ch[b]} »). Corrige les choix ou le numéro."
         if t.lower() in vues:
             continue
         vues.add(t.lower())
         out.append({"q": t[:300], "c": [c[:160] for c in ch], "b": b, "p": str(q.get("pourquoi") or "").strip()[:400]})
     return out[:40] if len(out) >= 2 else "Il faut au moins deux questions différentes."
+
+
+def relit(qs):
+    """Une autre lecture, sans voir la réponse marquée : toute question où les deux ne sont pas d'accord est retirée."""
+    import evolve
+    liste = "\n".join(f"{i}. {q['q']}\n" + "\n".join(f"   {j}) {c}" for j, c in enumerate(q["c"], 1)) for i, q in enumerate(qs, 1))
+    try:
+        r = evolve._llm("Réponds à ce QCM. Pour chaque question, le numéro du seul choix exact, ou 0 si aucun choix ou plusieurs choix sont exacts. "
+                        "Réponds UNIQUEMENT par une ligne par question, sous la forme « question:choix ».\n\n" + liste, 60 + 12 * len(qs)) or ""
+    except Exception:
+        return qs
+    vu = {int(a): int(b) for a, b in re.findall(r"(?m)^\D{0,3}(\d+)\s*[:=]\s*(\d+)", r)}
+    if len(vu) < len(qs) * 0.8:      # relecture inexploitable
+        return qs
+    return [q for i, q in enumerate(qs, 1) if vu.get(i, q["b"] + 1) == q["b"] + 1]
 
 
 def page(titre, qs):
@@ -71,6 +90,10 @@ def create_quiz(title: str, questions: list):
     qs = controle(questions)
     if isinstance(qs, str):
         return qs
+    tout = len(qs)
+    qs = relit(qs)
+    if len(qs) < max(2, tout / 2):
+        return "Trop de réponses douteuses à la relecture : refais ces questions avec des faits certains."
     studio.APPS.mkdir(parents=True, exist_ok=True)
     p = studio.APPS / f"{creator._slug(title)[:50]}-{time.strftime('%Y%m%d-%H%M%S')}.html"
     p.write_text(page(title.strip()[:70] or "Quiz", qs), encoding="utf-8")
@@ -78,7 +101,7 @@ def create_quiz(title: str, questions: list):
         studio.vignette(p, studio.APERCUS / f"{p.stem}.png")
     except Exception as e:
         print(f"[quiz] vignette : {type(e).__name__} {e}", flush=True)
-    return f"Quiz créé : {p} ({len(qs)} questions). Il est affiché : dis seulement à l'utilisateur de commencer, sans donner les réponses."
+    return f"Quiz créé : {p} ({len(qs)} questions" + (f", {tout - len(qs)} douteuse(s) retirée(s)" if len(qs) < tout else "") + f"). Il est affiché : dis seulement à l'utilisateur de commencer, sans donner les réponses."
 
 
 S = {"type": "string"}

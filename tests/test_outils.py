@@ -1404,11 +1404,21 @@ def test_retouche_document():
 
 
 def test_quiz_et_scripts():
-    import quiz, brain, studio, instant, pathlib, verif
+    import quiz, brain, studio, instant, pathlib, verif, evolve
+    vrai = evolve._llm
+    try:
+        evolve._llm = lambda *a, **k: "1:1\n2: 2\n3:0"
+        z = [{"q": str(i), "c": ["a", "b"], "b": b, "p": ""} for i, b in ((1, 0), (2, 0), (3, 1))]
+        assert [x["q"] for x in quiz.relit(z)] == ["1"]
+    finally:
+        evolve._llm = vrai
+    assert "contredit" in quiz.create_quiz("x", [{"question": "SMS ?", "choix": ["15", "112"], "bonne": 2, "pourquoi": "Le 114 répond aux SMS."}] * 2)
+    evolve._llm, garde = (lambda *a, **k: ""), evolve._llm
     q = {"question": "2 + 2 ?", "choix": ["A) 3", "B) 4", "C) 5"], "bonne": 2, "pourquoi": "</script>"}
     r = quiz.create_quiz("Essai", [q, {**q, "question": "Autre ?"}]); p = pathlib.Path(r.split(" : ", 1)[1].split(" (")[0]); t = p.read_text(encoding="utf-8")
     assert studio.carte(p)["genre"] == "appli" and '"c": ["3", "4", "5"], "b": 1' in t and t.count("</script>") == 1 and "Quiz" in str(brain.fichier_cree(r)) + r
     assert "numéro" in quiz.create_quiz("x", [{**q, "bonne": 7}, q]) and "identiques" in quiz.create_quiz("x", [{**q, "choix": ["a", "a"], "bonne": 1}, q]) and "deux questions" in quiz.create_quiz("x", [q, q])
+    evolve._llm = garde
     u = lambda x: [{"role": "user", "content": x}]
     assert "create_quiz" in [x[0] for x in brain.select_tools(u("Fais-moi un quiz de 5 questions SSIAP 1"))] and "IGH" in verif.memo("Fais-moi un quiz de 5 questions SSIAP 1")
     assert "Refusé" in brain._exec({"messages": u("Écris le script d'une vidéo TikTok sur le sprawl"), "log": []}, {"name": "create_video", "args": {"subject": "x"}})
