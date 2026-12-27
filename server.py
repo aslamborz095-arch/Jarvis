@@ -694,6 +694,15 @@ def briefing(request: Request, x_jarvis_token: str = Header("")):
     return {"reply": proactive.spoken_briefing()}
 
 
+@app.get("/api/briefing_vocal")
+def briefing_vocal_api(request: Request, refresh: bool = False, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import briefing as bv
+    if refresh:
+        bv.run(speak=False)
+    return bv.carte()
+
+
 @app.get("/api/voices")
 def voices(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
@@ -1099,6 +1108,7 @@ if __name__ == "__main__":
     __import__("phishing").start()
     __import__("fuites").start()
     __import__("echeances").start()
+    __import__("briefing").start()   # briefing vocal du matin et du soir
     __import__("selftest").start()
     __import__("watchers").start()   # surveillance des pages (prix, stock, changements)   # autotest des outils 4 min après une mise à jour
     __import__("logement").start()

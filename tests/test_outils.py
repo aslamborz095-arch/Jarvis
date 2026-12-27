@@ -596,12 +596,56 @@ def test_supprimer_tache_et_colis():
 
 
 def test_briefing_direct():
-    import instant, proactive as p
-    vrai, p.briefing = p.briefing, lambda: "Météo — Tours"
+    import instant, briefing as b
+    vu, vrai = [], b.briefing_vocal
+    b.briefing_vocal = lambda moment="": vu.append(moment) or "Bonjour, monsieur. Voici votre briefing."
     try:
-        assert "Météo — Tours" in instant.answer("Fais-moi le briefing du jour") and instant.answer("Briefing") and instant.answer("Envoie le briefing à Paul") is None
+        assert "briefing" in instant.answer("Fais-moi le briefing du jour") and instant.answer("Briefing") and instant.answer("Envoie le briefing à Paul") is None
+        assert instant.answer("Fais-moi le point") and instant.answer("Jarvis, briefing du soir") and instant.answer("fais le point sur mes placements") is None
+        assert vu == ["du jour", "", "", "du soir"], vu
     finally:
-        p.briefing = vrai
+        b.briefing_vocal = vrai
+
+
+def test_briefing_vocal():
+    """Sans jeton Google : le briefing dit ce qu'il a, sans planter ; heures réglables ; lu une seule fois par créneau."""
+    import briefing as b, proactive, google_apps, phishing, echeances, admin_mail, parcels
+    garde = (b.FILE, google_apps.TOKEN, proactive.TASKS, proactive.weather, phishing.listing, echeances.listing, admin_mail.listing, parcels.listing)
+    b.FILE, google_apps.TOKEN, proactive.TASKS = TMP / "briefing.json", TMP / "pas_de_jeton.json", TMP / "taches_briefing.json"
+    proactive.weather = lambda: "Tours : 5 °C, couvert"
+    vide = lambda *a, **k: {"a_traiter": [], "traites": [], "echeances": [], "en_cours": [], "active": False}
+    phishing.listing = admin_mail.listing = parcels.listing = vide
+    echeances.listing = lambda: {"echeances": [{"datee": True, "jours": 1, "type": "domaine", "libelle": "domaine / hébergement", "nom": "OVH (exemple.fr)", "quand": "demain"}]}
+    hier = (today - datetime.timedelta(days=1)).isoformat()
+    proactive.TASKS.write_text(json.dumps([{"text": "payer le loyer", "due": hier, "done": False}, {"text": "appeler Paul", "due": "", "done": False},
+                                           {"text": "vieux", "due": "", "done": True}]), encoding="utf-8")
+    try:
+        matin = datetime.datetime.combine(today, datetime.time(8, 5))
+        r = b.compose("", matin)
+        assert r["moment"] == "matin" and r["manque"] == ["agenda", "mails"] and "Gmail n'est pas connecté" in r["texte"] and "agenda" in r["texte"], r
+        assert r["texte"].startswith("Bonjour, monsieur") and "Tours : 5 °C" in r["texte"]
+        assert [p["texte"] for p in r["priorites"]] == ["domaine / hébergement chez OVH (exemple.fr), demain", "tâche en retard : payer le loyer", "tâche : appeler Paul"], r["priorites"]
+        soir = b.compose("", datetime.datetime.combine(today, datetime.time(21, 0)))
+        assert soir["moment"] == "soir" and soir["jour"] == (today + datetime.timedelta(days=1)).isoformat() and "Bonsoir" in soir["texte"] and not soir["meteo"]
+        # avec des rendez-vous et des mails, toujours 3 priorités au plus, les plus urgentes d'abord
+        rdv = [{"heure": "10:00", "titre": "Dentiste", "lieu": ""}, {"heure": "", "titre": "Anniversaire", "lieu": ""}]
+        ms = [{"de": "Banque", "objet": "Votre dossier", "important": True, "date": "2026-12-27T07:00"}]
+        ps = b.priorites(today, rdv, ms, today)
+        assert len(ps) == 3 and [p["urgence"] for p in ps] == [1, 1, 2] and "Dentiste" in ps[2]["texte"], ps
+        assert "2 rendez-vous : à 10 h 00, Dentiste ; toute la journée, Anniversaire" in b._phrase_agenda(rdv, "aujourd'hui")
+        assert b._phrase_mails(ms).startswith("1 mail important non lu : de Banque")
+        # pubs, réseaux sociaux et lettres d'information écartés
+        assert b.garder("Banque <info@banque.fr>", "Votre relevé", ["INBOX"]) and not b.garder("LinkedIn <x@linkedin.com>", "Nouveau message")
+        assert not b.garder("Boutique <a@b.fr>", "Soldes -50% sur tout") and not b.garder("Lettre <a@b.fr>", "Les nouvelles", desabonnement=True)
+        assert b.garder("Ameli <a@ameli.fr>", "Remboursement", ["IMPORTANT"], desabonnement=True) and not b.garder("X <a@b.fr>", "Salut", ["CATEGORY_SOCIAL"])
+        # heures : défaut 8h / 21h, réglables, « off » coupe
+        assert b.heures() == {"matin": "08:00", "soir": "21:00"} and b.du(matin) == "matin" and b.du(matin.replace(hour=10)) is None
+        b.run("matin", speak=False, now=matin)
+        assert b.du(matin) is None and b.carte()["dernier"]["moment"] == "matin"
+        assert "7 h 30" in b.briefing_heures(matin="7h30", soir="off") and b.heures() == {"matin": "07:30", "soir": "off"}
+        assert b.du(datetime.datetime.combine(today, datetime.time(21, 10))) is None and "non comprise" in b.briefing_heures(soir="midi et quart")
+    finally:
+        b.FILE, google_apps.TOKEN, proactive.TASKS, proactive.weather, phishing.listing, echeances.listing, admin_mail.listing, parcels.listing = garde
 
 
 def test_disque():
@@ -2059,21 +2103,21 @@ def test_ia_lente_ou_en_quota():
 
 
 def test_neuf_trajet_taux():
-    import instant, proactive, routes, money
-    g = proactive.briefing, routes.route_plan, money.currency_convert
+    import instant, proactive, routes, money, briefing
+    g = briefing.briefing_vocal, routes.route_plan, money.currency_convert
     vu = []
-    proactive.briefing, routes.route_plan = lambda: "Météo", lambda a, b, m="voiture": vu.append((a, b, m)) or "ok"
+    briefing.briefing_vocal, routes.route_plan = lambda moment="": "Voici votre briefing", lambda a, b, m="voiture": vu.append((a, b, m)) or "ok"
     money.currency_convert = lambda n, a, b: f"1.00 {a} = 0.92 {b} (taux BCE du 2026-12-24 : 1 {a} = 0.9249 {b})."
     try:
         for q in ("Bonjour Jarvis, quoi de neuf ?", "Quoi de neuf ?"):
-            assert "point du jour" in (instant.answer(q) or ""), q
+            assert "briefing" in (instant.answer(q) or ""), q
         for q in ("Combien de temps pour aller à Lausanne en voiture ?", "Combien de temps pour aller à Lausanne ?", "Combien de km en moto pour aller à Lausanne"):
             assert instant.answer(q) == "ok", q
         assert vu == [(proactive.CITY, "Lausanne", "voiture")] * 2 + [(proactive.CITY, "Lausanne", "moto")], vu
         for q in ("Quel est le cours de l'euro en franc suisse ?", "taux de change de l'euro"):
             assert instant.answer(q) == "1 EUR = 0,9249 CHF (taux BCE du 24/12), monsieur.", (q, instant.answer(q))
     finally:
-        proactive.briefing, routes.route_plan, money.currency_convert = g
+        briefing.briefing_vocal, routes.route_plan, money.currency_convert = g
 
 
 def test_livre_phrase_coupee():

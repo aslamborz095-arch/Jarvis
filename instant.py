@@ -247,10 +247,9 @@ def _agenda(m):
 
 
 def _briefing(m):
-    """Point du jour tel quel : l'IA y ajoutait des détails faux (« pluie faible » le 24/12)."""
-    import proactive
-    r = proactive.briefing()
-    return None if r == "Rien à signaler." else "Voici le point du jour, monsieur.\n" + r
+    """Briefing vocal (agenda, mails importants, 3 priorités) tel quel : l'IA y ajoutait des détails faux (« pluie faible » le 24/12)."""
+    import briefing
+    return briefing.briefing_vocal(m.group("bm") or m.group("bm2") or "")
 
 
 def _disk(m):
@@ -905,7 +904,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (rf"rappelle[- ]?moi (?:{WHEN}) (?:de |d'|que )?(?P<t1>.{{3,120}}?)", _remind),
     (r"(?:mes|les) rappels|(?:(?:quels|quelles) sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) (?:moi )?(?:mes|les) rappels(?: en cours| a venir| prevus)?", _reminders),
     (r"(?:(?:quelles sont|liste|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?(?:mes|les) taches(?: en cours| a faire| du jour)?", _tasks),
-    (r"(?:(?:fais|donne|lis)(?:-moi| moi)? )?(?:le |mon )?(?:briefing|point du jour)(?: du jour| du matin)?|(?:(?:bonjour|bonsoir|salut|hello)(?: jarvis)? )?(?:quoi de (?:neuf|9)|quelles sont les nouvelles)(?: jarvis| aujourd'hui)?", _briefing),
+    (r"(?:(?:fais|donne|lis|lance)(?:-moi| moi)? )?(?:le |mon )?(?:briefing|point du jour)(?: (?P<bm>du jour|du matin|du soir|pour demain))?|(?:fais|faites)(?:-moi| moi|-nous| nous)? (?:le|un) point(?: (?P<bm2>du jour|de la journee|du soir|pour demain))?|(?:(?:bonjour|bonsoir|salut|hello)(?: jarvis)? )?(?:quoi de (?:neuf|9)|quelles sont les nouvelles)(?: jarvis| aujourd'hui)?", _briefing),
     (r"qu'est-ce qui (?:prend|occupe)(?: autant| toute| tant)?(?: de)?(?: la)? place(?: sur (?:le |mon )?(?:disque|pc|ordinateur|ordi))?|(?:analyse|verifie) (?:le |mon )?disque|combien (?:il |me )?(?:reste-t-il|reste t-il|il reste|reste) (?:de place|d'espace)(?: sur (?:le |mon )?(?:disque|pc|ordinateur|ordi))?", _disk),
     (r"quelle heure (?:est-il|est il|il est|fait-il) (?:a|au) (?P<v>[a-z][a-z ]{2,20})", _clock),
     (r"(?:combien de (?:temps|kilometres|km)|quelle (?:distance|duree)|quel (?:trajet|itineraire)|itineraire|trajet|distance)(?: (?:pour aller|y a-t-il|y a t il|il y a|faut-il pour aller|faut il pour aller|en voiture))? (?:de |d'|entre |depuis )(?P<a>[a-z][a-z' -]{1,30}?) (?:a|et|jusqu'a|vers) (?P<b>[a-z][a-z' -]{1,30}?)(?: (?P<m>en voiture|en moto|a moto|en velo|a velo|a pied))?", _route),
