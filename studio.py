@@ -52,7 +52,7 @@ APP = """Tu es à la fois développeur et designer d'applications. Crée « {t} 
 {g}
 {k}
 Reprends d'abord chaque élément cité dans la demande : aucun ne doit manquer. Puis choisis les 4 à 7 fonctions qui rendent l'outil vraiment utile (saisie rapide, modification, suppression avec annulation, tri ou filtre, bilan chiffré,
-export si pertinent). Pour un jeu : boucle fluide (requestAnimationFrame), score, meilleur score gardé, difficulté qui monte, pause, commandes clavier ET tactiles, écran de fin.
+export si pertinent). Pour un jeu : seulement le jeu (pas de tableau de bord, d'export ni de saisie manuelle), visible en entier sans défiler ; boucle fluide (requestAnimationFrame), score, meilleur score gardé, difficulté qui monte, pause, commandes clavier ET tactiles, écran de fin.
 Textes en français, titre compris. AU PREMIER LANCEMENT tout est à zéro : scores, records, totaux, compteurs, historique vides (jamais « Meilleur score 1 450 » avant la première partie). N'invente aucun chiffre, aucun nom ni aucun avis : les données viennent de l'utilisateur. Un exemple de démonstration est permis seulement s'il est annoncé comme exemple et effaçable.
 Demande : {b}
 Réponds uniquement avec le code HTML complet."""
@@ -85,7 +85,8 @@ addEventListener('unhandledrejection',e=>n('promesse : '+((e.reason&&e.reason.me
 const ce=console.error;console.error=(...a)=>{n(a.join(' '));ce(...a)};
 window.alert=()=>{};window.confirm=()=>true;window.prompt=()=>'1';window.open=()=>null;window.print=()=>{};
 addEventListener('load',()=>setTimeout(()=>{const d=document.documentElement,large=()=>d.scrollWidth-innerWidth;
-const r={debord:large(),texte:(document.body.innerText||'').trim().length,dessin:document.querySelectorAll('canvas,svg').length,clics:0,coupable:''};
+const r={debord:large(),texte:(document.body.innerText||'').trim().length,dessin:document.querySelectorAll('canvas,svg').length,clics:0,coupable:'',ecrase:'',large:innerWidth};
+for(const e of document.querySelectorAll('body *')){const x=[...e.childNodes].filter(y=>y.nodeType===3).map(y=>y.data.trim()).join('');if(x.length<9||e.closest('script,style,svg'))continue;const b=e.getBoundingClientRect();if(b.width>0&&b.width<34&&b.height>90){r.ecrase=x.slice(0,40);break}}
 if(r.debord>4)for(const e of document.querySelectorAll('body *')){const b=e.getBoundingClientRect();if(b.right>innerWidth+4&&b.width>40){r.coupable=(e.tagName+(e.id?'#'+e.id:'')+(e.classList[0]?'.'+e.classList[0]:'')).toLowerCase();break}}
 for(const i of document.querySelectorAll('input:not([type=file]):not([type=checkbox]):not([type=radio]),textarea')){try{i.value=i.type==='date'?'2026-12-27':i.type==='time'?'12:00':i.type==='color'?'#335577':/number|range/.test(i.type)?'12':'Essai';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}catch(x){}}
 for(const b of [...document.querySelectorAll('button,[role=button],input[type=submit]')].slice(0,40)){try{b.click();r.clics++}catch(x){n(x.message)}}
@@ -199,22 +200,27 @@ def essai(html, capture=None):
     d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-essai-"))
     try:
         sonde = re.sub(r"(?i)(<head[^>]*>)", lambda m: m.group(1) + SONDE, html, count=1) if re.search(r"(?i)<head", html) else SONDE + html
-        cadre = ("<!DOCTYPE html><meta charset=utf-8><pre id=rapport>rien</pre><script>addEventListener('message',e=>{if(e.data&&e.data.sonde)document.getElementById('rapport').textContent=JSON.stringify(e.data.sonde)})</script>"
-                 f'<iframe style="width:390px;height:844px;border:0" srcdoc="{_h.escape(sonde, quote=True)}"></iframe>')
+        cadre = ("<!DOCTYPE html><meta charset=utf-8><pre id=rapport>rien</pre><script>const R=[];addEventListener('message',e=>{if(e.data&&e.data.sonde){R.push(e.data.sonde);document.getElementById('rapport').textContent=JSON.stringify(R)}})</script>"
+                 + "".join(f'<iframe style="width:{l}px;height:844px;border:0" srcdoc="{_h.escape(sonde, quote=True)}"></iframe>' for l in (390, 1100)))      # téléphone et ordinateur
         (d / "essai.html").write_text(cadre, encoding="utf-8")
         dom = _ouvre(nav, d, "--window-size=1000,1000", "--virtual-time-budget=9000", "--dump-dom", (d / "essai.html").as_uri())
         m = re.search(r'(?s)<pre id="?rapport"?>(.*?)</pre>', dom)
-        r = json.loads(_h.unescape(m.group(1))) if m and m.group(1).strip().startswith("{") else None
+        r = json.loads(_h.unescape(m.group(1))) if m and m.group(1).strip().startswith("[") else None
         out = []
         if r is None:
             if m:
                 out.append("la page ne finit pas de se charger (boucle sans fin ou script bloquant)")
         else:
-            out += ["erreur JavaScript : " + x for x in r.get("erreurs", [])]
-            if r["debord"] > 4:
-                out.append(f"sur téléphone (390 px) la page déborde de {r['debord']} px en largeur" + (f", à cause de {r['coupable']}" if r["coupable"] else ""))
-            if r["texte"] < 40 and not r["dessin"]:
-                out.append("la page est vide au démarrage")
+            for r in sorted(r, key=lambda r: r["large"]):
+                ou = f"sur {'téléphone' if r['large'] < 500 else 'ordinateur'} ({r['large']} px)"
+                out += ["erreur JavaScript : " + x for x in r.get("erreurs", [])]
+                if r["debord"] > 4:
+                    out.append(f"{ou} la page déborde de {r['debord']} px en largeur" + (f", à cause de {r['coupable']}" if r["coupable"] else ""))
+                if r["ecrase"]:
+                    out.append(f"{ou} un texte est écrasé, une lettre par ligne : « {r['ecrase']} »")
+                if r["texte"] < 40 and not r["dessin"]:
+                    out.append("la page est vide au démarrage")
+            out = list(dict.fromkeys(out))
         if capture:
             (d / "page.html").write_text(html, encoding="utf-8")
             _ouvre(nav, d, "--window-size=1280,860", "--virtual-time-budget=5000", f"--screenshot={d / 'vue.png'}", (d / "page.html").as_uri())
