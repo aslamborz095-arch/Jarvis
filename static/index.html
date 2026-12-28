@@ -82,50 +82,52 @@
 
 <div id="confirm" class="modal" hidden>
   <div class="box warn">
-    <div class="ptitle">AUTORISATION REQUISE</div>
+    <div class="ptitle">Autorisation demandée</div>
     <pre id="cbody"></pre>
-    <div class="btns"><button id="c-no" class="ghost">REFUSER</button><button id="c-yes">AUTORISER</button></div>
+    <div class="btns"><button id="c-no" class="ghost">Refuser</button><button id="c-yes">Autoriser</button></div>
   </div>
 </div>
 
 <div id="phone" class="modal" hidden>
   <div class="box">
-    <div class="ptitle">LIAISON MOBILE</div>
+    <div class="ptitle">Liaison mobile</div>
     <p id="ph-status" class="muted">Vérification…</p>
     <ol class="steps">
       <li><b>Options pour les développeurs</b> : <b>Débogage USB</b> activé (et si possible <b>Débogage USB (paramètres de sécurité)</b> pour toucher/écrire).</li>
-      <li><b>Par câble (le plus simple)</b> : branchez le téléphone au PC, acceptez « Autoriser le débogage USB », puis <b>LIAISON PAR CÂBLE</b>. Ensuite débranchez.</li>
-      <li><b>Sans câble</b> : Débogage sans fil → Associer avec un code → recopiez adresse + code, puis ASSOCIER.</li>
+      <li><b>Par câble (le plus simple)</b> : branchez le téléphone au PC, acceptez « Autoriser le débogage USB », puis <b>Liaison par câble</b>. Ensuite débranchez.</li>
+      <li><b>Sans câble</b> : Débogage sans fil → Associer avec un code → recopiez adresse + code, puis Associer.</li>
     </ol>
     <input id="ph-host" placeholder="Adresse IP et port (ex : 192.168.1.20:37099)" inputmode="url">
     <input id="ph-code" placeholder="Code d'association (6 chiffres)" inputmode="numeric">
     <pre id="ph-out"></pre>
-    <div class="btns"><button id="ph-close" class="ghost">FERMER</button><button id="ph-usb">LIAISON PAR CÂBLE</button><button id="ph-go">ASSOCIER</button></div>
+    <div class="btns"><button id="ph-close" class="ghost">Fermer</button><button id="ph-usb">Liaison par câble</button><button id="ph-go">Associer</button></div>
   </div>
 </div>
 
 <div id="cfg" class="modal" hidden>
-  <div class="box">
-    <div class="ptitle">VOIX</div>
+  <div class="box reglages" role="dialog" aria-label="Réglages">
+    <div class="r-tete"><h2>Réglages</h2><button id="cfg-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <nav class="r-nav"><button type="button" data-va="Voix" class=on>Voix</button><button type="button" data-va="Cerveaux">Cerveaux</button><button type="button" data-va="Micro">Micro</button><button type="button" data-va="Connecteurs">Connecteurs</button><button type="button" data-va="Claude">Claude</button><button type="button" data-va="Google">Google</button></nav>
+    <section data-nom="Voix">
     <select id="vx"></select>
     <label class="muted">Grave <input id="vx-pitch" type="range" min="-30" max="5" step="1"></label>
     <label class="muted">Lenteur / débit <input id="vx-rate" type="range" min="-25" max="15" step="1"></label>
     <input id="vx-key" type="text" autocomplete="off" spellcheck="false" placeholder="Clé ElevenLabs pour les voix ★ (gratuit : elevenlabs.io → API Keys)">
-    <div class="btns"><button id="vx-save" class="ghost">ENREGISTRER</button><button id="vx-test">ÉCOUTER</button></div>
-
-    <div class="ptitle" style="margin-top:22px">CERVEAUX EN LIGNE</div>
+    <div class="btns"><button id="vx-save" class="ghost">Enregistrer</button><button id="vx-test">Écouter</button></div>
+    </section>
+    <section data-nom="Cerveaux" hidden>
     <p class="muted">Jarvis essaie chaque IA dans l'ordre ; quand l'une n'a plus de crédit ou de quota, il passe à la suivante, puis au cerveau local.</p>
     <div id="brains"></div>
     <select id="br-id"></select>
     <p id="br-info" class="muted"></p>
     <input id="br-key" type="text" autocomplete="off" spellcheck="false" placeholder="Clé API de ce fournisseur">
-    <div class="btns"><button id="br-add">AJOUTER CETTE IA</button></div>
-
-    <div class="ptitle" style="margin-top:22px">MICRO</div>
-    <p class="muted">Jarvis t'entend mal ? Lis 6 phrases, il se règle sur ta voix (sur le PC, 1 minute).</p>
-    <div class="btns"><button onclick="location.href='/micro'">RÉGLER LE MICRO</button></div>
-
-    <div class="ptitle" style="margin-top:22px">CONNECTEURS (MCP)</div>
+    <div class="btns"><button id="br-add">Ajouter cette IA</button></div>
+    </section>
+    <section data-nom="Micro" hidden>
+    <p class="muted">Jarvis vous entend mal ? Lisez six phrases, il se règle sur votre voix. Une minute, sur le PC.</p>
+    <div class="btns"><button onclick="location.href='/micro'">Régler le micro</button></div>
+    </section>
+    <section data-nom="Connecteurs" hidden>
     <p class="muted">Notion, GitHub, n8n, Home Assistant… Jarvis utilise leurs outils. Chaque action demande votre accord.</p>
     <div id="mcps"></div>
     <input id="mcp-name" type="text" autocomplete="off" placeholder="Nom (ex : notion)">
@@ -133,9 +135,10 @@
     <input id="mcp-token" type="password" autocomplete="off" placeholder="Jeton d'accès (si demandé)">
     <label class="muted" style="display:flex;align-items:center;gap:10px"><input id="mcp-free" type="checkbox" style="width:18px;height:18px;margin:0;flex:none"> Lecture sans validation</label>
     <p id="mcp-out" class="muted"></p>
-    <div class="btns"><button id="mcp-add">BRANCHER</button></div>
-
-    <div class="ptitle" style="margin-top:22px">CLAUDE (PAYANT, LE PLUS INTELLIGENT)</div>
+    <div class="btns"><button id="mcp-add">Brancher</button></div>
+    </section>
+    <section data-nom="Claude" hidden>
+    <p class="muted">Payant, et le plus intelligent. Facultatif.</p>
     <p id="cfg-status" class="muted">—</p>
     <input id="cfg-key" type="text" autocomplete="off" spellcheck="false" placeholder="Clé API Claude (sk-ant-…)">
     <select id="cfg-model">
@@ -144,12 +147,13 @@
       <option value="claude-opus-5-5">Opus 5.5 — le plus puissant</option>
     </select>
     <pre id="cfg-out"></pre>
-    <div class="btns"><button id="cfg-close" class="ghost">FERMER</button><button id="cfg-save">ENREGISTRER</button></div>
-
-    <div class="ptitle" style="margin-top:22px">GOOGLE : GMAIL + AGENDA</div>
+    <div class="btns"><button id="cfg-save">Enregistrer</button></div>
+    </section>
+    <section data-nom="Google" hidden>
     <p id="g-status" class="muted">—</p>
     <textarea id="g-json" rows="3" spellcheck="false" placeholder="Collez ici le contenu du fichier client_secret….json"></textarea>
-    <div class="btns"><button id="g-save" class="ghost">ENREGISTRER LE FICHIER</button><button id="g-connect">CONNECTER GOOGLE</button></div>
+    <div class="btns"><button id="g-save" class="ghost">Enregistrer le fichier</button><button id="g-connect">Connecter Google</button></div>
+    </section>
   </div>
 </div>
 

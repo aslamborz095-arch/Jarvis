@@ -398,7 +398,7 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+  python_run: "CALCUL", create_document: "DOCUMENT", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
   if (form) form.append("live", "1");
@@ -570,6 +570,14 @@ $("btn-cfg").onclick = () => {
   $("cfg").hidden = false; $("cfg-out").textContent = "";
   $("cfg-status").textContent = lastStatus.claude ? "Cerveau actif : Claude." : lastStatus.groq ? "Cerveau actif : Groq (gratuit)." : "Aucune clé : Jarvis utilise le cerveau local (lent).";
 };
+document.querySelector(".r-nav").onclick = (e) => {
+  const n = e.target.dataset?.va; if (!n) return;
+  document.querySelectorAll(".r-nav button").forEach((b) => b.classList.toggle("on", b.dataset.va === n));
+  document.querySelectorAll(".reglages section").forEach((x) => { x.hidden = x.dataset.nom !== n; });
+  document.querySelector(".reglages").scrollTop = 0;
+};
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("cfg").hidden) $("cfg").hidden = true; });
+$("cfg").addEventListener("pointerdown", (e) => { if (e.target.id === "cfg") $("cfg").hidden = true; });
 $("cfg-close").onclick = () => { $("cfg").hidden = true; };
 async function gStatus() {
   try {
@@ -587,7 +595,7 @@ async function loadBrains() {
       const d = document.createElement("div"); d.className = "brain";
       const name = document.createElement("b"); name.textContent = `${i + 1}. ${b.name}`;
       const m = document.createElement("small"); m.textContent = b.model;
-      const st = document.createElement("span"); st.className = "st " + (b.status === "ok" ? "ok" : "wait"); st.textContent = b.status === "ok" ? "PRÊT" : b.status.toUpperCase();
+      const st = document.createElement("span"); st.className = "st " + (b.status === "ok" ? "ok" : "wait"); st.textContent = b.status === "ok" ? "Prêt" : b.status;
       const del = document.createElement("button"); del.textContent = "✕"; del.title = "Retirer";
       del.onclick = async () => { await api("/api/providers/" + b.id, { method: "DELETE" }); loadBrains(); };
       d.append(name, m, st, del); $("brains").appendChild(d);

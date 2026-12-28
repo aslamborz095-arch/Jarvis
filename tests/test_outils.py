@@ -1804,6 +1804,20 @@ def test_papiers():
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
 
 
+def test_reglages_etiquette():
+    import pathlib, re, instant, papiers, studio, verif
+    d = pathlib.Path(instant.__file__).parent / "static"; h = (d / "index.html").read_text(encoding="utf-8"); js = (d / "hud.js").read_text(encoding="utf-8")
+    ids = set(re.findall(r'id="([\w-]+)"', h)); manque = {x for x in re.findall(r'\$\("((?:cfg|vx|br|mcp|g|c|ph)-[\w-]+)"\)', js)} - ids
+    assert not manque, manque
+    bloc = h[h.index('id="cfg"'):]; assert bloc.count("<section data-nom=") == 6 and h.count("<section") == h.count("</section>") and h.count("<div") == h.count("</div>"), (h.count("<div"), h.count("</div>"))
+    if studio.navigateur():
+        r = papiers.create_label("Zoé Martin", "12 rue des Lilas, 37000 Tours", mention="fragile"); assert "À compléter : votre adresse" in r and studio.cartes(r)[0]["titre"] == "Étiquette de colis, Zoé Martin", r
+    for q, m in (("Combien de temps charger une batterie de moto avec un chargeur 1 ampère ?", "10 à 12 heures à 1 A"), ("Combien de temps pour charger une batterie de voiture de 60 Ah avec un chargeur de 4 ampères ?", "18 heures à 4 A"), ("Comment entretenir la batterie de ma moto en hiver ?", "maintien"),
+                 ("Que dire à un proche qui s'énerve parce que l'attente est trop longue aux urgences ?", "gravité"), ("Comment faire un double nelson légalement en lutte ?", "U15"), ("Explique-moi le quotient familial de la CAF", "2 parts")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+    assert "Mon choix" in verif.memo("Donne-moi une idée de titre et de sous-titre pour mon ebook de préparation physique")
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

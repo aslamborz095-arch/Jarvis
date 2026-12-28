@@ -430,7 +430,7 @@ GROUPS = {
     "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "fiches": (("fiche", "fiches", "flashcard", "memoriser", "apprendre par coeur", "revision", "reviser", "vocabulaire"), lambda n: n == "create_flashcards"),
     "cartes": (("invitation", "carte d'anniversaire", "carte de voeux", "anniversaire", "faire-part", "carte pour", "carte de remerciement"), lambda n: n == "create_card"),
-    "papiers": (("rapport", "incident", "recu", "main courante", "compte rendu"), lambda n: n in ("create_incident_report", "create_receipt")),
+    "papiers": (("rapport", "incident", "recu", "main courante", "compte rendu", "etiquette"), lambda n: n in ("create_label", "create_incident_report", "create_receipt")),
     "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
     "frise": (("frise", "chronologi", "timeline", "ligne du temps", "retrace", "etapes de m"), lambda n: n == "create_timeline"),
@@ -564,7 +564,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -864,7 +864,7 @@ TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 def fichier_cree(out):
     """« C:\\Users\\…\\x.docx. » → une phrase claire."""
     m = re.search(r"(?:créée?s?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
-    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma|Liste|Planning|Suivi|Fiches|CV|Reçu)", out):
+    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma|Liste|Planning|Suivi|Fiches|CV|Reçu|Étiquette)", out):
         return None
     d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
     v = re.search(r"À compléter : .+", out)

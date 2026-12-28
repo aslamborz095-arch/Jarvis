@@ -270,3 +270,13 @@ body.eco #hand-ui,body.eco .modal,body.eco #stage{backdrop-filter:none;-webkit-b
 .idees button:hover{color:var(--ink);background:rgba(111,220,255,.12);border-color:rgba(111,220,255,.4)}.idees button:focus-visible{outline:2px solid var(--c);outline-offset:3px}
 body.wallpaper .idees,body.listening .idees,body.thinking .idees,body.speaking .idees{display:none}
 @media(max-width:600px){.idees button:nth-child(3){display:none}}
+
+/* Réglages par rubrique */
+.box{scrollbar-width:thin;scrollbar-color:#3a5563 #0a1822}
+.reglages{width:min(640px,100%);height:min(640px,90vh);padding:22px 26px 26px}
+.r-tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.r-tete h2{font:300 28px/1.1 var(--body);color:var(--ink);margin:0}
+.r-tete button{width:42px;height:42px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--mute);cursor:pointer}.r-tete button:hover{color:var(--ink);background:rgba(140,205,230,.1)}
+.r-nav{display:flex;flex-wrap:wrap;gap:4px;margin:0 -8px 20px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.r-nav button{font:400 15px/1 var(--body);color:var(--mute);background:none;border:0;border-radius:10px;padding:11px 13px;cursor:pointer}.r-nav button:hover{color:var(--ink)}.r-nav button.on{color:var(--c);background:rgba(111,220,255,.1)}
+.reglages section[hidden]{display:none}.reglages .muted{line-height:1.5}.r-nav button:focus-visible,.r-tete button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+@media(max-width:600px){.reglages{padding:18px 16px;height:92vh}.r-nav button{padding:11px 10px;font-size:14.5px}}

@@ -137,6 +137,8 @@ MEMOS += [
      "Message court à envoyer par téléphone : trois à cinq phrases, sans ligne « Objet », sans « Madame, Monsieur », signé du prénom seul, ton chaleureux et simple. Au plus un repère entre crochets. Clients de coaching : propose de caler la séance suivante."),
     (re.compile(r"\bque (?:verifier|controler|regarder|faut-il verifier)\b|\bquoi verifier\b"),
      "Réponds en 5 ou 6 points courts, du plus important au moins important, avec la valeur ou le signe à regarder. Termine par ce qui interdit de rouler ou de continuer."),
+    (re.compile(r"(?=.*\b(?:titres?|sous-titres?|nom)\b)(?=.*\b(?:ebook|livre|guide|formation|chaine|marque)\b)(?=.*\b(?:idees?|trouve|propose|donne)\b)(?!.*\broman\b)"),
+     "Donne cinq propositions numérotées, titre court (5 mots au plus) puis sous-titre qui dit pour qui et ce qu'on obtient, chacune avec un angle différent (combat, délai, erreur à éviter, méthode, chiffre vrai du contenu). Pas de promesse de résultat. Termine par « Mon choix : » avec le numéro et la raison en une phrase."),
     (re.compile(r"(?=.*\bscript\b)(?=.*\b(?:video|tiktok|reels?|short|youtube)\b)"),
      "Script vidéo : écris-le dans la réponse, prêt à tourner, sans fichier ni montage. Une ligne par plan : durée, ce qu'on voit, ce qu'on dit. Accroche dans les 2 premières secondes, phrases parlées de 12 mots au plus, total égal à la durée demandée, une seule demande à la fin."),
     (re.compile(r"(?=.*\b(?:checklist|check-?list|liste|valise|affaires|preparer|prevoir|emporter)\b)(?=.*\b(?:suisse|geneve|lausanne|valais|zurich)\b)(?!.*\b(?:emploi|candidature|entretien|lettre)\b)"),

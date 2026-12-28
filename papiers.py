@@ -142,6 +142,34 @@ def recu_direct(m):
     return brain.fichier_cree(r) or r
 
 
+def create_label(destinataire: str = "", adresse: str = "", expediteur: str = "", adresse_expediteur: str = "", mention: str = ""):
+    """Étiquette de colis A6 paysage : destinataire très lisible, expéditeur discret."""
+    import billing, contrat, creator, docmaker, studio
+    e = lambda x: re.sub(r"(\[[^\]]{2,40}\])", r"<mark>\1</mark>", "<br>".join(html.escape(y.strip()) for y in re.split(r"\n|(?<=[A-Za-zà-ÿ]),\s*(?=\d{4,5}\b)", str(x)) if y.strip()))
+    moi = billing._lit("emetteur.json", {})
+    dn, da = destinataire.strip()[:60] or "[Nom du destinataire]", adresse.strip()[:200] or "[Numéro et rue]\n[Code postal] [VILLE]\n[Pays, si étranger]"
+    en, ea = expediteur.strip()[:60] or moi.get("name") or contrat.signataire(), adresse_expediteur.strip()[:200] or moi.get("address") or "[Votre adresse]"
+    page = lambda sombre: f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Étiquette</title><style{' id=sombre' if sombre else ''}>@page{{size:148mm 105mm;margin:8mm}}*{{box-sizing:border-box;margin:0}}
+html{{background:{'#0a1218' if sombre else '#fff'}}}body{{font:12pt/1.4 "Segoe UI",Arial,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}}main{{background:#fff;width:132mm;height:88mm;padding:5mm;border:1pt solid #000;display:flex;flex-direction:column;justify-content:space-between}}
+.d{{margin-left:18mm;font-size:17pt;line-height:1.32}}.d b{{display:block;font-size:20pt}}.t{{font-size:10pt}}.x{{font-size:10.5pt;line-height:1.35}}.b{{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm}}.f{{font-weight:700;font-size:15pt;border:1.5pt solid #000;padding:1mm 3mm}}mark{{background:#fff0b8;color:inherit}}@media screen{{body{{padding:24px}}}}
+</style></head><body><main><p class=x><span class=t>Expéditeur</span><br>{e(en)}<br>{e(ea)}</p><div class=d><span class=t>Destinataire</span><b>{e(dn)}</b>{e(da)}</div><div class=b><span></span>{f'<span class=f>{html.escape(mention.strip()[:20].upper())}</span>' if mention.strip() else ''}</div></main></body></html>"""
+    studio.ROOT.mkdir(parents=True, exist_ok=True)
+    p = studio.ROOT / f"Etiquette-{creator._slug(destinataire or 'colis')[:25]}-{time.strftime('%Y%m%d-%H%M%S')}.pdf"
+    if not docmaker.imprime(page(False), p):
+        return "Étiquette impossible : ni Edge ni Chrome n'a pu créer le PDF."
+    docmaker.montre(p, page(True))
+    (studio.APERCUS / f"{p.stem}.titre").write_text("Étiquette de colis" + (f", {destinataire.strip()[:40]}" if destinataire.strip() else ""), encoding="utf-8")
+    vides = [n for n, v in (("destinataire", destinataire), ("son adresse", adresse)) if not v.strip()] + (["votre adresse"] if ea.startswith("[") else [])
+    return f"Étiquette créée : {p}" + (f"\nÀ compléter : {', '.join(vides)}. Donnez-les moi, je la refais." if vides else "")
+
+
+def etiquette_vide(m):
+    import brain
+    r = create_label()
+    brain._cartes("create_label", r)
+    return brain.fichier_cree(r) or r
+
+
 def rapport_vide(m):
     import brain, creator
     creator.CONNU.t = ""
@@ -155,5 +183,7 @@ SPECS = [("create_incident_report", "Rédige un rapport d'incident de sûreté (
           {"type": "object", "properties": {"type_incident": S, "date": S, "heure": S, "lieu": S, "faits": A, "actions": A, "personnes": A, "temoins": S, "consequences": S, "suites": S, "prevenus": S}, "required": ["type_incident", "faits"]}),
          ("create_receipt", "Crée un reçu de paiement en PDF (somme reçue d'un client ou d'un particulier). Montant, client et mode de paiement seulement s'ils sont donnés.",
           {"type": "object", "properties": {"montant": {"type": "number"}, "motif": S, "client": S, "mode": S, "date": S}, "required": ["montant", "motif"]})]
-FUNCS = {"create_incident_report": create_incident_report, "create_receipt": create_receipt}
+SPECS.append(("create_label", "Crée une étiquette d'adresse de colis (A6, PDF à imprimer). Adresses seulement si l'utilisateur les donne. mention = FRAGILE par exemple.",
+              {"type": "object", "properties": {"destinataire": S, "adresse": {"type": "string", "description": "Rue, puis code postal et ville, sur des lignes séparées"}, "expediteur": S, "adresse_expediteur": S, "mention": S}, "required": ["destinataire", "adresse"]}))
+FUNCS = {"create_label": create_label, "create_incident_report": create_incident_report, "create_receipt": create_receipt}
 DANGEROUS = set()

@@ -447,6 +447,21 @@ def _proteines(q):
     return None
 
 
+def _charge(q):
+    a = re.search(r"\b(\d{1,2}(?: \d)?|un|une|deux|trois|quatre) ?(?:a|amperes?)\b", re.sub(r"\b\d+(?: \d)? ?ah\b", "", q))
+    c = re.search(r"\b(\d{1,3})(?: (\d))? ?ah\b", q)
+    amp = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4}.get(a[1]) if a else 1
+    amp = amp or float(a[1].replace(" ", "."))
+    moto = bool(re.search(r"moto|450", q))
+    cap = [float(c[1] + "." + (c[2] or "0"))] if c else [8, 10] if moto else [45, 60]
+    h = [round(x * 1.2 / amp) for x in cap]
+    f = lambda x: f"{x:g}".replace(".", ",")
+    return (f"Batterie vide : environ {' à '.join(str(x) for x in dict.fromkeys(h))} heures à {f(amp)} A, pour {' à '.join(f(x) for x in cap)} Ah.\nÀ moitié vide : la moitié du temps.\n\n"
+            "Calcul : capacité en Ah ÷ ampères du chargeur, plus 20 % de pertes. La capacité est écrite sur la batterie.\n"
+            "Chargeur automatique : il s'arrête seul, laissez-le finir. Chargeur simple : débranchez au bout du temps. Endroit aéré, contact coupé. Batterie qui chauffe ou gonfle : arrêtez tout.\n"
+            "Elle se revide en deux jours : la batterie est morte, ou quelque chose consomme moto arrêtée.".replace("moto arrêtée", "moto arrêtée" if moto else "voiture arrêtée"))
+
+
 def _ma_ville():
     import re, tools
     for n in tools.load_notes():
@@ -1009,7 +1024,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?:ecris|redige|fais|prepare|cree)(?:-moi| moi)? (?:une |ma |la )?lettre de demission(?: (?:pour|de|a|du) (?:l'hopital|mon (?:poste|travail|employeur|boulot)))*", _demission),
     (r"(?=.*\bpreavis\b)(?=.*\b(?:hopital|fonction publique|chu|hospitalier\w*|mon poste)\b)(?!.*(?:logement|loyer|bail|suisse)).{12,120}", _relu("preavis")),
     (r"(?=.*\bvoisine?s?\b)(?=.*\b(?:bruit|bruyante?s?|tapage|musique|bruits)\b)(?=.*\b(?:que faire|droit|recours|comment|quoi faire|porter plainte|police)\b)(?!.*(?:lettre|courrier|ecris|suisse)).{12,150}", _relu("bruit")),
-    (r"(?=.*\bbatterie\b)(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?=.*\b(?:hiver|recharg\w*|charger|chargeur|entretenir|hivernage)\b)(?!.*(?:prix|acheter|telephone|risques?|danger\w*|explos\w*|gonfl\w*|trop)).{12,120}", _relu("batterie")),
+    (r"(?=.*\bbatterie\b)(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?=.*\b(?:hiver|recharg\w*|charger|chargeur|entretenir|hivernage)\b)(?!.*(?:combien de temps|combien d'heures|prix|acheter|telephone|risques?|danger\w*|explos\w*|gonfl\w*|trop)).{12,120}", _relu("batterie")),
     (r"(?:(?:quelles? sont|donne(?:-moi| moi)?|quoi de neuf|c'est quoi) )?(?:les |l')?(?:dernieres? |recentes? )?(?:nouvelles|actualites?|actus?|infos?)(?: locales?)?(?: du jour)? (?:a |sur )?(?P<v>ici|dans ma ville|(?<= a )[a-z' -]{3,25})", _news_ville),
     (r"(?=.*\b(?:temps|meteo|conditions?|puis-je|je peux|bon jour)\b)(?=.*\b(?:faire de la moto|rouler (?:en|a) moto|sortir la moto|prendre la moto|balade (?:en|a) moto)\b)(?!.*(?:permis|assurance|prix|combien)).{12,110}", _moto_temps),
     (r"(?=.*(?:travail de nuit|de nuit|par nuit|nuits))(?=.*(?:duree|combien d'heures|heures? max\w*|combien de (?:jours de )?repos|temps de repos))(?=.*(?:travail|poste|hopital|service|semaine))(?!.*(?:suisse|geneve|vaud|bruit|voisin|drone|sommeil|dormir|prime|payee?s?|lutte|sport|bebe|enfant)).{15,120}", _relu("nuit")),
@@ -1079,6 +1094,11 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\bcrampes?\b)(?!.*\b(?:regles|ventre|estomac|main|nuit)\b).{8,110}", _relu("crampe")),
     (r"(?=.*\brayures?\b)(?=.*\b(?:carrosserie|voiture|peinture|portiere|capot|legere)\b)(?!.*\b(?:telephone|ecran|parquet|lunettes|prix|cout)\b).{8,110}", _relu("rayure")),
     (r"(?=.*\b(?:combien|prix|cout)\b)(?=.*\b(?:plein|remplir)\b)(?=.*\b(?:coupe|hyundai|polo|moto|450)\b).{8,90}", lambda m: __import__("pratique").plein(m.string)),
+    (r"(?=.*\bbatterie\b)(?=.*\b(?:combien de temps|combien d'heures|duree)\b)(?=.*\bcharg\w*\b)(?=.*\b(?:moto|voiture|450 ?sr|polo|coupe)\b).{12,130}", lambda m: _charge(m.string)),
+    (r"(?=.*\b(?:proche|famille|visiteur|accompagnant|patient|quelqu'un)\b)(?=.*\b(?:enerve\w*|colere|rale|s'impatiente|crie)\b)(?=.*\battente\b)(?!.*\b(?:schema|affiche|rapport)\b).{15,140}", _relu("proche_attente")),
+    (r"(?=.*\bdouble (?:nelson|clef|cle)\b).{8,110}", _relu("double_nelson")),
+    (r"(?=.*\bquotient familial\b)(?!.*\b(?:impots?|calcule|gagne|euros?)\b).{12,100}", _relu("quotient_caf")),
+    (r"(?:peux tu |tu peux )?(?:me )?(?:fais|cree|prepare|genere)(?: moi)? (?:une |l')?etiquette(?: d'adresse| de colis| d'envoi)?(?: pour (?:envoyer |expedier )?(?:un |mon |le )?colis)?", lambda m: __import__("papiers").etiquette_vide(m)),
     (r"(?=.*\bcreatine\b)(?=.*\b(?:quand|moment|heure|dose|combien|comment|prendre|avant|apres)\b)(?!.*\b(?:acheter|prix|marque|analyse|taux|sang|rein\w*)\b).{10,110}", _relu("creatine")),
     (r"(?=.*\b(?:fiches?|flashcards?|memoriser)\b)(?=.*\bssiap ?[12]?\b)(?!.*(?:ssiap ?3|\b(?:quiz|qcm|word|video|ouvre|ouvrir|montre)\b)).{10,110}", lambda m: __import__("fiches").ssiap(m)),
     (r"(?=.*\b(?:suivi|tirelire|page|tableau de bord)\b)(?=.*\b(?:epargne\w*|economi\w+|objectif|mettre de cote)\b)(?=.*\d)(?!.*\b(?:excel|word|pdf|credit|emprunt)\b).{15,130}", lambda m: __import__("objectif").suivi(m)),
