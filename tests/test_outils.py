@@ -1786,11 +1786,14 @@ def test_papiers():
     if studio.navigateur():
         r = papiers.create_receipt(40, "Séance", "Zoé", "En espèces"); assert studio.cartes(r)[0]["titre"].startswith("Reçu de 40,00 €"), r
     doc = []; vrai = docmaker.create_document; docmaker.create_document = lambda *a: doc.append(a) or "Document créé : C:\\x\\Documents\\Jarvis\\r.docx"
-    creator.CONNU.t = "Rédige un rapport : à 22h10 un homme filmait l'infirmière"
+    creator.CONNU.t = "Rédige un rapport : à 22h10 un homme filmait l'infirmière, puis il est parti"
     try:
         papiers.create_incident_report("Visiteur agressif filmant un soignant", faits=["À 22 h 10, j'ai vu un homme filmer.", "À 22 h 25, il est parti."])
         assert "| Visiteur filmant un soignant |" in doc[0][1] and "22 h 10" in doc[0][1] and "[heure], il est parti" in doc[0][1] and "[date]" in doc[0][1], doc[0][1]
-        assert instant.answer("Fais un rapport d'incident")
+        creator.CONNU.t = "vers 23h15 dans la salle d'attente un visiteur a filmé une infirmière et l'a traitée de voleuse, je lui ai demandé d'arrêter, il est parti à 23h30, mon collègue était là"
+        papiers.create_incident_report("Agression verbale", "2026-12-28", "23:15", faits=["À 23 h 15, un visiteur a filmé une infirmière dans la salle d'attente", "Le visiteur a traité l'infirmière de « voleuse »", "Il est parti à 23 h 30"], actions=["J'ai demandé à l'individu d'arrêter de filmer et de quitter les lieux"], suites="Une plainte sera déposée")
+        d = doc[-1][1]; assert "d'arrêter de filmer\n" in d and "quitter" not in d and "| [date], 23 h 15 |" in d and "voleuse" in d and "parti à 23 h 30" in d and "plainte sera" not in d, d
+        assert instant.answer("Fais-moi un rapport d'incident")
     finally:
         docmaker.create_document = vrai; creator.CONNU.t = ""
     vrai = pratique.fuel_prices; pratique.fuel_prices = lambda *a: "SP95-E10 le moins cher :\n- 1,800 € : 1 Rue X, Tours (relevé du 28/12)\n- 1,900 € : 2 Rue Y, Tours (relevé du 28/12)\nSource"

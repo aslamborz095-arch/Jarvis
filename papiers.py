@@ -20,12 +20,37 @@ def _heures(txt):
     return re.sub(r"\b(\d{1,2}) ?[hH:] ?(\d\d)?\b", lambda m: m.group(0) if cle(m[1], m[2]) in dites else "[heure]", txt)
 
 
+def _prouve(txt):
+    """Morceaux de phrase que rien dans le récit ne soutient : retirés (« et de quitter les lieux », jamais dit, 28/12)."""
+    import creator
+    from toolbox import _stems
+    dem = set(_stems(getattr(creator.CONNU, "t", "")))
+    if not dem:
+        return txt
+    vague = {"indivi", "visite", "person", "patien", "homme", "femme", "demand", "alors", "ensuit", "heure"}
+    bons = []
+    for m in re.split(r"(\s+et\s+(?=d[e']|j'|l'|a |il |elle |lui )|,\s+)", txt):
+        mots = set(_stems(m)) - vague
+        if re.fullmatch(r"\s+et\s+|,\s+", m):
+            bons.append(m)
+        elif not mots or len(mots & dem) >= .5 * len(mots):
+            bons.append(m)
+        elif bons and re.fullmatch(r"\s+et\s+|,\s+", bons[-1]):
+            bons.pop()
+    r = re.sub(r"^(?:\s+et\s+|,\s+)", "", "".join(bons)).strip()
+    return r[:1].upper() + r[1:]
+
+
 def create_incident_report(type_incident: str = "", date: str = "", heure: str = "", lieu: str = "", faits: list = None, actions: list = None, personnes: list = None, temoins: str = "", consequences: str = "", suites: str = "", prevenus: str = ""):
     import contrat, docmaker, mentale
     t = lambda x, n=400: _heures(re.sub(r"\s+", " ", str(x or "")).strip())[:n]
     l = lambda x: [t(y) for y in ([x] if isinstance(x, str) else x or []) if t(y)][:12]
     type_incident = re.sub(r"(?i)\s*\b(?:agressi(?:f|ve)|violente?|ivre|alcoolisée?|dangereu(?:x|se)|menaçante?)\b", "", str(type_incident or "")).strip()      # un jugement n'est pas un fait
-    f, a, p = l(faits), l(actions), l(personnes)
+    from carte import _dit
+    heure = re.sub(r"^(\d{1,2}):(\d\d)$", r"\1 h \2", str(heure or "").strip())
+    date = date if date and _dit(date) and not re.search(r"\d{4}-\d\d", str(date)) else ""
+    f, a, p = [x for x in map(_prouve, l(faits)) if x], [x for x in map(_prouve, l(actions)) if x], l(personnes)
+    consequences, suites, prevenus = (_prouve(t(x)) if x else "" for x in (consequences, suites, prevenus))
     if (faute := mentale.accents(" ".join(f + a))):
         return faute
     puces = lambda x, vide: "\n".join(f"{i}. {y}" for i, y in enumerate(x or vide, 1))
@@ -145,6 +170,8 @@ def recu_direct(m):
 def create_label(destinataire: str = "", adresse: str = "", expediteur: str = "", adresse_expediteur: str = "", mention: str = ""):
     """Étiquette de colis A6 paysage : destinataire très lisible, expéditeur discret."""
     import billing, contrat, creator, docmaker, studio
+    if destinataire.strip() and all(m in contrat.signataire().lower() for m in destinataire.lower().split()) and not adresse.strip():
+        destinataire = ""      # l'IA mettait l'utilisateur comme destinataire
     e = lambda x: re.sub(r"(\[[^\]]{2,40}\])", r"<mark>\1</mark>", "<br>".join(html.escape(y.strip()) for y in re.split(r"\n|(?<=[A-Za-zà-ÿ]),\s*(?=\d{4,5}\b)", str(x)) if y.strip()))
     moi = billing._lit("emetteur.json", {})
     dn, da = destinataire.strip()[:60] or "[Nom du destinataire]", adresse.strip()[:200] or "[Numéro et rue]\n[Code postal] [VILLE]\n[Pays, si étranger]"
