@@ -419,7 +419,8 @@ def vignette(page, png):
             a, b = _VIGNETTES[0]
             d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-vig-"))
             try:
-                (d / "p.html").write_text(a.read_text(encoding="utf-8").replace("</head>", "<style>@media screen{body{background:#fff!important;padding:0!important}main{border-radius:0!important}}</style></head>", 1), encoding="utf-8")
+                src = a.read_text(encoding="utf-8")
+                (d / "p.html").write_text(src if 'id="kit-css"' in src else src.replace("</head>", "<style>@media screen{body{background:#fff!important;padding:0!important}main{border-radius:0!important}}</style></head>", 1), encoding="utf-8")
                 _ouvre(navigateur(), d, "--window-size=860,575", f"--screenshot={d / 'p.png'}", (d / "p.html").as_uri(), limite=40)
                 if (d / "p.png").is_file():
                     shutil.copyfile(d / "p.png", b)
@@ -452,7 +453,7 @@ def liste(limite=200):
 
 def _sans_double(l):
     """Le PDF d'impression d'un visuel ne compte pas à part."""
-    im = {(c["dossier"], pathlib.Path(c["nom"]).stem) for c in l if c["genre"] == "image"}
+    im = {(c["dossier"], pathlib.Path(c["nom"]).stem) for c in l if c["genre"] in ("image", "appli")}
     return [c for c in l if not (c["nom"].endswith(".pdf") and (c["dossier"], pathlib.Path(c["nom"]).stem) in im)]
 
 

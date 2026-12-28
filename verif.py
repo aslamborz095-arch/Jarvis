@@ -111,7 +111,7 @@ def divague(t):
     return n >= 5 or bool(outil and n >= 2)
 
 
-MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|programme)\b)(?=.*\b(?:lutte|lutteurs?|grappling)\b)(?!.*\b(?:prises?|poignes?|grip|avant-bras|kumi|enfants?|petits|jeunes|ados?|eveil)\b)"),
+MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|programme)\b)(?=.*\b(?:lutte|lutteurs?|grappling)\b)(?!.*\b(?:prises?|poignes?|grip|avant-bras|kumi|enfants?|petits|jeunes|ados?|eveil|legende|photo|instagram|post|publication|titre|tarifs?)\b)"),
           "Repères sûrs, sans matériel : lutte à vide (shadow), déplacements en garde, pénétrations à vide (simple et double jambe), sprawls, relevés techniques, sorties de hanche, "
           "pont de lutteur (cou échauffé, progressif), pompes, squats, fentes, gainage. N'invente aucun nom d'exercice. L'utilisateur est un lutteur confirmé : donne séries, durées et récupération. Donne exactement le nombre d'exercices demandé.")]
 
@@ -141,6 +141,11 @@ MEMOS += [
      "Écris le tableau directement dans la réponse, au format | colonne | colonne |, sans créer de fichier : les choix comparés en colonnes, les critères en lignes, 4 à 7 lignes, 8 mots au plus par cellule, chiffres certains et à jour. Puis une phrase : quel choix pour quel besoin."),
     (re.compile(r"\bfiches? (?:de |pour )?(?:revision|reviser|memoriser|apprendre)|\bfais\w*(?:-moi| moi)? des fiches\b|\bflashcards?\b"),
      "Appelle l'outil create_flashcards. SSIAP 2 (chef d'équipe) : organisation et consignes de l'équipe, main courante, rondes, formation des agents, système de sécurité incendie (détection, mise en sécurité, commandes manuelles), poste central et gestion des alarmes, permis de feu, commission de sécurité, registre de sécurité."),
+    (re.compile(r"(?=.*\b(?:legende|description|texte|caption)\b)(?=.*\b(?:instagram|insta|photo|post|publication|reel|tiktok)\b)(?!.*\b(?:etsy|vinted|leboncoin)\b)"),
+     "Légende prête à coller : première phrase courte qui accroche, puis 2 à 4 phrases vraies et simples à la première personne, une question ou un appel à la fin, 5 hashtags au plus. Pas de programme d'entraînement, pas de chiffres inventés, un émoji au plus."),
+    (re.compile(r"(?=.*\b(?:plan|trame|synopsis|structure)\b)(?=.*\b(?:roman|livre|histoire|nouvelle|tome)\b)"),
+     "Plan de roman : commence par deux lignes (les deux personnages avec leur secret, puis l'enjeu). Ensuite une ligne par chapitre : titre, ce qui se passe, ce qui change entre eux. Respecte le nombre de chapitres. Montée de tension, bascule au milieu, rupture avant la fin, dénouement payé. "
+     "Pas de liste de titres seuls, pas de clichés vagues (« l'ombre », « les ténèbres »). Personnages adultes."),
     (re.compile(r"(?=.*(?:^|\b)(?:comment|quels? (?:exercices?|signes?|etapes?|gestes?)|quelles? (?:etapes?|sont les)|que faire|resume(?:-moi| moi)? les etapes|etapes pour)\b)(?!.*\b(?:s'appelle|t'appelles?|comment tu|es-tu|vas-tu|ca va|dit-on|on dit|traduire|temps|age)\b)(?!.*\b(?:en une phrase|en bref|bref|court)\b)"),
      "Réponds en 4 à 6 points numérotés, un par ligne, chacun une phrase courte et concrète : gestes, durées, noms précis. Aucune généralité (« choisissez un nom percutant », « préparez vos fichiers »). "
      "Dis ce qui évite l'erreur la plus fréquente. N'écris un chiffre que s'il est certain : aucun gain, pourcentage ni quota inventé."),
@@ -207,7 +212,8 @@ def conseil(message):
 def memo(message):
     from toolbox import plain
     q = plain(message or "")
-    ts = [t for rx, t in MEMOS if rx.search(q)] if len(q) < 400 else []
+    q = q.replace("\n", " ")
+    ts = [t for rx, t in MEMOS if (rx.match if rx.pattern.startswith("(?=") else rx.search)(q)] if len(q) < 400 else []      # match : sinon une exclusion en début de phrase était ignorée
     if any(t.startswith("Écris le texte prêt à dire") for t in ts):      # sinon « 4 à 6 points numérotés » l'emporte
         ts = [t for t in ts if not t.startswith("Réponds en ")]
     return "".join(f"\n[{t}]" for t in ts)

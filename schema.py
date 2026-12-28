@@ -50,7 +50,7 @@ def page(titre, ets, t, papier=False):
         h += hb + 42
         cote = f"<div class=f><b>{'Non' if si == 'oui' else 'Oui'}</b></div><div class=a>{e(a)}{'<small>puis reprendre ci-dessous</small>' if rep else ''}</div>" if a else ""
         cl = "q" if si else "fin" if i == len(ets) - 1 else ""
-        corps.append(f"<li><div class='e {cl}'>{e(tx)}</div>{cote}" + (f"<div class=v><b>{si.capitalize()}</b></div>" if si else "<div class=v></div>" if i < len(ets) - 1 else "") + "</li>")
+        corps.append(f"<li><div class='e {cl}'><p>{e(tx)}</p></div>{cote}" + (f"<div class=v><b>{si.capitalize()}</b></div>" if si else "<div class=v></div>" if i < len(ets) - 1 else "") + "</li>")
     haut = h + 38 * len(_coupe(titre, larg - 72, 27, True)) + 74
     return larg, haut, f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{html.escape(titre)}</title><style>
 @page{{size:A4;margin:12mm}}*{{box-sizing:border-box;margin:0;padding:0}}html{{scrollbar-width:thin;scrollbar-color:#3a5563 {t['fond']}}}body{{background:{t['fond']};color:{t['encre']};font:16px/23px "Segoe UI",system-ui,sans-serif;padding:34px 36px 26px;max-width:{larg}px;margin:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}}

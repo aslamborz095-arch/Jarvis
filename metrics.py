@@ -87,6 +87,14 @@ def rank_brains(order, limite=None):
     return [b for b in head if b not in bad + lent] + lent + bad + [b for b in order if b == "ollama"]
 
 
+def fort_ok():
+    """Les grands modèles Gemini répondent-ils vite en ce moment ? Sinon, le modèle léger : il reste plus juste que les IA de secours."""
+    x = M["brains"].get("oa:gemini+", {})
+    if time.time() - x.get("quand", 0) > OUBLI:
+        return True
+    return sum(x.get("ms_recent", [0])[-2:]) / max(1, len(x.get("ms_recent", [0])[-2:])) < 15000 and any(x.get("recent", [1])[-2:])
+
+
 def lente(backend):
     """Durée récente moyenne (ms) d'une IA essayée il y a moins de 30 min ; 0 si inconnue."""
     x = M["brains"].get(backend, {})

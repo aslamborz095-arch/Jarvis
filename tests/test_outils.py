@@ -1547,6 +1547,28 @@ def test_fiches():
     assert not instant.answer("Quels sont les risques d'une batterie de moto mal rechargée ?")
 
 
+def test_gemini_leger():
+    import metrics as m, brain, verif, instant, schema, graphique, studio
+    garde = {k: m.M["brains"].pop(k, None) for k in ("oa:gemini", "oa:gemini+")}
+    try:
+        assert m.fort_ok()
+        brain._TLS.fort = True
+        import time
+        brain._measure("oa:gemini", True, time.time() - 40); brain._measure("oa:gemini", True, time.time() - 40)
+        assert not m.fort_ok() and "oa:gemini" not in m.M["brains"] and m.rank_brains(["oa:gemini", "oa:groq"])[0] == "oa:gemini"
+    finally:
+        brain._TLS.fort = False
+        for k, v in garde.items():
+            m.M["brains"].pop(k, None)
+            if v:
+                m.M["brains"][k] = v
+    assert "shadow" not in verif.memo("Écris une légende Instagram pour une photo de mon entraînement de lutte") and "chapitre" in verif.memo("Donne-moi le plan d'un roman en dix chapitres")
+    for q, r in (("Est-ce que mes heures d'agent de sûreté comptent pour le recyclage SSIAP ?", "pas automatiquement"), ("Compare un Livret A et une assurance vie dans un tableau", "| Livret A |"), ("Comment organiser une ronde de nuit efficace ?", "prévisible"),
+                 ("Que vérifier sur ma moto avant un long trajet ?", "Pneus froids"), ("Comment gérer deux patients qui se disputent en salle d'attente ?", "personne à la fois"), ("Quel est le meilleur moment pour prendre de la créatine ?", "régularité")):
+        assert r in (instant.answer(q) or ""), q
+    assert "<p>" in schema.page("T", schema.controle([{"texte": "A-t-il fini ?", "si_oui": "suite", "si_non": "Attendre"}, {"texte": "Un"}, {"texte": "Deux"}]), graphique.CLAIR)[2]
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

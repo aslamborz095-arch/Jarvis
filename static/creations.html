@@ -9,6 +9,7 @@ header{display:flex;flex-wrap:wrap;align-items:end;gap:18px 28px;margin-bottom:2
 a{color:inherit}.retour{color:var(--mute);text-decoration:none;font-size:14px;display:block;margin-bottom:14px}.retour:hover{color:var(--ink)}
 input{height:44px;width:min(280px,100%);padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(140,205,230,.05);color:var(--ink);font:inherit;outline:0}input:focus{border-color:var(--c)}
 nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:22px}nav button{height:40px;padding:0 15px;border:0;border-radius:12px;background:none;color:var(--mute);font:inherit;cursor:pointer}nav button:hover{color:var(--ink)}nav .on{background:rgba(111,220,255,.15);color:var(--c)}
+html{color-scheme:dark;scrollbar-width:thin;scrollbar-color:#2a4654 #03080d}.att .vue{animation:att 1.4s ease-in-out infinite alternate}.att h2,.att small{display:block;height:13px;border-radius:5px;background:#0b1a24;width:70%}.att small{width:38%;margin-top:9px}@keyframes att{to{opacity:.45}}@media(prefers-reduced-motion:reduce){.att .vue{animation:none}}
 #g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:24px 20px}
 article{position:relative}article>a{display:block;text-decoration:none}.vue{display:grid;place-items:center;aspect-ratio:16/10.7;border-radius:14px;overflow:hidden;background:#0b1a24;border:1px solid var(--line);transition:border-color .2s}a:hover .vue,a:focus-visible .vue{border-color:var(--c)}
 .vue img{width:100%;height:100%;object-fit:cover;object-position:top}.vue svg{width:44px;height:44px;fill:none;stroke:var(--c);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
@@ -34,6 +35,6 @@ function dessine(){
     const x=el("button","x","×");x.setAttribute("aria-label","Mettre à la corbeille : "+c.titre);x.onclick=async()=>{if(!x.classList.contains("sur")){x.classList.add("sur");x.textContent="Corbeille ?";setTimeout(()=>{x.classList.remove("sur");x.textContent="×"},3000);return}
       const r=await fetch("/api/doc/"+u(c),{method:"DELETE",headers:H});if(r.ok){L=L.filter(y=>y!==c);dessine()}};
     a.append(l,x);return a}))}
-$("q").oninput=dessine;
-fetch("/api/creations",{headers:H}).then(async r=>{if(r.status===401)throw "Ouvrez d'abord Jarvis sur cet appareil pour entrer le code.";L=(await r.json()).creations;dessine()}).catch(e=>{$("vide").hidden=false;$("vide").textContent=typeof e==="string"?e:"PC injoignable."});
+$("q").oninput=dessine;$("g").replaceChildren(...Array.from({length:6},()=>{const a=el("article","att");a.append(el("div","vue"),el("h2"),el("small"));return a}));
+fetch("/api/creations",{headers:H}).then(async r=>{if(r.status===401)throw "Ouvrez d'abord Jarvis sur cet appareil pour entrer le code.";L=(await r.json()).creations;dessine()}).catch(e=>{$("g").replaceChildren();$("vide").hidden=false;$("vide").textContent=typeof e==="string"?e:"PC injoignable."});
 </script></body></html>

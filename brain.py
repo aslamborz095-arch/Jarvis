@@ -1257,7 +1257,8 @@ def _ask(message):
         msgs[-1]["content"] += memo
         relais(msgs, faits, backend)
         st = {"backend": backend, "messages": msgs, "queue": [], "results": [], "steps": 0, "log": log, "faits": faits,
-              "fort": src is not None or bool(doux) or conseil or level(message) == "complex"}
+              "fort": (src is not None or bool(doux) or conseil or level(message) == "complex") and __import__("metrics").fort_ok()}
+        _TLS.fort = st["fort"]
         if backend == "ollama" and _NET[1]:
             st["until"] = __import__("time").time() + LOCAL_MAX
         emit({"t": "reset"})   # nouvelle IA : on efface un éventuel texte partiel de la précédente
@@ -1337,6 +1338,8 @@ def _ask(message):
 def _measure(backend, ok, t0, err=""):
     try:
         import metrics, time
+        if backend == "oa:gemini" and getattr(_TLS, "fort", False):      # 28/12 : un grand modèle muet reléguait tout Gemini, Groq répondait à sa place
+            backend = "oa:gemini+"
         metrics.record_brain(backend, ok, (time.time() - t0) * 1000, err)
     except Exception:
         pass
