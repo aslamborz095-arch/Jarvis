@@ -1430,6 +1430,7 @@ def test_frise_et_applis():
     import frise as f, studio, brain, instant, verif, mentale, pathlib
     E = [{"date": "2020", "titre": "Coach <b>"}, {"date": "2012", "titre": "Débuts"}, {"date": "déc. 2019", "titre": "Brevet"}]
     assert [x[0] for x in f.controle(E)] == ["2012", "déc. 2019", "2020"] and "titre" in f.create_timeline("x", [{"date": "2012"}, E[0]])
+    assert f.controle([{"date": "2017", "titre": "Pôle France", "detail": "Entrée au Pôle France"}, {"date": "2018", "titre": "Stage", "detail": "Allemagne, avec l'équipe nationale"}])[0][2] == "" != f.controle([{"date": "2017", "titre": "A", "detail": "x"}, {"date": "2018", "titre": "Stage", "detail": "Allemagne, avec l'équipe nationale"}])[1][2]
     assert "Coach <b>" not in f.page("T", f.controle(E), f.SOMBRE)[1]
     r = f.create_timeline("Essai", E)
     if r.startswith("Frise créée"):

@@ -18,6 +18,8 @@ def controle(evs):
         if not isinstance(e, dict) or not str(e.get("date") or "").strip() or not str(e.get("titre") or "").strip():
             return "Chaque étape a une date et un titre. Demande ce qui manque à l'utilisateur."
         out.append((str(e["date"]).strip()[:24], str(e["titre"]).strip()[:90], re.sub(r"\s+", " ", str(e.get("detail") or "")).strip()[:220]))
+    rac = lambda x: {w[:5] for w in re.findall(r"[a-zà-ÿ]{4,}", x.lower()) if w not in ("dans", "pour", "avec")}
+    out = [(d, t, "" if x and len(rac(x) - rac(t)) <= 1 else x) for d, t, x in out]      # « Pôle France : Entrée au Pôle France » n'apprend rien
     if not 2 <= len(out) <= 30:
         return "Il faut 2 à 30 étapes."
     an = [re.search(r"\b(1[0-9]\d\d|20\d\d)\b", d) for d, _, _ in out]
