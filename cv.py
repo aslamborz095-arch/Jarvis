@@ -22,7 +22,10 @@ def _nom(n, connu):
     """Le nom complet doit avoir été dit ; sinon celui des signatures, jamais le nom du compte Windows."""
     from toolbox import plain
     import verif
-    if len(n.split()) > 1 and all(m in plain(connu) for m in plain(n).split()):
+    import getpass
+    session = {plain(getpass.getuser()), plain(__import__("pathlib").Path.home().name)}
+    connu = re.sub(r"[A-Za-z]:\\\S+", " ", connu)      # « C:\\Users\\… » n'est pas une identité
+    if len(n.split()) > 1 and not session & set(plain(n).split()) and all(m in plain(connu) for m in plain(n).split()):
         return n
     m = re.search(r"Signature : (\w+ \w+)", " ".join(x[1] for x in verif.MEMOS if isinstance(x[1], str)))
     return m.group(1) if m and plain(n).split()[0] == plain(m.group(1)).split()[0] else "[Prénom et nom]"
