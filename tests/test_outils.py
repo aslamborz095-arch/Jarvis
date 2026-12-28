@@ -1492,6 +1492,19 @@ def test_liste():
     assert z[1:] == [("Moins cher que la voiture ?", "oui", "Vendre", False), ("Réparer", "", "", False)], z
 
 
+def test_planning():
+    import planning as p, graphique as g, brain, instant, verif
+    k = ("jour", "debut", "fin", "activite", "type")
+    I = [dict(zip(k, x)) for x in (("lundi", "19:00", "7h", "nuit <b>", "travail"), ("mardi", "7h30", "14:30", "Sommeil", "repos"), ("dimanche", "19:00", "07:00", "Nuit", "travail"), ("mercredi", "18:00", "19:30", "Lutte", "sport"))]
+    x = p.controle(I); assert x[0] == (19, 31, "Nuit <b>", "travail") and "chevauchent" in p.controle(I + [dict(zip(k, ("mardi", "6:00", "8:00", "Course", "sport")))])
+    assert p.blocs(x)[:2] == (7, 31) and all(not b[5] for b in p.blocs(x)[2]) and "<b>nuit" not in p.page("T", x, g.CLAIR)[2].lower().replace("<b>nuit &lt;b&gt;", "").replace("<b>nuit</b>", "")
+    q = "Fais-moi un planning de la semaine avec trois nuits de travail et deux entraînements"
+    assert "3 nuit" in p.manque(q, I) and not p.manque("planning avec deux nuits et un entraînement", I) and "Refusé" in brain.invented({"messages": [{"role": "user", "content": q}]}, {"name": "create_week_plan", "args": {"items": I}})
+    assert "create_week_plan" in [n[0] for n in brain.select_tools([{"role": "user", "content": q}])] and "create_week_plan" in verif.memo(q) and "journée" not in verif.memo(q)
+    assert "create_week_plan" not in verif.memo("Quels sont mes droits si on me change mon planning au dernier moment ?")
+    assert "fouiller" in instant.answer("Que faire si un visiteur filme dans les urgences ?") and "226-1" in instant.answer("Est-ce que je peux filmer un patient agressif avec mon téléphone ?")
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

@@ -141,8 +141,8 @@ MEMOS += [
      "Micro-entreprise, impôt sur le revenu : part imposable après abattement = 66 % du chiffre d'affaires en libéral (BNC, abattement 34 %), 50 % en prestation commerciale ou artisanale (BIC), 29 % en vente. "
      "Versement libératoire, sur option : 2,2 % (BNC), 1,7 % (BIC services), 1 % (vente). Cotisations sociales à part. Si un chiffre d'affaires est donné, fais le calcul et donne les deux résultats en euros."),
     (re.compile(r"(?=.*\b(?:planning|emploi du temps|semaine type|organise)\b)(?=.*\b(?:nuits?|gardes?)\b)"),
-     "Planning avec nuits de travail : jours en français, une ligne par jour du lundi au dimanche. Après une nuit, sommeil de 7 h 30 à 14 h environ. Jamais d'entraînement juste après une nuit ni juste avant de prendre le poste : "
-     "place les séances en fin d'après-midi un jour de repos, ou vers 16 h entre deux nuits. Regroupe les nuits et garde au moins un jour entier de repos. N'invente pas les horaires de travail : écris « horaires à confirmer » s'ils ne sont pas donnés."),
+     "Planning avec nuits de travail : autant de nuits que demandé. Après une nuit, sommeil de 7 h 30 à 14 h environ. Jamais d'entraînement juste après une nuit ni juste avant de prendre le poste : "
+     "place les séances en fin d'après-midi un jour de repos, ou vers 16 h entre deux nuits. Regroupe les nuits et garde au moins un jour entier de repos. Horaires de travail non donnés : prends 19:00 à 07:00 et mets « (à confirmer) » dans le titre."),
     (re.compile(r"(?=.*\b(?:message|texto|sms|mot|carte)\b)(?=.*\b(?:anniversaire|mere|maman|pere|papa|copine|frere|soeur|ami|amie|voeux|bonne annee|feliciter|remercier)\b)(?!.*\bmail\b)"),
      "Message personnel : 2 à 4 phrases simples et chaleureuses, prêtes à envoyer. Pas d'« Objet », pas de nom de famille en signature (prénom seul ou rien), aucun détail de sa vie qu'il n'a pas demandé d'y mettre, pas de grandes formules."),
     (re.compile(r"(?=.*ssiap)(?=.*(?:recycl|revis|programme|plan|prepar))"),
@@ -168,8 +168,13 @@ MEMOS += [
      "Prévois des jours de repos : au plus 3 à 4 séances par semaine pour un même muscle, jamais 7 jours sur 7. Progression douce d'une semaine à l'autre."),
     (re.compile(r"\b(?:en liste|sous forme de liste|en (?:deux|trois|quatre|cinq|six|sept|huit|dix|\d{1,2}) (?:points?|etapes?|lignes?)|(?:deux|trois|quatre|cinq|six|sept|huit|dix|\d{1,2}) (?:idees?|conseils?|exemples?|exercices?|astuces?|raisons?))\b"),
      "Réponds en liste numérotée, un élément par ligne (1. … 2. …), exactement le nombre demandé. Pas de question à la fin."),
-    (re.compile(r"\bjournee type\b|\bemploi du temps\b|\bplanning\b(?!.*(?:fichier|document|pdf|word|excel|imprim))"),
+    (re.compile(r"\bjournee type\b|\b(?:emploi du temps|planning) (?:de|pour) (?:ma |la |une |cette )?(?:journee|demain|soiree)\b(?!.*(?:fichier|document|pdf|word|excel|imprim))"),
      "Donne l'emploi du temps directement dans ta réponse, une ligne par créneau avec l'heure, sans créer de document."),
+    (re.compile(r"(?=.*\b(?:planning|emploi du temps|semaine type|organise ma semaine)\b)(?!.*\b(?:journee|demain|soiree|excel|word|mois|hopital change|dernier moment|droits?)\b)"),
+     "Appelle l'outil create_week_plan (grille de la semaine, image et PDF), sauf s'il s'agit d'une simple question."),
+    (re.compile(r"(?=.*\b(?:parcours|presenter?|presentation|pitch|parler de moi)\b)(?=.*\b(?:recruteur|entretien|employeur|embauche)\b)(?!.*\b(?:cv|lettre|powerpoint|diapo)\b)"),
+     "Écris le texte prêt à dire, à la première personne, phrases parlées courtes, 130 à 150 mots par minute demandée, dans l'ordre : poste actuel et ce qu'il y fait, formation utile, ce que le sport de haut niveau lui a appris, pourquoi ce poste et ce pays. "
+     "Seulement des faits connus de lui, aucune qualité vague, aucun chiffre inventé. Ne présente pas l'activité de coach comme son métier principal. Termine par une question à poser au recruteur. Pas de liste de conseils."),
     (re.compile(r"(?=.*\b(?:gateau|patisserie|creme|tiramisu|mousse|entremets|buche)\b)(?=.*\b(?:frigo|refrigerateur|garde\w*|conserv\w*)\b)"),
      "Repères (Anses, Santé.fr) : pâtisserie à la crème, moins de 3 jours entre 0 et 4 °C ; œufs crus (mousse, tiramisu), 24 heures ; jamais plus de 2 heures à température ambiante. Donne ces limites d'abord, même si un site annonce plus."),
     (re.compile(r"(?=.*\bpetg\b)"),
