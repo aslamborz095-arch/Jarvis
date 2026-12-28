@@ -151,6 +151,10 @@ MEMOS += [
      "Recette : une ligne d'ingrédients avec quantités pour une personne (sauf nombre donné), puis 4 à 6 étapes numérotées avec durées et feu, un assaisonnement précis, le temps total. Poulet cuit à cœur. Une variante en une phrase."),
     (re.compile(r"(?=.*\bbudget\b)(?=.*\b(?:mensuel|mois|simple|faire|gerer|organiser)\b)(?!.*\b(?:excel|tableau|depense|combien|reste)\b)"),
      "Budget : ordre concret, revenus nets, puis charges fixes, puis épargne virée le jour de la paie, puis une somme par semaine pour le reste. Un exemple chiffré annoncé comme exemple. Termine en proposant : « créer un budget Excel » ou « noter une dépense »."),
+    (re.compile(r"\b(?:fais|fait|donne|cree|ecris|affiche)\b.{0,20}\btableau\b(?!.*\b(?:excel|word|pdf|fichier|document|imprim\w*|bord|budget|suivi|calcul\w*)\b)"),
+     "Écris le tableau directement dans la réponse, au format | colonne | colonne |, sans créer de fichier : 3 à 4 colonnes, 5 à 10 lignes, 8 mots au plus par cellule. Seulement des faits sûrs. Lutte : prises réelles (simple jambe, double jambe, arraché, tour de hanche, bras à la volée, ceinture arrière, souplesse, passage dessous), sans nom inventé."),
+    (re.compile(r"\b(?:poeme|haiku|texte poetique)\b"),
+     "Poème original : images concrètes et précises, un détail inattendu, vers courts, pas de clichés (astre argenté, manteau de velours, doux murmure), une chute. Ni rime forcée, ni explication."),
     (re.compile(r"(?=.*(?:^|\b)(?:comment|quels? (?:exercices?|signes?|etapes?|gestes?)|quelles? (?:etapes?|sont les)|que faire|resume(?:-moi| moi)? les etapes|etapes pour)\b)(?!.*\b(?:s'appelle|t'appelles?|comment tu|es-tu|vas-tu|ca va|dit-on|on dit|traduire|temps|age)\b)(?!.*\b(?:en une phrase|en bref|bref|court)\b)"),
      "Réponds en 4 à 6 points numérotés, un par ligne, chacun une phrase courte et concrète : gestes, durées, noms précis. Aucune généralité (« choisissez un nom percutant », « préparez vos fichiers »). "
      "Dis ce qui évite l'erreur la plus fréquente. N'écris un chiffre que s'il est certain : aucun gain, pourcentage ni quota inventé."),

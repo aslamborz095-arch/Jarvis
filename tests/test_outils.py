@@ -1605,6 +1605,32 @@ def test_micro_coupe():
     assert not brain.pretend({"messages": [{"role": "user", "content": "comment ça va"}]}, "Très bien, monsieur.")
 
 
+def test_grand_modele_presse():
+    import providers as pr, time, instant, verif
+    vrai = pr._post, pr.PREMIER_MOT, dict(pr.MODEL_COOL)
+    pr.PREMIER_MOT = 0.3; pr.MODEL_COOL.clear(); p = {"id": "gemini", "model": "gemini-3.5-flash-lite"}; dits = []
+    def faux(p, m, *a, on_delta=None):
+        if m in pr.GEMINI_FORT:
+            time.sleep(0.8); on_delta("trop tard")
+        else:
+            on_delta("ok")
+        return {"content": m}
+    try:
+        pr._post = faux; t = time.time()
+        assert pr.call(p, [], None, on_delta=dits.append, fort=True)["content"] == "gemini-3.5-flash-lite" and time.time() - t < 0.7
+        time.sleep(0.7); assert dits == ["ok"], dits
+        pr.MODEL_COOL.clear()
+        def lent(p, m, *a, on_delta=None):
+            on_delta("a"); time.sleep(0.6); on_delta("b"); return {"content": m}
+        pr._post, dits[:] = lent, []
+        assert pr.call(p, [], None, on_delta=dits.append, fort=True)["content"] == pr.GEMINI_FORT[0] and dits == ["a", "b"]      # il écrit : on le laisse finir
+    finally:
+        pr._post, pr.PREMIER_MOT = vrai[:2]; pr.MODEL_COOL.clear(); pr.MODEL_COOL.update(vrai[2])
+    for q, r in (("Comment rédiger une plainte après une agression au travail ?", "116 006"), ("Quels sont les avantages d'un permis de travail suisse pour un frontalier ?", "Permis G"), ("Que faire si ma moto tombe à l'arrêt ?", "avec les jambes")):
+        assert r in (instant.answer(q) or ""), q
+    assert "sans créer de fichier" in verif.memo("Fais un tableau des principales prises de lutte avec leur difficulté") and "sans créer de fichier" not in verif.memo("Fais un tableau Excel de mes dépenses")
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

@@ -343,6 +343,38 @@ def _post(p, model, messages, tools_spec, max_tokens, _retry=False, on_delta=Non
     return msg
 
 
+PREMIER_MOT = 11      # s : au-delà, un grand modèle qui n'a rien écrit est abandonné, quoi que fasse la connexion
+
+
+def _presse(p, m, messages, tools_spec, max_tokens, on_delta):
+    """Grand modèle sous chronomètre. 28/12 : 43 s d'attente toutes les 10 min malgré les délais de lecture. Le texte passe par une file : tout est affiché depuis le fil d'origine."""
+    import queue, threading
+    f, mort = queue.Queue(), [False]
+
+    def go():
+        try:
+            r = _post(p, m, messages, tools_spec, max_tokens, on_delta=lambda x: mort[0] or f.put(("mot", x)))
+            f.put(("fin", r))
+        except BaseException as e:
+            f.put(("raté", e))
+    threading.Thread(target=go, daemon=True).start()
+    fin, ecrit = time.time() + PREMIER_MOT, False
+    while True:
+        try:
+            k, x = f.get(timeout=None if ecrit else max(0.01, fin - time.time()))
+        except queue.Empty:
+            mort[0] = True
+            raise ProviderError(p["id"], 503, f"{m} : rien d'écrit en {PREMIER_MOT} s")
+        if k == "mot":
+            ecrit = True
+            if on_delta:
+                on_delta(x)
+        elif k == "fin":
+            return x
+        else:
+            raise x
+
+
 def call(p, messages, tools_spec, max_tokens=1200, on_delta=None, fort=False):
     """Appelle le modèle principal ; s'il a atteint son quota (429), essaie les modèles de secours du même fournisseur."""
     now = time.time()
@@ -365,7 +397,11 @@ def call(p, messages, tools_spec, max_tokens=1200, on_delta=None, fort=False):
         if MODEL_COOL.get((p["id"], m), 0) > now:
             continue
         try:
-            msg = _post(p, m, messages, tools_spec, max_tokens, on_delta=on_delta)
+            t = time.time()
+            presse = p["id"] == "gemini" and m in GEMINI_FORT and not getattr(LONG, "on", False) and i < len(models)
+            msg = (_presse(p, m, messages, tools_spec, max_tokens, on_delta) if presse else _post(p, m, messages, tools_spec, max_tokens, on_delta=on_delta))
+            if time.time() - t > 8:
+                print(f"[providers] {m} : {time.time() - t:.0f} s", flush=True)
             ACTIVE[p["id"]] = m
             return msg
         except ProviderError as e:
@@ -375,7 +411,8 @@ def call(p, messages, tools_spec, max_tokens=1200, on_delta=None, fort=False):
             elif e.status == 502 and "flux vide" in str(e):
                 MODEL_COOL[(p["id"], m)] = now + 5     # réponse vide passagère : modèle suivant (avant : toute l'IA en pause 5 min)
             elif e.status == 503 and p["id"] == "gemini" and i < len(models):
-                MODEL_COOL[(p["id"], m)] = now + 180     # modèle surchargé ou muet : le suivant, sans perdre Gemini
+                print(f"[providers] {m} abandonné après {time.time() - t:.0f} s", flush=True)
+                MODEL_COOL[(p["id"], m)] = now + (900 if m in GEMINI_FORT else 180)     # modèle surchargé ou muet : le suivant, sans perdre Gemini
                 if m in GEMINI_FORT:      # un grand modèle muet, les autres le sont presque toujours : 43 s perdues à les essayer tous (28/12)
                     while i < len(models) and models[i] in GEMINI_FORT:
                         i += 1
