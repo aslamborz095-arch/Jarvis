@@ -46,9 +46,15 @@ def create_incident_report(type_incident: str = "", date: str = "", heure: str =
     t = lambda x, n=400: _heures(re.sub(r"\s+", " ", str(x or "")).strip())[:n]
     l = lambda x: [t(y) for y in ([x] if isinstance(x, str) else x or []) if t(y)][:12]
     type_incident = re.sub(r"(?i)\s*\b(?:agressi(?:f|ve)|violente?|ivre|alcoolisée?|dangereu(?:x|se)|menaçante?)\b", "", str(type_incident or "")).strip()      # un jugement n'est pas un fait
-    from carte import _dit
+    from toolbox import plain
     heure = re.sub(r"^(\d{1,2}):(\d\d)$", r"\1 h \2", str(heure or "").strip())
-    date = date if date and _dit(date) and not re.search(r"\d{4}-\d\d", str(date)) else ""
+    import creator
+    q = plain(getattr(creator.CONNU, "q", "") or getattr(creator.CONNU, "t", "")) if getattr(creator.CONNU, "t", "") else ""
+    auj = datetime.date.today()
+    if q:      # la date : seulement si le récit la donne (l'IA mettait celle du jour, fausse après minuit)
+        j = re.search(r"\ble (\d{1,2})(?:er)? (" + "|".join(plain(x) for x in MOIS) + r")\b", q)
+        date = (f"{j[1]} {next(x for x in MOIS if plain(x) == j[2])} {auj.year}" if j else _jour(auj - datetime.timedelta(1)) if re.search(r"\bhier\b", q) and not re.search(r"avant[- ]hier", q)
+                else _jour() if re.search(r"aujourd'?hui|ce (?:matin|soir|midi)|cet apres[- ]midi", q) else "")
     f, a, p = [x for x in map(_prouve, l(faits)) if x], [x for x in map(_prouve, l(actions)) if x], l(personnes)
     consequences, suites, prevenus = (_prouve(t(x)) if x else "" for x in (consequences, suites, prevenus))
     if (faute := mentale.accents(" ".join(f + a))):

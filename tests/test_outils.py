@@ -1821,6 +1821,31 @@ def test_reglages_etiquette():
     assert "Mon choix" in verif.memo("Donne-moi une idée de titre et de sous-titre pour mon ebook de préparation physique")
 
 
+def test_budget_et_dates():
+    import budget, brain, creator, docmaker, papiers, instant, studio, pathlib
+    vrai = budget.create_budget; budget.create_budget = lambda: "Suivi créé : C:\\x\\Documents\\Jarvis\\Applis\\Mon-budget.html"
+    try:
+        for q in ("Fais-moi un tableau de mes dépenses fixes à remplir", "Ouvre mon budget", "Crée un budget mensuel"):
+            assert "reste à vivre" in (instant.answer(q) or ""), q
+    finally:
+        budget.create_budget = vrai
+    assert "create_budget" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Aide-moi à préparer mon budget pour janvier"}])]
+    doc = []; vrai = docmaker.create_document; docmaker.create_document = lambda *a: doc.append(a) or "Document créé : C:\\x\\Documents\\Jarvis\\r.docx"
+    try:
+        for fin, attendu in (("vers 23h15 un visiteur a filmé", "[date]"), ("hier vers 23h15 un visiteur a filmé", papiers._jour(__import__("datetime").date.today() - __import__("datetime").timedelta(1))), ("le 27 décembre vers 23h15 un visiteur a filmé", "27 décembre")):
+            st = {"messages": [{"role": "user", "content": "[2026-12-28] Fiche du 28/12/2026"}, {"role": "user", "content": "[2026-12-28 23 h] Rédige un rapport d'incident : " + fin + "\n[consigne]"}], "log": [], "steps": 0, "results": []}
+            try:
+                brain._exec_outil(st, {"name": "create_incident_report", "args": {"type_incident": "Agression verbale", "date": "28/12/2026", "heure": "23h15", "faits": ["Un visiteur a filmé"]}, "id": "1"})
+            except KeyError:
+                pass
+            assert f"| Date et heure | {attendu}" in doc[-1][1], (fin, doc[-1][1][:300])
+    finally:
+        docmaker.create_document = vrai; creator.CONNU.t = creator.CONNU.q = ""
+    for q, m in (("Un sans-abri dort dans le hall des urgences la nuit, je fais quoi ?", "115"), ("Quels sont mes droits si on me demande de rester après ma nuit de travail ?", "12 heures"), ("Que faire si ma carte bancaire est avalée par un distributeur ?", "opposition"),
+                 ("Souhaite un joyeux anniversaire à ma mère avec un petit message", "À copier"), ("Comment accueillir un chaton Maine Coon le premier jour ?", "litière")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

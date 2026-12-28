@@ -431,6 +431,7 @@ GROUPS = {
     "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "fiches": (("fiche", "fiches", "flashcard", "memoriser", "apprendre par coeur", "revision", "reviser", "vocabulaire"), lambda n: n == "create_flashcards"),
     "cartes": (("invitation", "carte d'anniversaire", "carte de voeux", "anniversaire", "faire-part", "carte pour", "carte de remerciement"), lambda n: n == "create_card"),
+    "budget_page": (("budget", "depenses fixes", "reste a vivre", "charges fixes"), lambda n: n == "create_budget"),
     "papiers": (("rapport", "incident", "recu", "main courante", "compte rendu", "etiquette"), lambda n: n in ("create_label", "create_incident_report", "create_receipt")),
     "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
@@ -565,7 +566,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -624,6 +625,7 @@ def _exec_outil(st, c):
     if c["name"] in CREE:
         import creator
         creator.CONNU.t = "\n".join(re.sub(r"^\s*\[[^\]]*\]\s*", "", m["content"]).split("\n[")[0] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str))
+        creator.CONNU.q = re.sub(r"^\s*\[[^\]]*\]\s*", "", next((m["content"] for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")).split("\n[")[0]      # la dernière demande seule
         if c["name"] == "create_card" and isinstance(c["args"], dict) and re.search(r"\b(?:change|remplace|modifie|corrige|ajoute|mets|enleve)\b", _plain(creator.CONNU.t.split("\n")[-1] if creator.CONNU.t else "")) and not re.search(r"\b(?:cree|fais|prepare|nouvelle)\b", _plain(creator.CONNU.t.split("\n")[-1] if creator.CONNU.t else "")):
             c["args"]["modifie"] = True
         if c["name"] == "create_document" and isinstance(c["args"], dict):
