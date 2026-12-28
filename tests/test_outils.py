@@ -1455,12 +1455,36 @@ def test_schema():
     r = s.create_flowchart("Essai", E)
     if r.startswith("Schéma créé"):
         assert studio.carte(pathlib.Path(r.split(" : ", 1)[1]))["page"] and "Essai" in brain.fichier_cree(r)
-    import mentale
+    import mentale, re
+    for motif, titre, ets in s.RELUS.values():
+        z = s.controle(ets); assert isinstance(z, list) and len(z) == len(ets), (titre, z)
+    vu, vrai = [], s.create_flowchart
+    s.create_flowchart = lambda t, e: vu.append(t) or "Schéma créé : /x/Jarvis/Visuels/a.png"
+    try:
+        for q in ("Fais un schéma de la conduite à tenir face à un colis suspect à l'hôpital", "Dessine un logigramme pour l'accueil d'un visiteur agressif aux urgences", "Fais-moi un schéma pour un départ de feu", "Fais un schéma si quelqu'un est inconscient"):
+            assert "établissement" in instant.answer(q), q
+        instant.answer("Fais un schéma pour décider si j'accepte un nouveau client")
+    finally:
+        s.create_flowchart = vrai
+    assert [x.split()[-1] for x in vu] == ["suspect", "agressive", "feu", "plus"], vu
     assert "agressivite" in mentale.accents("Repérer les signes, ne jamais reagir par l'agressivite") and not mentale.accents("Repérer les témoins, évaluer la sécurité, prévenir l'équipe") and not mentale.accents("Appeler le 17, noter les faits")
     assert "create_flowchart" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Fais un schéma de la conduite à tenir face à un colis suspect"}])]
     assert "226-1" in instant.answer("Est-ce que je peux filmer un patient agressif avec mon téléphone ?") and "46 €" in instant.answer("Comment fixer mes tarifs de coaching à domicile ?")
     assert "voile léger" in instant.answer("Comment enlever de la buée dans les phares de ma voiture ?").lower()
     assert "Buée dans un phare" not in (instant.answer("Comment éteindre un feu avec de l'eau ?") or "")
+
+
+def test_fausse_creation():
+    import brain
+    vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])
+    st = {"messages": [{"role": "user", "content": "Fais un schéma"}], "log": [], "results": [], "queue": [], "steps": 0, "backend": "oa:groq", "ran": ["create_flowchart"], "dernier_outil": "La question n'a qu'une issue."}
+    brain._call_model, brain.save_history = (lambda st: next(dits)), (lambda: None)
+    try:
+        r = brain._loop(st)
+    finally:
+        brain._call_model, brain.save_history = vrais
+        del brain.HISTORY[-1:]
+    assert "impossible" in r["reply"] and any("Rien n'a été créé" in str(m["content"]) for m in st["messages"]), r
 
 
 def test_carte_mentale():

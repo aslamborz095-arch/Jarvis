@@ -36,7 +36,8 @@ def controle(ets):
 
 
 def page(titre, ets, t, papier=False):
-    e, c, h, corps = html.escape, t["c"][0], 0, []
+    e = lambda x: re.sub(r"[^\s<>]+-[^\s<>]+", r"<span style='white-space:nowrap'>\g<0></span>", html.escape(x))      # « est-il » jamais coupé en deux
+    c, h, corps = t["c"][0], 0, []
     larg = G + T + D + 72 if any(x[2] for x in ets) else G + 72
     for i, (tx, si, a, rep) in enumerate(ets):
         hb = max(23 * len(_coupe(tx, G - 56, 16, True)) + 30, 21 * len(_coupe(a, D - 40, 15)) + (52 if rep else 26) if a else 0)
@@ -45,7 +46,7 @@ def page(titre, ets, t, papier=False):
         cl = "q" if si else "fin" if i == len(ets) - 1 else ""
         corps.append(f"<li><div class='e {cl}'>{e(tx)}</div>{cote}" + (f"<div class=v><b>{si.capitalize()}</b></div>" if si else "<div class=v></div>" if i < len(ets) - 1 else "") + "</li>")
     haut = h + 38 * len(_coupe(titre, larg - 72, 27, True)) + 74
-    return larg, haut, f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{e(titre)}</title><style>
+    return larg, haut, f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{html.escape(titre)}</title><style>
 @page{{size:A4;margin:12mm}}*{{box-sizing:border-box;margin:0;padding:0}}html{{scrollbar-width:thin;scrollbar-color:#3a5563 {t['fond']}}}body{{background:{t['fond']};color:{t['encre']};font:16px/23px "Segoe UI",system-ui,sans-serif;padding:34px 36px 26px;max-width:{larg}px;margin:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 h1{{font-size:27px;line-height:38px;font-weight:650;margin-bottom:22px;text-wrap:balance}}ol{{list-style:none}}li{{display:grid;grid-template-columns:{G}px {T}px {D}px;align-items:center;break-inside:avoid}}
 .e{{border:1.5px solid {t['axe']};border-radius:8px;padding:12px 22px;font-weight:600;text-align:center;text-wrap:balance}}.e{{align-self:stretch;display:flex;align-items:center;justify-content:center}}.q{{border-color:{c};border-width:2px;border-radius:28px}}.fin{{background:{c};border-color:{c};color:{t['fond']}}}
@@ -67,6 +68,40 @@ def create_flowchart(title: str, steps: list):
     w, h, claire = page(titre, ets, CLAIR, True)
     p = mentale.enregistre("Schema " + titre, titre, claire, page(titre, ets, SOMBRE)[2], w, h)
     return p if isinstance(p, str) else f"Schéma créé : {p}"
+
+
+_q = lambda t, oui, non, reprend=False: {"texte": t, "si_oui": oui, "si_non": non, "reprend": reprend}
+_e = lambda t: {"texte": t}
+RELUS = {      # sécurité des personnes : étapes relues, jamais laissées à l'IA (28/12 : « Non suspect → ne pas toucher »)
+    "colis": (r"\b(?:colis|sac|bagage|objet|paquet|valise)\b.{0,25}\b(?:suspecte?|abandonnee?|oublie)", "Conduite à tenir face à un colis suspect", [
+        _e("Ne pas toucher, ne pas déplacer, ne pas ouvrir"), _q("Son propriétaire est-il retrouvé tout de suite ?", "Lever le doute avec lui, puis noter l'incident", "suite"),
+        _e("Éloigner tout le monde, sans téléphone ni radio près de l'objet"), _e("Prévenir le PC sécurité depuis un endroit éloigné"), _q("Le 17 est-il déjà prévenu ?", "suite", "Appeler le 17 ou le 112 selon la consigne du site", True),
+        _e("Baliser un périmètre, garder l'accès des secours libre"), _e("Accueillir la police : lieu exact, heure, description de l'objet"), _e("Rédiger le rapport, propos et heures exacts")]),
+    "agressif": (r"\b(?:agressi\w+|violente?s?|menacante?|enervee?|altercation)\b", "Conduite à tenir face à une personne agressive", [
+        _e("Garder deux mètres de distance et une sortie derrière soi"), _q("La personne a-t-elle une arme ?", "Reculer, mettre les autres à l'abri, appeler le 17", "suite"),
+        _e("Appeler un collègue en renfort, éloigner le public"), _e("Un seul interlocuteur : voix basse, phrases courtes, mains visibles"), _q("La personne se calme-t-elle ?", "suite", "Rappeler la règle une fois, puis appeler le 17", True),
+        _e("L'accompagner au calme et prévenir le soignant ou le responsable"), _e("Noter les faits, l'heure et les témoins")]),
+    "feu": (r"\b(?:depart de feu|incendie|debut de feu|feu)\b", "Conduite à tenir face à un départ de feu", [
+        _e("Donner l'alarme et faire prévenir le PC sécurité"), _q("Y a-t-il des personnes en danger immédiat ?", "Les éloigner d'abord, sans se mettre en danger", "suite", True),
+        _q("Le feu est-il petit, avec une sortie derrière soi ?", "suite", "Fermer la porte, évacuer la zone, appeler le 18 ou le 112"), _e("Attaquer la base des flammes avec l'extincteur adapté"),
+        _q("Le feu est-il éteint ?", "suite", "Sortir, fermer la porte, évacuer, appeler le 18"), _e("Surveiller la reprise et accueillir les secours"), _e("Rédiger le rapport")]),
+    "inconscient": (r"\b(?:inconscient\w*|malaise|arret cardiaque|ne respire (?:pas|plus)|evanoui\w*)", "Conduite à tenir face à une personne qui ne bouge plus", [
+        _e("Écarter le danger autour d'elle"), _q("Répond-elle quand on lui parle et qu'on serre sa main ?", "La rassurer, demander ce qui s'est passé, appeler le 15", "suite"),
+        _e("Appeler à l'aide, basculer la tête en arrière, écouter 10 secondes"), _q("Respire-t-elle normalement ?", "La mettre sur le côté, appeler le 15, surveiller sa respiration", "suite"),
+        _e("Faire appeler le 15 et chercher un défibrillateur"), _e("30 compressions au centre de la poitrine, puis 2 insufflations"), _e("Poser le défibrillateur dès son arrivée, continuer jusqu'aux secours")]),
+}
+
+
+def relu(m):
+    """« Fais un schéma de la conduite à tenir face à un colis suspect » : dessiné tout de suite, sans IA."""
+    import brain
+    for motif, titre, ets in RELUS.values():
+        if re.search(motif, m.string):
+            r = create_flowchart(titre, ets)
+            brain._cartes("create_flowchart", r)
+            f = brain.fichier_cree(r)
+            return f + " Étapes générales : les consignes de votre établissement passent avant." if f else r
+    return None
 
 
 S = {"type": "string"}

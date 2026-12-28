@@ -409,6 +409,11 @@ def _signes(m):
     return pratique.SIGNES["avc" if re.search(r"avc|accident vasculaire|ait\b", m.group(0)) else "coeur"]
 
 
+def _schema(m):
+    import schema
+    return schema.relu(m)
+
+
 def _relu(k):
     def f(m):
         import pratique
@@ -926,6 +931,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\bdrones?\b)(?=.*(?:250 ?g|mini|leger))(?=.*(?:regles?|droit|loi|reglementation|permis|enregistr|obligat|autoris))(?!.*(?:suisse|professionnel)).{12,140}", _relu("drone")),
     (r"(?=.*(?:travaille? (?:de|la) nuit|apres (?:une|ma) nuit de travail|poste de nuit))(?=.*(?:sommeil|dormir|sieste|dors))(?=.*(?:comment|conseils?|organiser|mieux)).{15,140}", _relu("sommeil")),
     (r"(?=.*\bssiap ?1\b)(?=.*(?:ssiap ?2|\bet (?:le )?2\b))(?=.*(?:difference|compar|passer d)).{12,110}", _relu("ssiap")),
+    (r"(?:(?:peux-tu |tu peux )?(?:me )?(?:fais|faire|dessine|dessiner|cree|creer)(?:-moi)?|je veux) (?:un|le) (?:schema|logigramme|arbre de decision|organigramme)\b(?=.*\b(?:colis|sac|bagage|objet|paquet|valise|agressi\w+|violente?|feu|incendie|inconscient\w*|malaise|evanoui\w*|arret cardiaque)\b)(?!.*\b(?:avec|dont|puis|etapes? :|video|roman)\b).{10,110}", _schema),
     (r"(?=.*\b(?:porter|transporter|deplacer|soulever|evacuer|degager|relever)\b)(?=.*\b(?:personne|patient|victime|quelqu'un|homme|blesse\w*|inconscient\w*)\b)(?=.*\b(?:dos|inconscient\w*|seul|lourde?|danger|feu|fumee|blesse\w*)\b)(?!.*\b(?:respire (?:plus|pas)|plainte|voiture de|roman|histoire)\b).{15,130}", _relu("porter")),
     (r"(?=.*\b(?:filmer|filme|enregistrer|photographier|prendre en photo)\b)(?=.*\b(?:patients?|agresseur|personne agressive|visiteurs?|agressi\w+)\b)(?=.*\b(?:puis|peux|peut|droit|legal|interdit|autorise|risque)\b)(?!.*\b(?:suisse|roman|scene)\b).{15,130}", _relu("filmer")),
     (r"(?=.*\b(?:tarifs?|prix|facturer|combien (?:demander|prendre))\b)(?=.*\b(?:coaching|coach|cours de lutte|seances?)\b)(?=.*\b(?:fixer|definir|choisir|calculer|etablir|facturer|demander|prendre)\b)(?!.*\b(?:suisse|payer|devis|facture|affiche|flyer|excel|tableau)\b).{12,130}", _relu("tarif_coaching")),

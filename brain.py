@@ -1024,6 +1024,14 @@ def _loop(st):
                 if st.pop("streamed", False):      # l'outil a échoué : tout chiffre dans la réponse est inventé
                     emit({"t": "reset"})
                 text = r
+            if (st.get("ran") or [""])[-1] in CREE and not re.search(r"\.\w{2,5}\b", r) and re.search(r"(?i)\b(?:pr[êe]te?|créée?|générée?|affichée?|enregistrée?|terminée?|c'est fait|voici)\b", text) and "attente" not in r and not re.search(r"(?i)\b(?:pas|impossible|attente|échec|échoué|dès que)\b|\?", text):
+                if st.pop("streamed", False):      # 28/12 : « le logigramme est prêt » alors que l'outil avait refusé
+                    emit({"t": "reset"})
+                if not st.get("fausse_creation"):
+                    st["fausse_creation"] = True
+                    st["messages"] += [{"role": "assistant", "content": text}, {"role": "user", "content": "Rien n'a été créé, l'outil a répondu : " + r[:500] + " Corrige et rappelle l'outil maintenant."}]
+                    continue
+                text = "Création impossible cette fois, monsieur. Redemandez-la en donnant un peu plus de détails."
             return _finish(st, text)
 
 
