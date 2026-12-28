@@ -134,6 +134,10 @@ def create_card(occasion_: str = "", kind: str = "carte", pour: str = "", messag
             champs[k] = ""
     pour, signature, date, heure, lieu, reponse = (champs[k] for k in ("pour", "signature", "date", "heure", "lieu", "reponse"))
     ancien = _derniere(kind) if modifie else None
+    if re.search(r"\d{4}-\d\d-\d\d", date):      # jamais une date de machine sur une carte
+        import instant
+        _, mo, jo = re.search(r"(\d{4})-(\d\d)-(\d\d)", date).groups()
+        date = champs["date"] = f"Le {int(jo)}{'er' if int(jo) == 1 else ''} {instant.MOIS[int(mo) - 1]}"
     if ancien:
         for k, rx in (("titre", r"titre|intitul|appelle"), ("message", r"message|texte|phrase|\bmots?\b|ecris")):
             if not _dit(rx, True):

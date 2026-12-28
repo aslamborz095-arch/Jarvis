@@ -621,7 +621,7 @@ def _exec_outil(st, c):
         return toolbox.more(str((c["args"] or {}).get("besoin", "")), tools.SPECS, st)
     if c["name"] in CREE:
         import creator
-        creator.CONNU.t = "\n".join(m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str))
+        creator.CONNU.t = "\n".join(re.sub(r"^\s*\[[^\]]*\]\s*", "", m["content"]).split("\n[")[0] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str))
         if c["name"] == "create_card" and isinstance(c["args"], dict) and re.search(r"\b(?:change|remplace|modifie|corrige|ajoute|mets|enleve)\b", _plain(creator.CONNU.t.split("\n")[-1] if creator.CONNU.t else "")) and not re.search(r"\b(?:cree|fais|prepare|nouvelle)\b", _plain(creator.CONNU.t.split("\n")[-1] if creator.CONNU.t else "")):
             c["args"]["modifie"] = True
         if c["name"] == "create_document" and isinstance(c["args"], dict):
