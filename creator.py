@@ -246,6 +246,7 @@ def create_webpage(title: str, brief: str):
     html = _ville(html, demande)
     p = _nouveau(ROOT / "Sites", title)
     html, bilan = finition(html, title, p.stem)
+    html = _ville(_sans_prix(html, demande), demande)      # la correction peut réinventer des coordonnées
     vides = sorted({x.lower() for x in re.findall(r"\[([A-Za-zÀ-ÿ' -]{3,40})\]", re.sub(r"(?is)<(script|style).*?</\1>", "", html))})[:8]
     p.write_text(html, encoding="utf-8")
     return f"Page créée : {p} ({len(html) // 1024} Ko)\n(lien téléphone : /api/doc/Sites/{p.name}) — déjà affichée à l'écran de l'utilisateur. {bilan}" + (f"\nÀ compléter : {', '.join(vides)}." if vides else "")

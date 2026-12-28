@@ -414,6 +414,15 @@ def _schema(m):
     return schema.relu(m)
 
 
+def _ma_ville():
+    import re, tools
+    for n in tools.load_notes():
+        if (m := re.search(r"\b(?:[Vv]it|[Hh]abite|[Vv]is)\b(?: actuellement)? à ([A-ZÀ-Ý][\w'-]+(?:[ -](?:[A-ZÀ-Ý]|sur|en|le|la|les|de)[\w'-]*)*)", n.get("note", ""))):
+            return f"{m.group(1)}, d'après ce que vous m'avez dit."
+    from proactive import CITY
+    return f"Je suis réglé sur {CITY}. Dites « j'habite à… » pour le confirmer."
+
+
 def _relu(k):
     def f(m):
         import pratique
@@ -1002,6 +1011,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\b(?:frontaliers?|permis g)\b)(?=.*\b(?:avantages?|inconvenients?|interet|permis g|c'est quoi|comment marche)\b)(?=.*\b(?:suisse|frontaliers?)\b)(?!.*\b(?:impots?|salaire|calcul|tableau|assurance)\b).{12,120}", _relu("permis_g")),
     (r"(?=.*\b(?:moto|450 ?sr)\b)(?=.*\b(?:tombe|tombee|chute|relever|couchee|renversee)\b)(?=.*\b(?:arret|relever|comment|faire|seul)\b)(?!.*\b(?:blesse\w*|accident|panne|assurance|prix|temperature)\b).{12,110}", _relu("moto_tombee")),
     (r"(?=.*\b(?:frequence cardiaque|fc|fcm)\b)(?=.*\b(?:max|maximale|maximum)\b)(?!.*\b(?:repos|montre|graphique)\b).{8,100}", _relu("fc_max")),
+    (r"(?:c'?est quoi|quelle est|tu connais|dis.moi|rappelle.moi)? ?ma ville(?: actuelle)? ?\??|(?:ou est.ce que j'?habite|j'?habite ou|ou j'?habite) ?\??", lambda m: _ma_ville()),
     (r"(?=.*\bcreatine\b)(?=.*\b(?:quand|moment|heure|dose|combien|comment|prendre|avant|apres)\b)(?!.*\b(?:acheter|prix|marque|analyse|taux|sang|rein\w*)\b).{10,110}", _relu("creatine")),
     (r"(?=.*\b(?:fiches?|flashcards?|memoriser)\b)(?=.*\bssiap ?[12]?\b)(?!.*(?:ssiap ?3|\b(?:quiz|qcm|word|video|ouvre|ouvrir|montre)\b)).{10,110}", lambda m: __import__("fiches").ssiap(m)),
     (r"(?=.*\b(?:suivi|tirelire|page|tableau de bord)\b)(?=.*\b(?:epargne\w*|economi\w+|objectif|mettre de cote)\b)(?=.*\d)(?!.*\b(?:excel|word|pdf|credit|emprunt)\b).{15,130}", lambda m: __import__("objectif").suivi(m)),

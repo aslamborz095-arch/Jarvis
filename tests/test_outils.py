@@ -1654,6 +1654,25 @@ def test_cv_et_essais():
     assert "208" in r["reply"] and not appels and len(brain.HISTORY) == n
 
 
+def test_contraste_visuel():
+    import visuel, studio, instant, tools
+    from PIL import Image
+    im = Image.new("RGB", (400, 100), "#111"); im.paste((211, 47, 47), (200, 0, 400, 100))
+    T = lambda c, x0, x1, i: {"i": i, "t": "x", "c": c, "s": 26, "b": [[x0, 20, x1, 50]], "svg": False}
+    r = visuel._corrections([T("rgb(239, 83, 80)", 10, 390, 0), T("rgb(255, 255, 255)", 10, 390, 1), T("rgb(239, 83, 80)", 10, 150, 2)], im)
+    assert [x["i"] for x in r] == [0] and r[0]["c"] == "#fff" and not r[0]["f"], r
+    assert visuel._mots("<p>Coach [téléphone]</p>") - visuel._mots("<p>Coach</p>") and not visuel._mots("<b>Coach</b>") - visuel._mots("<p>Coach Lutte</p>")
+    if studio.navigateur():
+        h = visuel._cadre("<html><head></head><body><div style='position:absolute;right:0;top:0;width:425px;height:550px;background:#d32f2f'></div><p style='position:absolute;left:60px;top:400px;font-size:30px;color:#ef5350'>Un texte rouge qui passe sur une zone rouge, illisible à droite</p></body></html>", "carte")
+        n = visuel.lisible(h, "carte"); assert n[1] == 1 and 'id="lisible"' in n[0], n[1]
+        assert visuel.lisible(n[0], "carte")[1] == 1
+    vrai = tools.load_notes; tools.load_notes = lambda: [{"note": "Il vit à Tours ou dans les environs."}]
+    try:
+        assert instant.answer("Quelle est ma ville ?").startswith("Tours,")
+    finally:
+        tools.load_notes = vrai
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

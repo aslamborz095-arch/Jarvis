@@ -13,6 +13,8 @@ def _date(x, connu, sujet):
     x = str(x or "").strip()[:40]
     cle = set(_stems(sujet)) - {"agent", "depuis"}
     phrases = [p for p in re.split(r"[\n;!?]|\.\s", plain(connu)) if cle & set(_stems(p))]
+    if not re.search(r"\d{4}", x) and plain(x) not in plain(connu):      # « En cours » inventé
+        return ""
     return x if all(any(a in p for p in phrases) for a in re.findall(r"\b(?:19|20)\d\d\b", x)) else ""
 
 

@@ -24,6 +24,7 @@ Méthode : trouve d'abord UNE idée visuelle forte, propre au sujet (pas un fond
 - Hiérarchie nette : un élément domine (au moins un tiers de la surface), une information principale, le reste discret. Peu de texte, uniquement utile. Aucune phrase creuse.
 - Palette de 2 à 4 couleurs, contraste franc. Pas de dégradé violet, pas de halo flou, pas de rangée de cartes ou d'icônes.
 - Typographie système forte : "Segoe UI Black", "Bahnschrift", "Impact", "Georgia", "Franklin Gothic Heavy", "Cascadia Mono" ; tailles très contrastées, interlignage serré sur les titres.
+- Aucun texte à cheval sur deux couleurs de fond, ni de la même couleur que la forme derrière lui.
 - Marge de sécurité de {m} px : aucun texte au-delà. Aucun texte coupé, aucun chevauchement gênant, rien ne dépasse de la zone.
 {plus}
 Technique : un fichier HTML complet ; body sans marge, overflow hidden, exactement {l}px × {h}px ; CSS et SVG intégrés ; aucune ressource externe, aucun script, aucune animation.
@@ -91,6 +92,82 @@ while(n++<40&&t>12){{const b=mes();if(!b.width||(b.left>=-1&&b.right<=L+1&&b.bot
     return re.sub(r"(?i)</head>", lambda m: css + m.group(0), html, count=1) if re.search(r"(?i)</head>", html) else css + html
 
 
+MESURE = """<pre id="mesure"></pre><script id="mesure-js">addEventListener('load',()=>setTimeout(()=>{const T=[...document.querySelectorAll('body *')],R=[],vus={};
+T.forEach(e=>{const t=e.textContent.trim();if(e.children.length===0&&t)vus[t]=(vus[t]||0)+1});
+T.forEach((e,i)=>{if(e.closest('script,style,defs,#mesure')||![...e.childNodes].some(n=>n.nodeType===3&&n.data.trim()))return;const s=getComputedStyle(e),t=e.textContent.trim();if(vus[t]>1||parseFloat(s.opacity)<.6||s.webkitBackgroundClip==='text')return;
+for(let p=e;p&&p.nodeType===1;p=p.parentElement){const q=getComputedStyle(p);if(q.mixBlendMode!=='normal'||q.clipPath!=='none'||q.writingMode!=='horizontal-tb')return}
+const g=document.createRange();g.selectNodeContents(e);const b=[...g.getClientRects()].map(r=>[r.left,r.top,r.right,r.bottom].map(Math.round));const svg=!!e.closest('svg');R.push({i,t:t.slice(0,60),c:svg?s.fill:s.color,s:parseFloat(s.fontSize),b,svg})});
+document.getElementById('mesure').textContent=JSON.stringify(R)},300))</script>"""
+SANS_TEXTE = "<style id='sans-texte'>*{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;-webkit-text-stroke-color:transparent!important}svg text,svg tspan{fill:transparent!important;stroke:none!important}</style>"
+
+
+def _corrections(textes, img):
+    """Pour chaque texte illisible sur son fond réel : la couleur (ou le fond) qui le rend lisible. Rouge sur rouge d'une carte de visite, 28/12."""
+    lum = lambda c: sum(k * ((v / 12.92) if v <= .03928 else ((v + .055) / 1.055) ** 2.4) for k, v in zip((.2126, .7152, .0722), (x / 255 for x in c[:3])))
+    ct = lambda a, b: (max(a, b) + .05) / (min(a, b) + .05)
+    out = []
+    for t in textes:
+        m = re.match(r"rgba?\(([\d.]+), ?([\d.]+), ?([\d.]+)(?:, ?([\d.]+))?\)", t["c"])
+        if not m or (m[4] and float(m[4]) < .5):
+            continue
+        fond = {}
+        for x0, y0, x1, y1 in t["b"]:
+            x0, y0, x1, y1 = max(0, x0), max(0, y0), min(img.width, x1), min(img.height, y1)
+            if x1 - x0 > 3 and y1 - y0 > 3:
+                for n, c in img.crop((x0, y0, x1, y1)).resize((min(120, x1 - x0), min(24, y1 - y0)), 0).getcolors(4096) or []:
+                    fond[c] = fond.get(c, 0) + n
+        if not fond:
+            continue
+        tot = sum(fond.values()); L = {c: lum(c) for c in fond}
+        mini = 2 if t["s"] >= 60 else 3
+        mauvais = lambda c: sum(n for f, n in fond.items() if ct(lum(c), L[f]) < mini) / tot
+        moi = tuple(float(m[k]) for k in (1, 2, 3))
+        if mauvais(moi) <= .08:
+            continue
+        choix = min(((255, 255, 255), (17, 17, 17)), key=mauvais)
+        gros = max(fond, key=fond.get)
+        out.append({"i": t["i"], "svg": t["svg"], "c": "#fff" if choix[0] == 255 else "#111", "f": "" if mauvais(choix) <= .08 or t["svg"] else "#111" if choix[0] == 255 else "#fff", "t": t["t"]})
+    return out
+
+
+def lisible(html, genre):
+    """Mesure le contraste réel de chaque texte et corrige sans IA. Renvoie (page, nombre de textes corrigés)."""
+    import json, html as _html
+    from PIL import Image
+    l, h, *_ = FORMATS[genre]
+    html = re.sub(r'(?is)<script id="lisible">.*?</script>', "", html)
+    nav = studio.navigateur()
+    if not nav:
+        return html, 0
+    d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-visuel-"))
+    fin = lambda x: re.sub(r"(?i)</body>", lambda m: x + m.group(0), html, count=1) if re.search(r"(?i)</body>", html) else html + x
+    try:
+        (d / "m.html").write_text(fin(MESURE), encoding="utf-8")
+        dom = studio._ouvre(nav, d, f"--window-size={l},{h}", "--virtual-time-budget=2500", "--dump-dom", (d / "m.html").as_uri(), limite=40)
+        m = re.search(r'(?s)<pre id="mesure">(\[.*?)</pre>', dom)
+        if not m:
+            return html, 0
+        (d / "f.html").write_text(fin(SANS_TEXTE), encoding="utf-8")
+        studio._ouvre(nav, d, f"--window-size={l},{h}", "--virtual-time-budget=2500", f"--screenshot={d / 'f.png'}", (d / "f.html").as_uri(), limite=40)
+        c = _corrections(json.loads(_html.unescape(m.group(1))), Image.open(d / "f.png").convert("RGB"))
+    except Exception as e:
+        print(f"[visuel] contraste : {type(e).__name__} {str(e)[:100]}", flush=True)
+        return html, 0
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    if not c:
+        return html, 0
+    js = "".join(f"p(T[{x['i']}],{json.dumps(x['c'])},{json.dumps(x['f'])},{int(x['svg'])});" for x in c)
+    js = ('<script id="lisible">addEventListener(\'load\',()=>{const T=document.querySelectorAll(\'body *\'),p=(e,c,f,s)=>{if(!e)return;e.style.setProperty(s?\'fill\':\'color\',c,\'important\');e.style.setProperty(\'text-shadow\',\'none\',\'important\');'
+          'if(f){const g=document.createElement(\'span\');g.style.cssText=\'background:\'+f+\';padding:.12em .35em;box-decoration-break:clone;-webkit-box-decoration-break:clone\';g.append(...e.childNodes);e.append(g)}};' + js.replace("</", "<\\/") + "})</script>")
+    return re.sub(r"(?i)</head>", lambda m: js + m.group(0), html, count=1), len(c)
+
+
+def _mots(html):
+    from toolbox import plain
+    return set(re.findall(r"[a-z0-9@.]{2,}", plain(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(style|script|title).*?</\1>", " ", html)))))
+
+
 def controle(html, genre, titre, png, regarder=True):
     """Mesure (texte coupé ou hors zone) et coup d'œil, puis une correction."""
     l, h, *_ = FORMATS[genre]
@@ -108,8 +185,11 @@ def controle(html, genre, titre, png, regarder=True):
     if not defauts:
         return html, False
     studio._etape("CORRECTION")
-    neuf = _cadre(studio.modifier(html, f"C'est un visuel fixe de {l} × {h} px. Corrige ces défauts sans changer l'idée :\n- " + "\n- ".join(defauts)), genre)
+    neuf = _cadre(studio.modifier(html, f"C'est un visuel fixe de {l} × {h} px. Corrige ces défauts sans changer l'idée ni les textes : aucun mot nouveau, les repères entre crochets sont voulus et restent tels quels :\n- " + "\n- ".join(defauts)), genre)
     avant, apres = studio.essai(html, tailles=((l, h),), fixe=True), studio.essai(neuf, tailles=((l, h),), fixe=True)
+    if _mots(neuf) - _mots(html):      # la correction inventait un téléphone, un e-mail et une ville (28/12)
+        print(f"[visuel] correction refusée, mots ajoutés : {sorted(_mots(neuf) - _mots(html))[:6]}", flush=True)
+        return html, False
     return (neuf, True) if neuf != html and len(apres or []) <= len(avant or []) else (html, False)
 
 
@@ -125,6 +205,8 @@ def create_visual(title: str, brief: str, kind: str = "affiche"):
     nom = f"{creator._slug(title)}-{time.strftime('%Y%m%d-%H%M%S')}"
     png, pdf = SORTIE / f"{nom}.png", SORTIE / f"{nom}.pdf"
     html, corrige = controle(html, g, title, png, regarder=time.time() - t0 < 120)
+    html, n = lisible(html, g)
+    corrige = corrige or bool(n)
     if not photo(html, g, png, pdf):
         return "Visuel impossible : ni Edge ni Chrome n'a pu le photographier."
     SOURCES.mkdir(parents=True, exist_ok=True)
@@ -137,7 +219,9 @@ def refaire(source):
     """Après une retouche (studio.creation_edit) : nouvelle photo du visuel."""
     nom, g = source.name[:-5].rsplit(".", 1)
     png, pdf = SORTIE / f"{nom}.png", SORTIE / f"{nom}.pdf"
-    photo(source.read_text(encoding="utf-8"), g, png, pdf)
+    html, _n = lisible(source.read_text(encoding="utf-8"), g)
+    source.write_text(html, encoding="utf-8")
+    photo(html, g, png, pdf)
     return png
 
 
