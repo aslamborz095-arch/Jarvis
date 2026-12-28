@@ -105,6 +105,19 @@ u{{text-decoration-style:dotted;text-decoration-thickness:2px;text-underline-off
 CHAMPS = ("occasion_", "kind", "pour", "message", "signature", "date", "heure", "lieu", "reponse", "titre")
 
 
+def _dit(v, motif=False):
+    """L'utilisateur l'a-t-il dit ? Sans demande connue (création directe) : oui."""
+    import creator
+    from toolbox import plain
+    dem = plain(getattr(creator.CONNU, "t", ""))
+    if not dem or not v:
+        return True
+    if motif:
+        return bool(re.search(v, dem.split("\n")[-1]))
+    mots = [m for m in re.findall(r"[a-z]{3,}|\d+", plain(str(v))) if m not in ("chez", "les", "des", "une", "the")]
+    return not mots or sum(m in dem for m in mots) >= .6 * len(mots)
+
+
 def _derniere(kind=""):
     """Réglages de la dernière carte (du même genre si possible), créée depuis moins d'une semaine."""
     import visuel
@@ -116,12 +129,20 @@ def _derniere(kind=""):
 def create_card(occasion_: str = "", kind: str = "carte", pour: str = "", message: str = "", signature: str = "", date: str = "", heure: str = "", lieu: str = "", reponse: str = "", titre: str = "", modifie: bool = False):
     import creator, mentale, studio, visuel
     champs = {k: str(x or "").strip() for k, x in locals().items() if k in CHAMPS}
+    for k in ("pour", "signature", "date", "heure", "lieu", "reponse"):
+        if not _dit(champs[k]):      # date du jour et titre ajoutés par l'IA à une simple retouche (28/12)
+            champs[k] = ""
+    pour, signature, date, heure, lieu, reponse = (champs[k] for k in ("pour", "signature", "date", "heure", "lieu", "reponse"))
     ancien = _derniere(kind) if modifie else None
+    if ancien:
+        for k, rx in (("titre", r"titre|intitul|appelle"), ("message", r"message|texte|phrase|\bmots?\b|ecris")):
+            if not _dit(rx, True):
+                champs[k] = ""
     if ancien:      # seuls les champs donnés changent, le reste de la carte est repris
         avant = json.loads(ancien.read_text(encoding="utf-8"))
         neuf = {k: champs[k] or avant.get(k, "") for k in CHAMPS}
         neuf["kind"], neuf["occasion_"] = avant["kind"], avant["occasion_"]
-        if not titre and not pour:
+        if not champs["titre"] and not pour:
             neuf["titre"] = avant["titre"]
         champs = neuf
         occasion_, kind, pour, message, signature, date, heure, lieu, reponse, titre = (champs[k] for k in CHAMPS)
@@ -180,7 +201,8 @@ def direct(texte):
     if date:
         import instant
         date = "Le " + re.sub(r"[a-z]{3,}$", lambda x: next((y for y in instant.MOIS if plain(y) == x[0]), x[0]), date[3:])
-    import brain
+    import brain, creator
+    creator.CONNU.t = ""
     r = create_card(m[2], "invitation" if inv else "carte", pour, "Merci pour tout ce que tu fais. Passe une très belle journée." if pour in ("maman", "papa") and "anniv" in m[2] and not inv else "", "", date, f"{int(m[5])} h{' ' + m[6] if m[6] else ''}" if m[5] else "")
     brain._cartes("create_card", r)
     return (brain.fichier_cree(r) + " Le texte se change : dites-moi lequel.") if brain.fichier_cree(r) else r

@@ -1691,6 +1691,11 @@ def test_cartes_et_invitations():
         r = carte.create_card("anniversaire", "invitation", "Zoé"); assert "À compléter : date, heure, lieu" in r and studio.cartes(r)[0]["titre"].startswith("Invitation, l'anniversaire"), r
         r2 = carte.create_card("", "invitation", lieu="Chez mon oncle", heure="19 h", modifie=True)
         assert "À compléter : date." in r2 and r2.split("\n")[0] == r.split("\n")[0], (r, r2)
+        import creator
+        creator.CONNU.t = "Crée une invitation pour Zoé\nSur l'invitation, mets la date : le 3 février"
+        r3 = carte.create_card("anniversaire", "invitation", titre="Invitation", date="Le 3 février", heure="8 h", message="Autre", modifie=True)
+        j = carte._derniere("invitation").read_text(encoding="utf-8"); creator.CONNU.t = ""
+        assert "À compléter" not in r3 and '"heure": "19 h"' in j and "L'anniversaire de Zoé" in j and "Autre" not in j, j
         assert "Zoé" in carte._derniere("invitation").read_text(encoding="utf-8")
     st = {"messages": [{"role": "user", "content": "Crée une invitation pour mon frère"}]}
     assert "Refusé" in brain.invented(st, {"name": "remember", "args": {"note": "x"}}) and not brain.invented({"messages": [{"role": "user", "content": "Retiens que j'aime le thé"}]}, {"name": "remember", "args": {"note": "x"}})
