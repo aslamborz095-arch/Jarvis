@@ -427,6 +427,7 @@ GROUPS = {
                  lambda n: n in ("create_document", "document_edit")),
     "liste": (("checklist", "check-list", "check list", "liste a cocher", "liste de controle", "cases a cocher", "liste de verification", "liste de depart", "valise"), lambda n: n == "create_checklist"),
     "semaine": (("planning", "emploi du temps", "semaine type", "ma semaine", "organise ma semaine", "programme de la semaine"), lambda n: n == "create_week_plan"),
+    "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
     "frise": (("frise", "chronologi", "timeline", "ligne du temps", "retrace", "etapes de m"), lambda n: n == "create_timeline"),
     "mentale": (("carte mentale", "mind map", "mindmap", "carte heuristique", "schema de mes idees"), lambda n: n == "create_mindmap"),
@@ -549,7 +550,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -833,7 +834,7 @@ TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 def fichier_cree(out):
     """« C:\\Users\\…\\x.docx. » → une phrase claire."""
     m = re.search(r"(?:créée?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
-    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma|Liste|Planning)", out):
+    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma|Liste|Planning|Suivi)", out):
         return None
     d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
     v = re.search(r"À compléter : .+", out)
@@ -861,7 +862,7 @@ def lisible(st):
     if TALK.search(q):      # « bonjour, quoi de neuf ? » : la météo seule n'est pas une réponse
         return None
     out = re.sub(r"(?m)^\[[a-z0-9_-]{8,}\] (?=\d{4}-)", "", out)        # identifiants d'agenda : utiles à l'IA, pas à l'utilisateur
-    if len(q.split()) > 14 or AVIS.search(q) or not out.strip() or len(out) > 2500 or re.match(r"\s*(erreur|refus|\{|\[)", out, re.I):
+    if len(q.split()) > 14 or AVIS.search(q) or not out.strip() or len(out) > (7000 if st["results"][0][0]["name"] == "listing_generate" else 2500) or re.match(r"\s*(erreur|refus|\{|\[)", out, re.I):
         return None
     return out
 
