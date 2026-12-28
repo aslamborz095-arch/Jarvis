@@ -1537,6 +1537,13 @@ def test_fiches():
     assert "sans créer de fichier" in verif.memo("Compare un Livret A et une assurance vie dans un tableau") and verif.factuel("Compare un Livret A et une assurance vie dans un tableau")
     for q, m in (("Résume les règles pour importer ma voiture en Suisse", "18.44"), ("Comment faire tenir une pièce 3D en PETG sur le plateau ?", "liquide vaisselle"), ("Quel jour poster sur TikTok pour toucher des sportifs ?", "statistiques"), ("Comment répondre à un client qui trouve mes séances trop chères ?", "par rapport à quoi")):
         assert m in (instant.answer(q) or ""), q
+    vu, vrai = [], f.create_flashcards
+    f.create_flashcards = lambda t, c, relu=False: vu.append((t, f.controle(c))) or "Fiches créées : /x/Jarvis/Applis/a.html"
+    try:
+        assert instant.answer("Fais-moi des fiches de révision pour le SSIAP 2") and instant.answer("Fais des fiches pour mémoriser le SSIAP 1")
+    finally:
+        f.create_flashcards = vrai
+    assert [(t, len(c)) for t, c in vu] == [("SSIAP 2", 26), ("SSIAP 1", 21)], [(t, len(c)) for t, c in vu]
     assert not instant.answer("Quels sont les risques d'une batterie de moto mal rechargée ?")
 
 

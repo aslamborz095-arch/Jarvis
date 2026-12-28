@@ -56,14 +56,14 @@ def papier(titre, cs):
     return f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><title>{e(titre)}</title><style>@page{{size:A4;margin:15mm}}*{{box-sizing:border-box;margin:0;padding:0}}body{{font:11pt/1.45 "Segoe UI",sans-serif;color:#1a1d1f}}h1{{font-size:20pt;margin-bottom:12pt}}table{{width:100%;border-collapse:collapse}}td{{vertical-align:top;padding:7pt 10pt 7pt 0;border-top:.6pt solid #c9ced1;width:55%;white-space:pre-line}}td:first-child{{width:45%;font-weight:600}}tr{{break-inside:avoid}}</style></head><body><h1>{e(titre)}</h1><table>{"".join(f"<tr><td>{e(q)}</td><td>{e(a)}</td></tr>" for q, a in cs)}</table></body></html>"""
 
 
-def create_flashcards(title: str, cards: list):
+def create_flashcards(title: str, cards: list, relu: bool = False):
     import creator, docmaker, mentale, studio
     cs = controle(cards)
     if isinstance(cs, str):
         return cs
     if (faute := mentale.accents(title + str(cs))):
         return faute
-    tout, cs = len(cs), relit(cs)
+    tout, cs = len(cs), cs if relu is True else relit(cs)
     if len(cs) < max(3, tout / 2):
         return "Trop de réponses douteuses à la relecture : refais ces fiches avec des faits certains."
     titre = title.strip()[:80] or "Fiches de révision"
@@ -76,6 +76,47 @@ def create_flashcards(title: str, cards: list):
     except Exception as e:
         print(f"[fiches] {type(e).__name__} {e}", flush=True)
     return f"Fiches créées : {p}"
+
+
+# Fiches relues à la main (l'IA confondait recyclage et remise à niveau, 28/12). 2 : seulement pour le chef d'équipe.
+SSIAP = [
+    (2, "Quelles conditions pour entrer en formation SSIAP 2 ?", "SSIAP 1 valide, 1 607 heures d'exercice comme agent dans les 24 derniers mois, secourisme à jour (SST ou PSC1)."),
+    (2, "Quelle durée pour la formation SSIAP 2 ?", "70 heures, hors examen."),
+    (2, "Quel est le rôle du chef d'équipe SSIAP 2 ?", "Encadrer les agents, organiser les rondes et les plannings, former l'équipe, diriger l'intervention et accueillir les secours."),
+    (2, "Que doit contenir une consigne donnée à un agent ?", "Qui fait quoi, où, quand, avec quel matériel, et à qui rendre compte. Puis la faire reformuler."),
+    (2, "Que dit le chef d'équipe aux pompiers à leur arrivée ?", "Lieu exact du feu, ce qui brûle, personnes en danger ou manquantes, actions déjà faites, coupures, accès et plans."),
+    (0, "Recyclage SSIAP : quand et combien d'heures (niveaux 1 et 2) ?", "Tous les trois ans, 14 heures. Date dépassée : remise à niveau de 21 heures."),
+    (0, "Qu'est-ce que la levée de doute ?", "Aller vérifier sur place, sans délai, la réalité d'une alarme avant la fin de la temporisation."),
+    (0, "Alarme restreinte ou alarme générale ?", "Restreinte : prévient seulement le poste de sécurité ou le personnel désigné. Générale : ordonne l'évacuation au public."),
+    (0, "Qu'est-ce que l'alarme générale sélective ?", "Une alarme limitée au personnel, utilisée notamment à l'hôpital, où les patients ne peuvent pas évacuer seuls."),
+    (0, "De quoi se compose un SSI de catégorie A ?", "Un système de détection incendie (SDI) et un système de mise en sécurité incendie (SMSI)."),
+    (0, "À quoi sert le CMSI ?", "Centralisateur de mise en sécurité incendie : il commande le compartimentage, le désenfumage et l'évacuation."),
+    (0, "Qu'est-ce qu'un DAS ? Donne des exemples.", "Dispositif actionné de sécurité : porte coupe-feu, clapet, volet ou exutoire de désenfumage."),
+    (0, "Tableau incendie : voyant rouge ou voyant jaune ?", "Rouge : alarme feu. Jaune : dérangement ou défaut, à signaler et à faire réparer."),
+    (0, "À quoi sert le désenfumage ?", "Évacuer fumées et gaz chauds : garder les chemins visibles et respirables, limiter la propagation, aider les secours."),
+    (0, "À quoi sert le compartimentage ?", "Retenir le feu et les fumées dans une zone, avec murs, portes et clapets coupe-feu."),
+    (0, "Quand faut-il un permis de feu ?", "Avant tout travail par point chaud : soudure, meulage, découpe. Zone surveillée au moins deux heures après la fin."),
+    (0, "Que trouve-t-on dans le registre de sécurité ?", "Vérifications techniques, travaux, consignes, formations et exercices, visites de la commission."),
+    (0, "À quoi sert la main courante ?", "Noter dans l'ordre et à l'heure exacte prises de poste, rondes, alarmes, anomalies et interventions."),
+    (0, "Que fait la commission de sécurité ?", "Elle visite et donne un avis, favorable ou défavorable. Le maire décide de l'ouverture ou de la fermeture."),
+    (0, "Les trois éléments du triangle du feu ?", "Combustible, comburant, énergie d'activation."),
+    (0, "Les classes de feu ?", "A : solides. B : liquides. C : gaz. D : métaux. F : huiles de cuisson."),
+    (0, "Quel extincteur sur un feu électrique ?", "CO2. Couper le courant dès que possible."),
+    (0, "Les catégories d'ERP selon l'effectif ?", "1re : plus de 1 500. 2e : 701 à 1 500. 3e : 301 à 700. 4e : 300 et moins. 5e : sous le seuil du type."),
+    (0, "À partir de quelle hauteur un immeuble est-il un IGH ?", "Plancher bas du dernier niveau à plus de 50 m pour l'habitation, plus de 28 m pour les autres."),
+    (0, "Hôpital : que fait-on des patients d'abord ?", "Transfert horizontal vers la zone voisine, derrière une porte coupe-feu. L'évacuation totale vient en dernier."),
+    (0, "Que dire en appelant le 18 ou le 112 ?", "Qui, où, quoi, combien de victimes, risques particuliers, accès. Ne pas raccrocher le premier."),
+]
+
+
+def ssiap(m):
+    """« Fais-moi des fiches pour le SSIAP 2 » : paquet relu, sans IA."""
+    import brain
+    n = 1 if re.search(r"ssiap ?1\b", m.string) else 2
+    r = create_flashcards(f"SSIAP {n}", [{"question": q, "reponse": a} for k, q, a in SSIAP if k in (0, n)], relu=True)
+    brain._cartes("create_flashcards", r)
+    f = brain.fichier_cree(r)
+    return f + " Dix minutes par jour suffisent : les fiches ratées reviennent, les autres s'espacent." if f else r
 
 
 S = {"type": "string"}

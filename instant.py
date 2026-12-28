@@ -970,6 +970,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\bpetg\b)(?=.*\b(?:tenir|adher\w+|coller?|decoll\w+|plateau|accroch\w+|warping)\b)(?!.*\b(?:pla|abs|compar\w*|difference|acheter)\b).{12,120}", _relu("petg_plateau")),
     (r"(?=.*\b(?:quand|quel jour|quels jours|quelle heure|meilleure? (?:heure|jour|moment))\b)(?=.*\b(?:tiktok|poster|publier)\b)(?=.*\b(?:tiktok|instagram|reels?)\b)(?!.*\b(?:programme|rappel\w*|suisse)\b).{12,120}", _relu("tiktok_quand")),
     (r"(?=.*\b(?:trop cher\w*|trop eleve\w*|baisser (?:le|mon|mes) (?:prix|tarifs?)|negocie\w*)\b)(?=.*\bclients?\b)(?!.*\b(?:devis|vinted|leboncoin|voiture|moto|mail|lettre)\b).{15,130}", _relu("trop_cher")),
+    (r"(?=.*\b(?:fiches?|flashcards?|memoriser)\b)(?=.*\bssiap ?[12]?\b)(?!.*(?:ssiap ?3|\b(?:quiz|qcm|word|video|ouvre|ouvrir|montre)\b)).{10,110}", lambda m: __import__("fiches").ssiap(m)),
     (r"(?=.*\b(?:suivi|tirelire|page|tableau de bord)\b)(?=.*\b(?:epargne\w*|economi\w+|objectif|mettre de cote)\b)(?=.*\d)(?!.*\b(?:excel|word|pdf|credit|emprunt)\b).{15,130}", lambda m: __import__("objectif").suivi(m)),
     (r"(?=.*\b(?:economiser|mettre de cote|epargner)\b)(?=.*(?:€|\beuros?\b|\bfrancs?\b|\bchf\b))(?=.*\b(?:semaines?|mois|ans?)\b)(?!.*(?:%|interet|livret|excel|suivi|taux|place)).{15,120}", lambda m: __import__("objectif").conseil(m)),
     (r"(?=.*\bpermis\b)(?=.*\bl\b)(?=.*\bb\b)(?=.*\bsuisse\b)(?=.*\btableau\b)(?!.*\b(?:conduire|excel|word|pdf)\b).{12,110}", _relu("permis_lb_tableau")),
