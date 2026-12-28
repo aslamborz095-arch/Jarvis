@@ -992,6 +992,8 @@ def coupee(t):
     t = (t or "").strip()
     if len(t) < 40 and re.search(r"(?i)(?:^|[\s'’])(?:pour|le|la|les|un|une|des|du|de|en|dans|avec|sur|si|vous|je|il|elle|ce|cette|votre|vos|à|au|aux|et|ou|que|qui|selon)$", t):      # « Pour » pour toute réponse (28/12)
         return True
+    if len(t) > 60 and (t.rfind("[") > t.rfind("]") or t.rfind("«") > t.rfind("»")) and not re.search(r"[.!?…]$", t):      # « contactez [indiquer la marche à suivre ou le contact » (28/12)
+        return True
     if len(t) < 120 or not re.search(r"[.!?…]\s", t) or re.search(r"https?://\S*$", t) or not re.search(r"[A-Za-zÀ-ÿ',]$", t):
         return False
     fin = re.split(r"[.!?…\n]", t)[-1].strip()

@@ -133,6 +133,10 @@ MEMOS += [
      "Appelle d'abord book_read (livre = le titre, question = « qui sont les deux personnages principaux, ce qui les oppose, l'enjeu et le ton ; sans révéler la fin »). Puis écris 130 à 180 mots tirés du texte : une phrase d'accroche, l'héroïne et ce qu'elle risque, le héros et ce qu'il cache, un dilemme, une dernière question. Prénoms réels du livre. Pas de cliché vague (« ténèbres d'une passion interdite »). Ajoute une ligne d'avertissement de contenu et le public adulte. Ne révèle pas la fin."),
     (re.compile(r"\b(?:mobilite|etirements?|souplesse|assouplissements?)\b"),
      "Une ligne par exercice : durée, côté, position en une phrase, sensation attendue. Le total doit faire la durée demandée. Termine par le signal d'arrêt (douleur vive ou pincement)."),
+    (re.compile(r"(?=.*\b(?:ecris|redige|prepare|fais)\b)(?=.*\b(?:message|sms|texto)\b)(?!.*\b(?:mail|e-?mail)\b)"),
+     "Message court à envoyer par téléphone : trois à cinq phrases, sans ligne « Objet », sans « Madame, Monsieur », ton chaleureux et simple. Au plus un repère entre crochets. Clients de coaching : propose de caler la séance suivante."),
+    (re.compile(r"\bque (?:verifier|controler|regarder|faut-il verifier)\b|\bquoi verifier\b"),
+     "Réponds en 5 ou 6 points courts, du plus important au moins important, avec la valeur ou le signe à regarder. Termine par ce qui interdit de rouler ou de continuer."),
     (re.compile(r"(?=.*\bscript\b)(?=.*\b(?:video|tiktok|reels?|short|youtube)\b)"),
      "Script vidéo : écris-le dans la réponse, prêt à tourner, sans fichier ni montage. Une ligne par plan : durée, ce qu'on voit, ce qu'on dit. Accroche dans les 2 premières secondes, phrases parlées de 12 mots au plus, total égal à la durée demandée, une seule demande à la fin."),
     (re.compile(r"(?=.*\b(?:checklist|check-?list|liste|valise|affaires|preparer|prevoir|emporter)\b)(?=.*\b(?:suisse|geneve|lausanne|valais|zurich)\b)(?!.*\b(?:emploi|candidature|entretien|lettre)\b)"),
@@ -222,7 +226,7 @@ MEMOS += [
      "Clinch : corps à corps debout. Le texte doit être techniquement juste et concret."),
     (re.compile(r"(?=.*\b(?:cadeau|offrir)\b)(?=.*(?:idee|quel|pour (?:ma|mon)|trouve|propose))"),
      "Donne trois idées concrètes et différentes, avec une fourchette de prix large. Aucun nom de boutique, aucune adresse, aucun prix exact : tu n'as rien vérifié. Propose de chercher les prix ensuite."),
-    (re.compile(r"entretien (?:d'embauche|de recrutement)|question d'entretien|lettre de motivation|(?:recruteur|entretien).{0,60}(?:repondre|reponse|dire)"),
+    (re.compile(r"(?=(?!.*\bcomment (?:se |me |bien )?prepar))(?=.*(?:entretien (?:d'embauche|de recrutement)|question d'entretien|lettre de motivation|(?:recruteur|entretien).{0,60}(?:repondre|reponse|dire)))"),
      "Écris le texte prêt à dire ou à envoyer, à la première personne, cinq à huit phrases, avec les vrais éléments connus de son parcours (métier, diplômes, sport). "
      "N'ajoute aucune expérience, aucun diplôme, aucun chiffre qu'il n'a pas donné. Pas de généralités. La limite de trois phrases ne s'applique pas ici.")]
 

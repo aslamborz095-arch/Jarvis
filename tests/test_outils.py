@@ -1746,6 +1746,32 @@ def test_page_du_jour_et_reponses():
     d = pathlib.Path(instant.__file__).parent / "static"; assert "lignes.css" in (d / "missions.html").read_text(encoding="utf-8") and (d / "lignes.css").is_file()
 
 
+def test_contrat_emploi_coupure():
+    import contrat, brain, emploi, instant, verif, docmaker, studio, cv
+    vus = []; vrai = docmaker.create_document; docmaker.create_document = lambda *a: vus.append(a) or "Document créé : C:\\x\\Documents\\Jarvis\\a.docx"
+    try:
+        r = instant.answer("Fais-moi un contrat simple pour mes séances de coaching à 40 euros")
+    finally:
+        docmaker.create_document = vrai
+    assert "carte professionnelle" in r and "40 €" in vus[0][1] and "14 jours" in vus[0][1] and "médiateur" in vus[0][1] and "titulaire d'une assurance" not in vus[0][1]
+    assert brain.coupee("Bonjour, je suis en congés la semaine prochaine.\n\nPour toute urgence, contactez [indiquer la marche à suivre") and not brain.coupee("Bonjour, je suis en congés.\n\nPour toute urgence, contactez [nom].\n\nCordialement,\nJean Dupont et toute son équipe")
+    for s, h in (("Manager - Technology Risk Advisory – SAP Security and Authorizations chez Deloitte", True), ("Security Operations Lead chez Vitol", True), ("Chargé de sécurité (H/F) chez ROLEX", False), ("Agent de sûreté chez IT Services", False)):
+        assert emploi.autre_metier("Suisse", s) == h, s
+    lu, en = emploi._read, emploi.enabled
+    emploi._read = lambda: {"offres": [{"id": str(i), "source": "jobup.ch", "raison": "Suisse", "subject": "Suggestions d'offres d'emploi", "date": f"2026-12-2{i}T10:00", "done": False} for i in range(5)] + [{"id": "9", "source": "LinkedIn", "raison": "Suisse", "subject": "Agent de sécurité chez HUG", "date": "2026-12-20T10:00", "done": False}]}
+    emploi.enabled = lambda: True
+    try:
+        l = emploi.listing()
+    finally:
+        emploi._read, emploi.enabled = lu, en
+    assert l["total"] == 2 and l["offres"][0]["id"] == "9" and l["offres"][1]["subject"].startswith("5 mails"), l
+    assert "Présent" not in verif.memo("Comment préparer un entretien d'embauche en visio ?")[:0]
+    for q, m in (("Comment préparer un entretien d'embauche en visio avec une société suisse ?", "caméra"), ("Un patient fume dans les toilettes des urgences, je fais quoi ?", "oxygène"), ("Quel menu simple pour prendre du muscle sur une journée avec un travail de nuit ?", "23 h 30"),
+                 ("Ma moto n'est pas tombée mais je l'ai laissée 3 semaines sans rouler, que vérifier ?", "Batterie"), ("Explique la triangulation du feu simplement pour le SSIAP", "Comburant"), ("Écris un message pour prévenir mes clients que je suis en vacances la semaine prochaine", "créneau")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+    assert "<style id=sombre>" in cv.page({"nom": "A", "poste": "B", "ville": "", "tel": "", "mail": "", "etat": "", "profil": "", "ex": [], "fo": [], "co": [], "lg": ["Français"], "sp": []}, True)
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

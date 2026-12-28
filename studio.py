@@ -420,7 +420,7 @@ def vignette(page, png):
             d = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-vig-"))
             try:
                 src = a.read_text(encoding="utf-8")
-                (d / "p.html").write_text(src if 'id="kit-css"' in src else src.replace("</head>", "<style>@media screen{body{background:#fff!important;padding:0!important}main{border-radius:0!important}}</style></head>", 1), encoding="utf-8")
+                (d / "p.html").write_text(src if 'id="kit-css"' in src or '<style id=sombre>' in src else src.replace("</head>", "<style>@media screen{body{background:#fff!important;padding:0!important}main{border-radius:0!important}}</style></head>", 1), encoding="utf-8")
                 _ouvre(navigateur(), d, "--window-size=860,575", f"--screenshot={d / 'p.png'}", (d / "p.html").as_uri(), limite=40)
                 if (d / "p.png").is_file():
                     shutil.copyfile(d / "p.png", b)

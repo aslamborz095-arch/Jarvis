@@ -74,7 +74,7 @@ def page(v, sombre=False):
     fond, encre, doux, trait, ac = ("#0a1218", "#eef4f7", "#9fb0b8", "#22323c", "#5cc8f2") if sombre else ("#fff", "#191d20", "#5a666d", "#d5dadd", "#1f5f8b")
     ligne = lambda p, t, s, l=(): f"<div class=l><time>{e(p)}</time><div><h3>{e(t)}{f'<span>, {e(s)}</span>' if s else ''}</h3>{'<ul>' + ''.join(f'<li>{e(x)}</li>' for x in l) + '</ul>' if l else ''}</div></div>"
     contact = " · ".join(e(x) for x in (v["ville"], v["tel"], v["mail"], v["etat"]) if x)
-    return f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>CV {html.escape(v['nom'])}</title><style>
+    return f"""<!DOCTYPE html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>CV {html.escape(v['nom'])}</title><style{' id=sombre' if sombre else ''}>
 @page{{size:A4;margin:16mm 17mm}}*{{box-sizing:border-box;margin:0;padding:0}}html{{scrollbar-width:thin;scrollbar-color:#3a5563 {fond}}}body{{background:{fond};color:{encre};font:10.6pt/1.45 "Segoe UI",system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 h1{{font-size:25pt;line-height:1.1;font-weight:650;letter-spacing:-.01em}}.p{{font-size:14pt;color:{ac};font-weight:600;margin:3pt 0 7pt}}.c{{color:{doux};padding-bottom:11pt;border-bottom:1.5pt solid {encre}}}.r{{margin:12pt 0 2pt;max-width:78ch}}
 h2{{font-size:12pt;font-weight:650;color:{ac};margin:15pt 0 7pt;break-after:avoid}}.l{{display:grid;grid-template-columns:30mm 1fr;gap:0 6mm;margin-bottom:9pt;break-inside:avoid}}time{{color:{doux};font-variant-numeric:tabular-nums}}h3{{font-size:11pt;font-weight:650}}h3 span{{font-weight:400}}
