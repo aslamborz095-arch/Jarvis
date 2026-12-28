@@ -265,7 +265,7 @@ body.eco #hand-ui,body.eco .modal,body.eco #stage{backdrop-filter:none;-webkit-b
 .choix button:focus-visible{outline:2px solid var(--c);outline-offset:3px}
 
 /* Idées sous l'orbe */
-.idees{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
+#hint{text-align:center}.idees{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
 .idees button{font:400 14.5px/1 var(--body);color:#c4dbe4;background:rgba(10,28,38,.6);border:1px solid var(--line);border-radius:999px;padding:11px 16px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
 .idees button:hover{color:var(--ink);background:rgba(111,220,255,.12);border-color:rgba(111,220,255,.4)}.idees button:focus-visible{outline:2px solid var(--c);outline-offset:3px}
 body.wallpaper .idees,body.listening .idees,body.thinking .idees,body.speaking .idees{display:none}

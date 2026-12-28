@@ -24,6 +24,7 @@ def create_incident_report(type_incident: str = "", date: str = "", heure: str =
     import contrat, docmaker, mentale
     t = lambda x, n=400: _heures(re.sub(r"\s+", " ", str(x or "")).strip())[:n]
     l = lambda x: [t(y) for y in ([x] if isinstance(x, str) else x or []) if t(y)][:12]
+    type_incident = re.sub(r"(?i)\s*\b(?:agressi(?:f|ve)|violente?|ivre|alcoolisée?|dangereu(?:x|se)|menaçante?)\b", "", str(type_incident or "")).strip()      # un jugement n'est pas un fait
     f, a, p = l(faits), l(actions), l(personnes)
     if (faute := mentale.accents(" ".join(f + a))):
         return faute
@@ -150,7 +151,7 @@ def rapport_vide(m):
 
 
 S = {"type": "string"}; A = {"type": "array", "items": S}
-SPECS = [("create_incident_report", "Rédige un rapport d'incident de sûreté (Word) à partir du récit de l'utilisateur. Style neutre, première personne, passé composé, un fait par ligne avec son heure, paroles exactes entre guillemets. Uniquement ce qui est raconté : aucune heure, nom, geste ou conséquence ajoutés, aucun jugement (« agressif », « ivre ») : décris ce qui a été vu. Ce qui manque reste vide.",
+SPECS = [("create_incident_report", "Rédige un rapport d'incident de sûreté (Word) à partir du récit de l'utilisateur. Style neutre, première personne, passé composé, un fait par ligne avec son heure, paroles exactes entre guillemets. Uniquement ce qui est raconté : aucune heure, nom, geste ou conséquence ajoutés, aucun jugement (« agressif », « ivre ») : décris ce qui a été vu. Nature : terme neutre (« Agression verbale », « Captation d'images »). Chaque action commence par « J'ai ». Insulte rapportée : entre guillemets. Une personne présente (collègue) va dans temoins. Ce qui manque reste vide.",
           {"type": "object", "properties": {"type_incident": S, "date": S, "heure": S, "lieu": S, "faits": A, "actions": A, "personnes": A, "temoins": S, "consequences": S, "suites": S, "prevenus": S}, "required": ["type_incident", "faits"]}),
          ("create_receipt", "Crée un reçu de paiement en PDF (somme reçue d'un client ou d'un particulier). Montant, client et mode de paiement seulement s'ils sont donnés.",
           {"type": "object", "properties": {"montant": {"type": "number"}, "motif": S, "client": S, "mode": S, "date": S}, "required": ["montant", "motif"]})]

@@ -1788,8 +1788,8 @@ def test_papiers():
     doc = []; vrai = docmaker.create_document; docmaker.create_document = lambda *a: doc.append(a) or "Document créé : C:\\x\\Documents\\Jarvis\\r.docx"
     creator.CONNU.t = "Rédige un rapport : à 22h10 un homme filmait l'infirmière"
     try:
-        papiers.create_incident_report("Agression verbale", faits=["À 22 h 10, j'ai vu un homme filmer.", "À 22 h 25, il est parti."])
-        assert "22 h 10" in doc[0][1] and "[heure], il est parti" in doc[0][1] and "[date]" in doc[0][1], doc[0][1]
+        papiers.create_incident_report("Visiteur agressif filmant un soignant", faits=["À 22 h 10, j'ai vu un homme filmer.", "À 22 h 25, il est parti."])
+        assert "| Visiteur filmant un soignant |" in doc[0][1] and "22 h 10" in doc[0][1] and "[heure], il est parti" in doc[0][1] and "[date]" in doc[0][1], doc[0][1]
         assert instant.answer("Fais un rapport d'incident")
     finally:
         docmaker.create_document = vrai; creator.CONNU.t = ""

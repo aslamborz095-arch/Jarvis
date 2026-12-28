@@ -68,7 +68,7 @@ def plein(q):
     if not p:
         return None
     f = lambda x: f"{x:.0f}"
-    return (f"Plein de votre {nom} : {f(l * p[0])} à {f(l * p[-1])} €, pour {l} litres environ.\nPrix du SP95-E10 relevé autour de vous : {p[0]:.3f} à {p[-1]:.3f} € le litre.".replace(".", ",", 0).replace(f"{p[0]:.3f}", f"{p[0]:.3f}".replace(".", ",")).replace(f"{p[-1]:.3f}", f"{p[-1]:.3f}".replace(".", ","))
+    return (f"Plein de votre {nom} : {f(l * p[0])}{" à " + f(l * p[-1]) if f(l * p[0]) != f(l * p[-1]) else ""} €, pour {l} litres environ.\nPrix du SP95-E10 relevé autour de vous : {p[0]:.3f} à {p[-1]:.3f} € le litre.".replace(".", ",", 0).replace(f"{p[0]:.3f}", f"{p[0]:.3f}".replace(".", ",")).replace(f"{p[-1]:.3f}", f"{p[-1]:.3f}".replace(".", ","))
             + f"\nAutonomie : autour de {round(l / conso * 100, -1):.0f} km en usage mixte.\nStation la moins chère : {r.splitlines()[1].split(' : ', 1)[1].split(' (')[0]}.")
 
 
