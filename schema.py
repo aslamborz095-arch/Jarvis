@@ -12,19 +12,22 @@ def controle(ets):
         try:
             ets = json.loads(ets)
         except ValueError:
-            return "Étapes illisibles : liste d'objets texte, continue_si, autrement."
+            return "Étapes illisibles : liste d'objets texte, si_oui, si_non."
     out = []
     propre = lambda v, n: (lambda s: s[:1].upper() + s[1:])(re.sub(r"\s+", " ", str(v or "")).strip()[:n])
     for e in ets or []:
         if not isinstance(e, dict) or not propre(e.get("texte"), 9):
             return "Chaque étape a un texte."
-        t, a = propre(e["texte"], 150), propre(e.get("autrement"), 170)
-        if t.endswith("?") and not a:
-            return f"La question « {t} » n'a qu'une issue : donne « autrement », ce qu'on fait si la réponse est l'autre."
+        t, oui, non = propre(e["texte"], 150), propre(e.get("si_oui"), 170), propre(e.get("si_non"), 170)
+        suite = lambda v: not v or re.match(r"(?i)(?:la )?(?:suite|suivante?|étape suivante|continuer?)\W*$", v)
+        if suite(oui) and suite(non) and (oui or non or t.endswith("?")):
+            return f"La question « {t} » n'a qu'une issue : si_oui et si_non, l'un vaut « suite » (étape suivante), l'autre dit ce qu'on fait à la place."
+        if not suite(oui) and not suite(non):
+            return f"La question « {t} » : une des deux réponses doit valoir « suite » et mener à l'étape suivante de la liste. Garde l'autre sur le côté."
+        a, vers = (non, "oui") if suite(oui) else (oui, "non")      # deux issues nommées : l'IA inversait « continue_si » (28/12, « signes d'agression : oui → accueil normal »)
         if a and not t.endswith("?"):
             t += " ?"
-        si = "non" if str(e.get("continue_si") or "oui").strip().lower().startswith("n") else "oui"
-        out.append((t, si if a else "", a, bool(a) and e.get("reprend") in (True, "true", "oui")))
+        out.append((t, vers if a else "", a, bool(a) and e.get("reprend") in (True, "true", "oui")))
     if not 3 <= len(out) <= 16:
         return "Il faut 3 à 16 étapes."
     if out[-1][1]:
@@ -67,11 +70,11 @@ def create_flowchart(title: str, steps: list):
 
 
 S = {"type": "string"}
-SPECS = [("create_flowchart", "Dessine un schéma de procédure (logigramme, arbre de décision, organigramme d'étapes) : étapes de haut en bas, questions oui / non avec le cas à part sur le côté. Affiché tout de suite, avec image et PDF à imprimer. 4 à 12 étapes de 3 à 14 mots, concrètes ; au moins une question quand la procédure dépend d'une situation. La dernière étape n'est pas une question. N'invente ni numéro interne, ni nom, ni règle propre à son employeur.",
+SPECS = [("create_flowchart", "Dessine un schéma de procédure (logigramme, arbre de décision, organigramme d'étapes) : étapes de haut en bas, questions oui / non avec le cas à part sur le côté. Affiché tout de suite, avec image et PDF à imprimer. 4 à 12 étapes de 3 à 14 mots, concrètes ; au moins une question quand la procédure dépend d'une situation. Pour chaque question, une seule des deux réponses vaut « suite » : vérifie le sens (« Est-il armé ? » si_oui = « reculer, appeler le 17 », si_non = « suite »). Commence par la première action, pas par une évidence. La dernière étape n'est pas une question. N'invente ni numéro interne, ni nom, ni règle propre à son employeur.",
           {"type": "object", "properties": {"title": S, "steps": {"type": "array", "items": {"type": "object", "properties": {
               "texte": {"type": "string", "description": "L'étape, ou une question fermée finissant par « ? »"},
-              "continue_si": {"type": "string", "enum": ["oui", "non"], "description": "Question : la réponse qui mène à l'étape suivante"},
-              "autrement": {"type": "string", "description": "Question : ce qu'on fait avec l'autre réponse"},
-              "reprend": {"type": "boolean", "description": "Vrai si, après « autrement », on reprend la suite"}}, "required": ["texte"]}}}, "required": ["title", "steps"]})]
+              "si_oui": {"type": "string", "description": "Question seulement : « suite » si OUI mène à l'étape suivante de la liste, sinon ce qu'on fait quand la réponse est oui"},
+              "si_non": {"type": "string", "description": "Question seulement : « suite » si NON mène à l'étape suivante de la liste, sinon ce qu'on fait quand la réponse est non"},
+              "reprend": {"type": "boolean", "description": "Vrai si, après le cas à part, on reprend la suite"}}, "required": ["texte"]}}}, "required": ["title", "steps"]})]
 FUNCS = {"create_flowchart": create_flowchart}
 DANGEROUS = set()

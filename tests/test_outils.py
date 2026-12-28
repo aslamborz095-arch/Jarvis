@@ -1448,9 +1448,9 @@ def test_frise_et_applis():
 
 def test_schema():
     import schema as s, graphique as g, brain, studio, instant, pathlib
-    E = [{"texte": "Garder ses distances <b>"}, {"texte": "La personne est armée", "continue_si": "non", "autrement": "appeler le 17", "reprend": True}, {"texte": "Noter les faits"}]
+    E = [{"texte": "Garder ses distances <b>"}, {"texte": "La personne est armée", "si_non": "suite", "si_oui": "appeler le 17", "reprend": True}, {"texte": "Noter les faits"}]
     x = s.controle(E); assert x[1] == ("La personne est armée ?", "non", "Appeler le 17", True) and x[0][1] == ""
-    assert "issue" in s.controle([E[0], {"texte": "Armé ?"}, E[2]]) and "finale" in s.controle([E[0], E[2], E[1]]) and "3 à 16" in s.controle(E[:2])
+    assert "issue" in s.controle([E[0], {"texte": "Armé ?"}, E[2]]) and "une des deux" in s.controle([E[0], {"texte": "Armé ?", "si_oui": "Reculer", "si_non": "Parler"}, E[2]]) and s.controle([E[0], {"texte": "Calme ?", "si_oui": "suite", "si_non": "Renfort"}, E[2]])[1][1:3] == ("oui", "Renfort") and "finale" in s.controle([E[0], E[2], E[1]]) and "3 à 16" in s.controle(E[:2])
     w, h, p = s.page("T", x, g.CLAIR); assert "<b>Oui</b></div><div class=a>Appeler le 17" in p and "distances <b>" not in p and w > 700
     r = s.create_flowchart("Essai", E)
     if r.startswith("Schéma créé"):
@@ -2328,6 +2328,8 @@ def test_reponse_lisible():
     assert not brain.lisible(st("Quelles sont mes échéances et laquelle est urgente ?"))
     assert not brain.lisible(st("Quelles sont mes échéances ?", "gmail_search")) and not brain.lisible(st("Mes échéances ?", out="Erreur : réseau"))
     assert not brain.lisible({**st("Mes échéances ?"), "steps": 1})
+    x = st("Fais un schéma", "create_flowchart", "Schéma créé : C:\\Users\\t\\Documents\\Jarvis\\Visuels\\Schema-X.png")
+    assert "C:" not in brain.lisible({**x, "steps": 1, "log": ["create_flowchart → refus", "create_flowchart → Schéma créé"]}) and not brain.lisible({**x, "steps": 1, "log": ["web_search → x", "create_flowchart → Schéma créé"]})
 
 
 def test_offres_et_fichiers():
