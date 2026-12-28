@@ -1566,6 +1566,7 @@ def test_gemini_leger():
     for q, r in (("Est-ce que mes heures d'agent de sûreté comptent pour le recyclage SSIAP ?", "pas automatiquement"), ("Compare un Livret A et une assurance vie dans un tableau", "| Livret A |"), ("Comment organiser une ronde de nuit efficace ?", "prévisible"),
                  ("Que vérifier sur ma moto avant un long trajet ?", "Pneus froids"), ("Comment gérer deux patients qui se disputent en salle d'attente ?", "personne à la fois"), ("Quel est le meilleur moment pour prendre de la créatine ?", "régularité")):
         assert r in (instant.answer(q) or ""), q
+    assert "interprète" in instant.answer("Comment parler à un patient qui ne comprend pas le français ?") and "a disparu" not in verif.memo("Comment parler à un patient anxieux ?") and "a disparu" in verif.memo("Comment réagir avec une personne confuse ?")
     assert "<p>" in schema.page("T", schema.controle([{"texte": "A-t-il fini ?", "si_oui": "suite", "si_non": "Attendre"}, {"texte": "Un"}, {"texte": "Deux"}]), graphique.CLAIR)[2]
 
 

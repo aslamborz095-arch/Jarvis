@@ -447,6 +447,8 @@ def liste(limite=200):
                 if c.get("page") and not c["apercu"] and len(_VIGNETTES) < 12:      # document créé avant les vignettes
                     vignette(APERCUS / c["page"], APERCUS / f"{f.name}.png")
                 s = f.stat()
+                if c["genre"] == "appli" and c["apercu"] and (APERCUS / c["apercu"]).stat().st_mtime < 1798452000 < time.time() and len(_VIGNETTES) < 12:      # vignettes blanches d'avant le 28/12, 11 h : refaites une fois
+                    vignette(f, APERCUS / c["apercu"])
                 out.append({**c, "date": s.st_mtime, "taille": s.st_size})
     return sorted(_sans_double(out), key=lambda x: -x["date"])[:limite]
 
