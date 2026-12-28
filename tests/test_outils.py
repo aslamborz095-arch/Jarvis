@@ -1519,6 +1519,27 @@ def test_objectif():
     assert "create_goal" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Fais un suivi pour écrire 200 pages d'ici avril"}])]
 
 
+def test_fiches():
+    import fiches as f, brain, instant, verif, studio, pathlib, evolve
+    C = [{"question": "Durée du recyclage <b> SSIAP ?", "reponse": "Tous les trois ans"}, {"question": "Classe A ?", "reponse": "Feux de solides"}, {"question": "Numéro des pompiers ?", "reponse": "18"}, {"question": "Faux ?", "reponse": "Faux"}]
+    assert "trois fiches" in f.controle(C[:2]) and len(f.controle(C + C)) == 4
+    vrai, evolve._llm = evolve._llm, lambda *a, **k: "4"
+    try:
+        r = f.create_flashcards("Fiches de révision SSIAP", C)
+    finally:
+        evolve._llm = vrai
+    p = pathlib.Path(r.split(" : ", 1)[1]); h = p.read_text(encoding="utf-8")
+    assert "Faux ?" not in h and "<b> SSIAP" not in h and "Fiches-SSIAP" in p.name and brain.fichier_cree(r), (p.name, r)
+    d = studio.essai(h); assert not d, d
+    q = "Fais-moi des fiches de révision pour le SSIAP 2"
+    ouvre = lambda q: brain.invented({"messages": [{"role": "user", "content": "[lundi 28/12/2026 09:00] " + q}]}, {"name": "open_target", "args": {"target": "Downloads"}})
+    assert "create_flashcards" in [n[0] for n in brain.select_tools([{"role": "user", "content": q}])] and "create_flashcards" in verif.memo(q) and "Refusé" in ouvre(q) and not ouvre("Ouvre mes téléchargements") and not ouvre("Mets YouTube")
+    assert "sans créer de fichier" in verif.memo("Compare un Livret A et une assurance vie dans un tableau") and verif.factuel("Compare un Livret A et une assurance vie dans un tableau")
+    for q, m in (("Résume les règles pour importer ma voiture en Suisse", "18.44"), ("Comment faire tenir une pièce 3D en PETG sur le plateau ?", "liquide vaisselle"), ("Quel jour poster sur TikTok pour toucher des sportifs ?", "statistiques"), ("Comment répondre à un client qui trouve mes séances trop chères ?", "par rapport à quoi")):
+        assert m in (instant.answer(q) or ""), q
+    assert not instant.answer("Quels sont les risques d'une batterie de moto mal rechargée ?")
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

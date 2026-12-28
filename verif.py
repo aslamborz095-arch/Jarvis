@@ -137,6 +137,10 @@ MEMOS += [
     (re.compile(r"(?=.*\b(?:patients?|demence|alzheimer|desoriente\w*|confus\w*|visiteurs?|famille|fugue\w*|urgences|hopital)\b)(?=.*\b(?:reagir|gerer|calmer|faire|parler|sortir|agite\w*|crise|perdu\w*|refuse\w*|inquiet\w*)\b)(?!.*\b(?:roman|scene|chapitre|livre|suisse)\b)"),
      "L'utilisateur est agent de sûreté, pas soignant : il ne décide ni d'un soin, ni d'une contention, ni d'une sortie. Première action après la mise en sécurité : prévenir l'infirmier ou le cadre. Donne une ou deux phrases exactes à dire. "
      "Personne désorientée qui veut sortir : l'accompagner en marchant à côté d'elle, ne pas la laisser seule, ne jamais la retenir de force sans demande d'un soignant, sauf danger immédiat ; si elle a disparu : lieu, heure, tenue, alerte au cadre puis au 17. Termine par la trace écrite."),
+    (re.compile(r"\bcompar\w+\b.*\btableau\b(?!.*\b(?:excel|word|pdf|fichier|document|imprim\w*)\b)|\btableau comparatif\b(?!.*\b(?:excel|word|pdf|fichier|document|imprim\w*)\b)"),
+     "Écris le tableau directement dans la réponse, au format | colonne | colonne |, sans créer de fichier : 4 à 7 lignes, cellules courtes, chiffres certains et à jour. Puis une phrase : quel choix pour quel besoin."),
+    (re.compile(r"\bfiches? (?:de |pour )?(?:revision|reviser|memoriser|apprendre)|\bfais\w*(?:-moi| moi)? des fiches\b|\bflashcards?\b"),
+     "Appelle l'outil create_flashcards. SSIAP 2 (chef d'équipe) : organisation et consignes de l'équipe, main courante, rondes, formation des agents, système de sécurité incendie (détection, mise en sécurité, commandes manuelles), poste central et gestion des alarmes, permis de feu, commission de sécurité, registre de sécurité."),
     (re.compile(r"(?=.*(?:^|\b)(?:comment|quels? (?:exercices?|signes?|etapes?|gestes?)|quelles? (?:etapes?|sont les)|que faire|resume(?:-moi| moi)? les etapes|etapes pour)\b)(?!.*\b(?:s'appelle|t'appelles?|comment tu|es-tu|vas-tu|ca va|dit-on|on dit|traduire|temps|age)\b)(?!.*\b(?:en une phrase|en bref|bref|court)\b)"),
      "Réponds en 4 à 6 points numérotés, un par ligne, chacun une phrase courte et concrète : gestes, durées, noms précis. Aucune généralité (« choisissez un nom percutant », « préparez vos fichiers »). "
      "Dis ce qui évite l'erreur la plus fréquente. N'écris un chiffre que s'il est certain : aucun gain, pourcentage ni quota inventé."),
@@ -317,6 +321,8 @@ def factuel(message):
         return True
     if _suite(q) or re.search(r"\b(?:gros|lourds?|volumineux) (?:fichiers?|dossiers?)|prennent? de la place|espace disque|mon disque\b", q):
         return False
+    if re.search(r"\b(?:livret a|ldds|lep|assurances?[- ]vie|pea|per)\b", q) and re.search(r"\b(?:taux|compar\w*|difference|plafond|rapporte\w*|mieux|choisir)\b", q):
+        return True      # taux et plafonds changent deux fois par an
     if ACHAT.search(q) and not re.search(r"\b(?:prenom|metier|sport|nom|titre|exercices?|cadeau|menu|repas|tenue|vetement|manteau|couleur|chemin|route)\b", q):
         return True      # produit à acheter : l'IA citait de mémoire un modèle dépassé (28/12)
     return 12 < len(q) < 160 and bool(FAIT.search(q)) and not PERSO.search(q) and not re.search(r"\d.*\d.*\d.*\d", re.sub(r"\b(?:1[5-9]\d\d|20[0-3]\d)\b", "", q))      # une année n'est pas un calcul
