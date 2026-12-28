@@ -214,7 +214,11 @@ def essai(html, capture=None, tailles=((390, 844), (1100, 844)), fixe=False):
         else:
             for r in sorted(r, key=lambda r: r["large"]):
                 ou = f"sur {'téléphone' if r['large'] < 500 else 'ordinateur'} ({r['large']} px)"
-                out += ["erreur JavaScript : " + x for x in r.get("erreurs", [])]
+                src = sonde.split("\n")
+                for x in r.get("erreurs", []):
+                    n = re.search(r"\(ligne (\d+)\)", x)
+                    extrait = src[int(n[1]) - 1].strip()[:140] if n and 0 < int(n[1]) <= len(src) else ""
+                    out.append("erreur JavaScript : " + x + (f" ; ligne en cause : {extrait}" if extrait else ""))
                 if r["debord"] > 4:
                     out.append(f"{ou} la page déborde de {r['debord']} px en largeur" + (f", à cause de {r['coupable']}" if r["coupable"] else ""))
                 if fixe and r["coupe"]:
@@ -307,6 +311,59 @@ def finition(html, titre, nom, regarder=True):
     return html, ("Ouverte et testée : aucun défaut relevé." if not defauts else "Testée, il reste : " + " ; ".join(defauts)[:300] + ".") + (f" {corriges} défaut(s) corrigé(s) avant livraison." if corriges else "")
 
 
+def _bloc(js, i):
+    """Position juste après l'accolade qui ferme celle ouverte en i ; chaînes, gabarits et commentaires sautés."""
+    n, k, pile = 0, i, []
+    while k < len(js):
+        c = js[k]
+        if pile and pile[-1] == "`":
+            if c == "\\":
+                k += 1
+            elif c == "`":
+                pile.pop()
+            elif js.startswith("${", k):
+                pile.append(n); n += 1; k += 1
+        elif c in "\"'":
+            k += 1
+            while k < len(js) and js[k] != c and js[k] != "\n":
+                k += 2 if js[k] == "\\" else 1
+        elif c == "`":
+            pile.append("`")
+        elif js.startswith("//", k):
+            k = js.find("\n", k)
+            if k < 0:
+                return -1
+        elif js.startswith("/*", k):
+            k = js.find("*/", k) + 1
+            if k < 1:
+                return -1
+        elif c == "/" and re.search(r"[(,=:\[!&|?{};]\s*$", js[max(0, k - 12):k]):      # expression régulière
+            k += 1
+            while k < len(js) and js[k] not in "/\n":
+                k += 2 if js[k] == "\\" else 1
+        elif c == "{":
+            n += 1
+        elif c == "}":
+            n -= 1
+            if pile and pile[-1] == n:
+                pile.pop()
+            elif n == 0:
+                return k + 1
+        k += 1
+    return -1
+
+
+def sans_kit_refait(html):
+    """L'IA réécrit parfois l'objet Kit dans sa page : il masque le vrai, puis une retouche l'ampute et plus rien ne démarre (28/12)."""
+    for _ in range(3):
+        m = re.search(r"(?:(?:const|let|var)\s+|window\.)Kit\s*=\s*(?:window\.Kit\s*\|\|\s*)?\{", html)
+        f = _bloc(html, m.end() - 1) if m else -1
+        if f < 0:
+            break
+        html = html[:m.start()] + re.sub(r"\A\s*;", "", html[f:])
+    return html
+
+
 def _propre(html):
     return re.sub(r'(?is)<(script|link|img|iframe)[^>]+(?:src|href)="(?:https?:)?//[^"]+"[^>]*>(\s*</\1>)?', "", html)
 
@@ -325,13 +382,21 @@ def create_app(name: str, brief: str):
     html = _propre(_complet(APP.format(t=name, b=brief, r=REGLES, g=GOUT, k=KIT.format()), 20000))
     if not html:
         return "Appli impossible : l'IA n'a pas rendu de code complet (quota ?). Réessaie dans un moment."
-    html = avec_kit(html)
+    html = avec_kit(sans_kit_refait(html))
     _etape("RELECTURE")
     manque = _llm(RELECTURE.format(b=brief, html=sans_kit(html)[:60000]), 2500).strip()
     if manque and not re.match(r"\W*RAS\b", manque):
         html = modifier(html, "Corrige ces points relevés à la relecture :\n" + manque[:1500])
     p = _nouveau(APPS, name)
     html, bilan = finition(html, name, p.stem, regarder=time.time() - t0 < 150)      # IA lentes : pas de second tour, l'attente deviendrait pénible
+    if "SyntaxError" in bilan:      # une page qui ne démarre pas : réécrite en entier, une fois
+        _etape("RÉÉCRITURE")
+        neuf = _propre(_complet(REFAIRE.format(quoi="Le script ne démarre pas (" + bilan[:300] + "). N'écris jamais l'objet Kit : il existe déjà. " + KIT.format(), html=sans_kit(html)[:60000]), 20000))
+        if neuf:
+            html, bilan = finition(avec_kit(sans_kit_refait(neuf)), name, p.stem, regarder=False)
+    if "SyntaxError" in bilan:
+        (APERCUS / f"{p.stem}.png").unlink(missing_ok=True)
+        return "Appli impossible cette fois : le code écrit par l'IA ne démarre pas, même après correction. Rien n'a été gardé. Dis-le simplement et propose de réessayer."
     p.write_text(html, encoding="utf-8")
     return f"Appli créée : {p} ({max(1, len(html) // 1024)} Ko). {bilan} Pour la changer : creation_edit."
 

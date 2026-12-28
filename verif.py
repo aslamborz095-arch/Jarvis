@@ -371,6 +371,9 @@ def signe(reply, src):
         return reply
     for h in {x[0] for x in src or ()}:                 # « … pmprotect.fr . » collé au milieu d'une phrase
         reply = re.sub(rf"\s*[(\[]?(?<![/\w.]){re.escape(h)}(?![/\w])[)\]]?(?=\s|[.,;)]|$)", "", reply)
+    reply = re.sub(r"(?i)\A\W*(?:extraits? relus?|r[èe]gle relue[^:\n]{0,40})\s*:\s*", "", reply)
+    reply = re.sub(r"\s*\((?:le )?site officiel\b[^)\n]{0,40}\)?|(?<=[.!?)])\s+[Ll]e site officiel\.?(?=\s|$)", "", reply)
+    reply = reply[:1].upper() + reply[1:]
     reply = re.sub(r"\s+([.,])", r"\1", reply)
     reste = [p for p in re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", reply) if not re.search(r"extraits?\b.{0,25}(?:fournis?|joints?|lus?|ci-dessus|donn[ée]s?|transmis)|(?:les|ces|des) extraits", p, re.I)]
     reply = " ".join(reste) if reste and len(reste) < len(re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", reply)) else reply

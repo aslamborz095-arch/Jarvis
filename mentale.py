@@ -102,33 +102,42 @@ def page(sujet, bs, t, papier=False):
 @media screen and (max-width:540px){{{'' if papier else 'svg.moyen,svg.large{display:none}.liste{display:block}'}}}</style></head><body>{dessin}{'' if papier else f'<div class=liste><h1>{e(sujet)}</h1>{liste}</div>'}</body></html>"""
 
 
-def create_mindmap(topic: str, branches: list):
+def enregistre(nom, titre, claire, sombre, w, h):
+    """Image PNG et PDF (version claire), aperçu dans l'interface (version sombre). Renvoie le chemin, ou une phrase d'échec."""
     import creator, docmaker, pathlib, shutil, studio, tempfile
+    nav = studio.navigateur()
+    if not nav:
+        return "Dessin impossible : ni Edge ni Chrome sur cet ordinateur."
+    d = studio.ROOT / "Visuels"
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / f"{creator._slug(nom)[:60]}-{time.strftime('%Y%m%d-%H%M%S')}.png"
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-carte-"))
+    try:
+        (tmp / "p.html").write_text(claire, encoding="utf-8")
+        studio._ouvre(nav, tmp, f"--window-size={max(520, int(w))},{max(400, int(h))}", "--force-device-scale-factor=2", f"--screenshot={tmp / 'p.png'}", (tmp / "p.html").as_uri(), limite=45)
+        if not (tmp / "p.png").is_file():
+            return "Dessin impossible : le navigateur n'a pas répondu."
+        shutil.copyfile(tmp / "p.png", p)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    docmaker.imprime(claire, p.with_suffix(".pdf"))
+    studio.APERCUS.mkdir(parents=True, exist_ok=True)
+    (studio.APERCUS / f"{p.name}.html").write_text(sombre, encoding="utf-8")
+    (studio.APERCUS / f"{p.stem}.titre").write_text(titre, encoding="utf-8")
+    return p
+
+
+def create_mindmap(topic: str, branches: list):
     bs = controle(branches)
     if isinstance(bs, str):
         return bs
     sujet = topic.strip()[:80] or "Carte mentale"
-    nav = studio.navigateur()
-    if not nav:
-        return "Carte impossible : ni Edge ni Chrome sur cet ordinateur."
-    d = studio.ROOT / "Visuels"
-    d.mkdir(parents=True, exist_ok=True)
-    p = d / f"{creator._slug('Carte ' + sujet)[:60]}-{time.strftime('%Y%m%d-%H%M%S')}.png"
-    W, H, fixe = page(sujet, bs, CLAIR, True)
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-carte-"))
-    try:
-        (tmp / "p.html").write_text(fixe, encoding="utf-8")
-        studio._ouvre(nav, tmp, f"--window-size={max(520, int(W))},{max(400, int(H))}", "--force-device-scale-factor=2", f"--screenshot={tmp / 'p.png'}", (tmp / "p.html").as_uri(), limite=45)
-        if not (tmp / "p.png").is_file():
-            return "Carte impossible : le navigateur n'a pas répondu."
-        shutil.copyfile(tmp / "p.png", p)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-    docmaker.imprime(fixe, p.with_suffix(".pdf"))
-    studio.APERCUS.mkdir(parents=True, exist_ok=True)
-    (studio.APERCUS / f"{p.name}.html").write_text(page(sujet, bs, SOMBRE)[2], encoding="utf-8")
-    (studio.APERCUS / f"{p.stem}.titre").write_text(sujet, encoding="utf-8")
-    return f"Carte mentale créée : {p}"
+    if len(re.findall(r"[éèêàçùôîï]", str(bs))) == 0 and re.search(r"(?i)\b(?:reseaux?|materiel|pedagog\w*|publicite|seances?|medias?|securite|sante|clientele|videos?|etapes?|prepar\w*|strategie|qualite|bouche a|a domicile)\b", str(bs)):
+        return "Refusé : les accents manquent (« reseaux » → « réseaux »). Rappelle l'outil avec un français correct, accents et majuscule au début de chaque idée."
+    bs = [(a[:1].upper() + a[1:], [x[:1].upper() + x[1:] for x in l]) for a, l in bs]
+    W, H, claire = page(sujet, bs, CLAIR, True)
+    p = enregistre("Carte " + sujet, sujet, claire, page(sujet, bs, SOMBRE)[2], W, H)
+    return p if isinstance(p, str) else f"Carte mentale créée : {p}"
 
 
 S = {"type": "string"}

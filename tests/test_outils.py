@@ -1426,6 +1426,25 @@ def test_quiz_et_scripts():
     assert "aujourd'hui, monsieur" in instant.answer("Raconte-moi ce que tu as fait pour moi aujourd'hui") and ".apercus" not in instant.answer("Raconte-moi ce que tu as fait pour moi aujourd'hui")
 
 
+def test_frise_et_applis():
+    import frise as f, studio, brain, instant, verif, mentale, pathlib
+    E = [{"date": "2020", "titre": "Coach <b>"}, {"date": "2012", "titre": "Débuts"}, {"date": "déc. 2019", "titre": "Brevet"}]
+    assert [x[0] for x in f.controle(E)] == ["2012", "déc. 2019", "2020"] and "titre" in f.create_timeline("x", [{"date": "2012"}, E[0]])
+    assert "Coach <b>" not in f.page("T", f.controle(E), f.SOMBRE)[1]
+    r = f.create_timeline("Essai", E)
+    if r.startswith("Frise créée"):
+        assert studio.carte(pathlib.Path(r.split(" : ", 1)[1]))["page"] and brain.fichier_cree(r)
+    assert "create_timeline" in [x[0] for x in brain.select_tools([{"role": "user", "content": "Fais une frise chronologique de mon parcours"}])]
+    assert "accents" in mentale.create_mindmap("x", [{"titre": "Communication", "idees": ["reseaux sociaux"]}, {"titre": "Offre", "idees": ["cours"]}])
+    js = "<script>\nwindow.Kit = { a(x){ return `${x ? `{` : \"}\"}`.replace(/[{}]/g, \"\") }, b: '}' /* } */ };\nconst d = Kit.memo(\"a\", {});\n</script>"
+    assert "window.Kit" not in studio.sans_kit_refait(js) and 'const d = Kit.memo("a", {});' in studio.sans_kit_refait(js)
+    d = studio.essai("<!DOCTYPE html><html><head><title>x</title></head><body><p>Bonjour tout le monde, voici un essai de page assez longue.</p><script>\nfoo(a) { }\n</script></body></html>")
+    assert d is None or any("SyntaxError" in x and "foo(a)" in x for x in d), d
+    assert "tirez-la" in instant.answer("Comment porter une personne inconsciente sans se faire mal au dos ?") and "massage cardiaque" in instant.answer("Il est inconscient, que faire ?")
+    assert "25 jours ouvrés" in instant.answer("Combien de jours de congé ai-je droit à l'hôpital ?") and "janvier 2026" in instant.answer("Écris un mail pour demander une augmentation à mon cadre")
+    assert verif.signe("Extrait relu : buse à 240 °C. le site officiel.", [("a.fr", "https://a.fr/x", "buse 240")]).startswith("Buse à 240 °C.\nSource")
+
+
 def test_carte_mentale():
     import re
     import mentale as m, graphique as g, brain, studio, pathlib
