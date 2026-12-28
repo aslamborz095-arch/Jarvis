@@ -23,6 +23,9 @@ def controle(ets):
         if suite(oui) and suite(non) and (oui or non or t.endswith("?")):
             return f"La question « {t} » n'a qu'une issue : si_oui et si_non, l'un vaut « suite » (étape suivante), l'autre dit ce qu'on fait à la place."
         if not suite(oui) and not suite(non) and e is ets[-1]:      # dernière question, deux vraies issues : la première devient l'étape finale
+            if oui.lower() == non.lower():      # même issue des deux côtés : la question ne sert à rien
+                out.append((oui, "", "", False))
+                continue
             out += [(t if t.endswith("?") else t + " ?", "oui", non, False), (oui, "", "", False)]
             continue
         if not suite(oui) and not suite(non):

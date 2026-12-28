@@ -1488,6 +1488,7 @@ def test_liste():
                  ("Quel échauffement avant une séance de lutte de 1 h ?", "15 minutes"), ("Comment nettoyer le casque de moto ?", "solvant")):
         assert m in (instant.answer(q) or ""), q
     z = schema.controle([{"texte": "Demander un devis"}, {"texte": "Moins cher que la voiture ?", "si_oui": "Réparer", "si_non": "Vendre"}])
+    assert "create_checklist" in verif.memo("Fais-moi une checklist pour ma ronde") and schema.controle([{"texte": "A faire"}, {"texte": "Puis cela"}, {"texte": "Utile ?", "si_oui": "Vendre", "si_non": "Vendre"}])[-1] == ("Vendre", "", "", False)
     assert z[1:] == [("Moins cher que la voiture ?", "oui", "Vendre", False), ("Réparer", "", "", False)], z
 
 
