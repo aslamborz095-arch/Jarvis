@@ -1426,8 +1426,28 @@ def test_quiz_et_scripts():
     assert "aujourd'hui, monsieur" in instant.answer("Raconte-moi ce que tu as fait pour moi aujourd'hui") and ".apercus" not in instant.answer("Raconte-moi ce que tu as fait pour moi aujourd'hui")
 
 
+def test_carte_mentale():
+    import re
+    import mentale as m, graphique as g, brain, studio, pathlib
+    B = [{"titre": f"Branche {i} <x>", "idees": ["une idée courte", "une idée nettement plus longue qui doit passer sur deux lignes au moins"][: i % 3]} for i in range(1, 8)]
+    bs = m.controle(B)
+    for colonne in (False, True):
+        W, H, d = m.svg("Sujet assez long pour deux lignes", bs, g.CLAIR, colonne)
+        assert "<x>" not in d and "nan" not in d
+        xs = [float(x) for x in re.findall(r"<rect x='(-?[\d.]+)'", d)]; assert min(xs) >= 0 and max(xs) < W, (colonne, xs, W)
+    assert "branches" in m.create_mindmap("x", B[:1])
+    r = m.create_mindmap("Projet", B[:3])
+    if r.startswith("Carte mentale créée"):
+        p = pathlib.Path(r.split(" : ", 1)[1]); assert p.is_file() and studio.carte(p)["page"] and brain.fichier_cree(r)
+    assert "create_mindmap" in [x[0] for x in brain.select_tools([{"role": "user", "content": "Fais une carte mentale pour mon projet de coaching"}])]
+
+
 def test_questions_croisees():
-    import brain, verif
+    import brain, verif, instant
+    assert "À éviter à cet âge" in instant.answer("Donne-moi une séance de lutte de 1 h 30 pour des enfants de 8 ans") and "pont de lutteur" not in verif.memo("Exercices de lutte pour des enfants de 8 ans")
+    assert "0,31 %" in instant.answer("Compare la vie à Genève et à Lausanne pour un agent de sécurité")
+    assert "exclusivité" in verif.memo("Comment faire connaître mon roman dark romance sans budget ?")
+    assert brain.coupee("Commencez par 10 minutes d'échauffement avec 3 minutes de course sur place, puis 2 minutes de montées de genoux et 2 minutes de pas latéraux. E") and not brain.coupee("Voici le plan complet de la séance, avec les durées de chaque partie et les consignes utiles. Le reste suit la règle. Bonne séance à vous, monsieur.")
     u, a = (lambda t: {"role": "user", "content": t}), (lambda t: {"role": "assistant", "content": t})
     assert [m["content"] for m in brain.sans_orphelines([u("1"), a("r1"), u("chaîne"), u("circuit")])] == ["1", "r1", "circuit"]
     for q in ("Quel appareil photo choisir pour filmer mes balades à moto ?", "Quelle est la meilleure imprimante 3D pour débuter ?"):
