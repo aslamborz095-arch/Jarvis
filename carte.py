@@ -135,6 +135,12 @@ def create_card(occasion_: str = "", kind: str = "carte", pour: str = "", messag
         if not _dit(champs[k]):      # date du jour et titre ajoutés par l'IA à une simple retouche (28/12)
             champs[k] = ""
     pour, signature, date, heure, lieu, reponse = (champs[k] for k in ("pour", "signature", "date", "heure", "lieu", "reponse"))
+    dem = getattr(creator.CONNU, "t", "").split("\n")[-1]
+    if re.search(r"(?i)invit", kind + dem):      # l'IA oublie l'heure une fois sur deux
+        if not champs["heure"] and (m := re.search(r"\b(\d{1,2}) ?h(?: ?(\d\d))?\b", dem)):
+            heure = champs["heure"] = f"{int(m[1])} h" + (f" {m[2]}" if m[2] and m[2] != "00" else "")
+        if not champs["date"] and (m := re.search(r"(?i)\ble (\d{1,2}(?:er)?) (janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre)\b", dem)):
+            date = champs["date"] = f"Le {m[1]} {m[2].lower()}"
     ancien = _derniere(kind) if modifie else None
     if re.search(r"\d{4}-\d\d-\d\d", date):      # jamais une date de machine sur une carte
         import instant

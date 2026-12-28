@@ -1698,7 +1698,7 @@ def test_cartes_et_invitations():
         assert "À compléter" not in r3 and '"heure": "19 h"' in j and "L'anniversaire de Zoé" in j and "Autre" not in j, j
         st = {"messages": [{"role": "user", "content": "[2026-12-28 lundi 17 h] Sur l'invitation, mets l'heure : 20 h\n[consigne : texte]"}], "log": [], "steps": 0, "results": []}
         try:
-            brain._exec_outil(st, {"name": "create_card", "args": {"occasion_": "anniversaire", "kind": "invitation", "heure": "20:00", "date": "2026-12-28"}, "id": "1"})
+            brain._exec_outil(st, {"name": "create_card", "args": {"occasion_": "anniversaire", "kind": "invitation", "date": "2026-12-28"}, "id": "1"})
         except KeyError:
             pass
         j = carte._derniere("invitation").read_text(encoding="utf-8"); dem, creator.CONNU.t = creator.CONNU.t, ""
@@ -1722,6 +1722,8 @@ def test_missions_cv_coupure():
         v = cv.controle({"nom": "Jean Dupont", "poste": "Agent de sécurité", "profil": "Agent expérimenté en milieu hospitalier.", "competences": ["SSIAP 1", "Conflits"], "formations": [{"titre": "SSIAP 1"}], "experiences": [{"poste": "Agent de sûreté", "points": ["Rondes"]}]})
     finally:
         tools.load_notes = vrai
+    import getpass
+    u = getpass.getuser(); assert cv._nom(f"Jean {u}", f"Jean {u}") != f"Jean {u}" and cv._nom("Jean Dupont", "je suis Jean Dupont") == "Jean Dupont"
     assert v["ex"][-1]["p"] == "Depuis 2020" and len(v["sp"]) == 2 and v["co"] == ["Conflits"] and v["profil"] == "Agent en milieu hospitalier." and "Sport de haut niveau" in cv.page(v), v
     for q, m in (("Comment dormir en journée après une nuit de travail avec du bruit dehors ?", "Bouchons"), ("Fais-moi un tableau comparatif entre permis A2 et permis A", "|---|"), ("Comment passer du permis A2 au permis A ?", "7 heures"),
                  ("Quelles sont les règles pour porter une caméra piéton quand on est agent de sécurité ?", "décret"), ("Ma voiture fait un bruit de claquement au démarrage à froid, c'est grave ?", "poussoirs"), ("Combien de temps se conserve un plat de pâtes au frigo ?", "Trois jours"),
