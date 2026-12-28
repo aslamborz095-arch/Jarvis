@@ -610,6 +610,22 @@ def _ou_en_est(m):
     return projects.etat(m.group("p"))
 
 
+def _micro_coupe(m):
+    import wake
+    d = re.search(r"\b(?:pendant|pour) (?:(\d+|une?|deux|trois|quatre) )?(minutes?|heures?)", digits(m.string))
+    n = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4}.get(d[1]) or int(d[1] or 1) if d else 0
+    s = n * (3600 if d and d[2].startswith("h") else 60)
+    wake.ecouter(False, s)
+    quand = f" pendant {n} {'heure' if s >= 3600 and d[2].startswith('h') else 'minute'}{'s' if n > 1 else ''}" if s else ""
+    return f"Micro coupé{quand}, monsieur. Je n'écoute plus rien. Pour le remettre : touchez « Micro coupé » en haut de l'écran, ou écrivez « remets le micro »."
+
+
+def _micro_remis(m):
+    import wake
+    wake.ecouter(True)
+    return "Micro remis, monsieur. « Hey Jarvis » marche dans quelques secondes."
+
+
 def _micro(m):
     import pratique
     t = m.group(0)
@@ -901,6 +917,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (rf"(?P<w1>{EACH}) (?P<g1>.{{4,200}}?)|(?P<g2>.{{4,200}}?) (?P<w2>{EACH})", _routine),
     (rf"(?:combien (?:font|fait|valent|vaut) |convertis )(?P<s>\d[\d ]*(?:[.,]\d+)?) ?(?P<d1>{DEV}) en (?P<d2>{DEV})", _money),
     (r"(?:appelle|telephone a) (?P<qui>(?!moi\b|le |la |les |un |une |l'|ce |cette )[a-z][a-z' -]{1,30})", _call),
+    (r"(?:(?:bon|ok|voila|allez|maintenant|jarvis),? )*(?:tu (?:peux|dois|pourrais) |peux-tu |je veux que tu |il faut )?(?:(?:coupes?|couper|eteins|eteindre|arretes?|arreter|desactives?|desactiver|fermes?|fermer|stoppes?|stopper) (?:tout de suite )?(?:ton |le |mon |l'|ta |les )?(?:micros?|microphones?|ecoute)|(?:arretes?|arreter|cesses?|cesser|stop) (?:de |d')(?:m'|nous |tout |me )?ecouter?|(?:ne |n'|m'|m )*ecoutes? plus)\b(?!.*\b(?:telephone|portable|casque|zoom|teams|discord|musique|chanson|audio)\b).{0,70}", _micro_coupe),
+    (r"(?:(?:bon|ok|voila|allez|maintenant|jarvis),? )*(?:tu (?:peux|dois|pourrais) |peux-tu )?(?:(?:remets?|remettre|rallumes?|rallumer|reactives?|reactiver|actives?|activer|allumes?|allumer|rouvres?|rouvrir) (?:ton |le |mon |l'|ta )?(?:micros?|microphones?|ecoute)|(?:re)?ecoute-moi (?:a nouveau|de nouveau|encore)|recommences? a (?:m')?ecouter)\b(?!.*\b(?:telephone|portable|casque|musique)\b).{0,40}", _micro_remis),
     (r"(?:regle|ouvre le reglage du|teste|calibre) (?:le |mon |du )?micro", _mic),
     (r"(?:retiens|memorise|souviens-toi|souviens toi) (?:bien )?que (?P<note>.{5,200}?)", _remember),
     (r"coche (?:ma |mon |mes |la |le |l'habitude )(?:seance de |habitude )?(?P<h>[a-z' -]{3,30})", _habit),

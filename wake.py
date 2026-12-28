@@ -301,7 +301,7 @@ def _handle(q, noise, seg=None, sure=False, first=""):
             push("reply", res=res)
             push("state", state="speaking")
             ls.finish(res.get("reply", ""))
-            if turn > FOLLOWUPS or not FOLLOWUPS:
+            if coupee() or turn > FOLLOWUPS or not FOLLOWUPS:
                 break
             # conversation continue : on écoute la suite quelques secondes, sans mot d'éveil
             time.sleep(0.35)
@@ -459,6 +459,9 @@ def _run():
         pre, open_until, cost, cost_t0 = [], 0.0, 0.0, time.time()   # porte de silence : pas d'IA sur le silence
         while True:
             c = q.get()
+            if coupee():
+                STATE["enabled"] = False
+                return                                       # sort du « with » : le micro est fermé, plus aucun son reçu
             r = _rms(c)
             if time.time() - cost_t0 >= 30:                  # coût du mot d'éveil, en % d'un cœur
                 STATE["cost_pct"] = round(cost / (time.time() - cost_t0) * 100, 1)
@@ -544,9 +547,45 @@ def _run():
                 burst, quiet = [], 0
 
 
+import json
+ECOUTE = __import__("pathlib").Path(__file__).parent / "data" / "ecoute.json"
+_COUPE = [None]      # None : pas encore lu ; 0 : écoute ; 1 : coupée ; sinon heure de reprise
+
+
+def coupee():
+    """Micro coupé à la demande de l'utilisateur ? (gardé après un redémarrage)"""
+    if _COUPE[0] is None:
+        try:
+            _COUPE[0] = json.loads(ECOUTE.read_text(encoding="utf-8")).get("coupe", 0)
+        except (OSError, ValueError, AttributeError):
+            _COUPE[0] = 0
+    if _COUPE[0] and _COUPE[0] != 1 and time.time() > _COUPE[0]:
+        ecouter(True)
+    return bool(_COUPE[0])
+
+
+def ecouter(oui, duree=0):
+    """28/12 : « coupe le micro » → « C'est fait », et rien n'était coupé. Ici le flux audio est vraiment fermé par _run."""
+    _COUPE[0] = 0 if oui else time.time() + duree if duree else 1
+    try:
+        ECOUTE.parent.mkdir(exist_ok=True)
+        ECOUTE.write_text(json.dumps({"coupe": _COUPE[0]}), encoding="utf-8")
+    except OSError as e:
+        print(f"[micro] choix non gardé : {e}", flush=True)
+    if not oui:
+        TRACE.clear()
+        STATE.update(level=0.0, score=0.0, heard=None, last_quick="")
+    push("state", state="idle")
+    return not oui
+
+
 def start():
     def loop():
         while True:
+            if coupee():
+                STATE["enabled"], STATE["error"] = False, None
+                time.sleep(0.5)
+                continue
             try:
                 _run()
             except Exception as e:      # micro absent, dépendance manquante…

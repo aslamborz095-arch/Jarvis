@@ -1584,6 +1584,27 @@ def test_affiche_entiere():
         assert r in (instant.answer(q) or ""), q
 
 
+def test_micro_coupe():
+    import wake, instant, brain, pathlib, tempfile, time, server
+    vrai = wake.ECOUTE, wake._COUPE[0]
+    wake.ECOUTE, wake._COUPE[0] = pathlib.Path(tempfile.mkdtemp()) / "e.json", None
+    try:
+        assert not wake.coupee()
+        for q in ("tu peux couper le micro et arrêter d'écouter ce qui se passe autour", "Coupe le micro", "Jarvis, arrête d'écouter", "éteins ton micro", "n'écoute plus"):
+            wake.ecouter(True); r = instant.answer(q); assert r and "Micro coupé" in r and wake.coupee(), (q, r)
+        wake._COUPE[0] = None; assert wake.coupee()                      # gardé après un redémarrage
+        assert "Micro remis" in instant.answer("Remets le micro") and not wake.coupee()
+        assert "2 heures" in instant.answer("Coupe le micro pendant 2 heures") and 7100 < wake._COUPE[0] - time.time() < 7300
+        wake._COUPE[0] = time.time() - 1; assert not wake.coupee()        # reprise à l'heure dite
+        for q in ("Coupe le micro du téléphone", "Écoute plus de musique"):
+            instant.answer(q) if "musique" not in q else None; assert not wake.coupee(), q
+    finally:
+        wake.ECOUTE, wake._COUPE[0] = vrai
+    st = {"messages": [{"role": "user", "content": "[lundi 28/12/2026 11:42] tu peux couper le chauffage de la pièce"}], "ran": ["health_check"]}
+    assert brain.pretend(st, "C'est fait, monsieur. J'ai coupé le chauffage.") and not brain.pretend({**st, "ran": ["device_action"]}, "C'est fait, monsieur.")
+    assert not brain.pretend({"messages": [{"role": "user", "content": "comment ça va"}]}, "Très bien, monsieur.")
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

@@ -46,6 +46,14 @@ if (WALL) {
   setTimeout(() => document.body.classList.remove("booting"), 1800);
 })();
 
+// ---------- Micro : couper et remettre d'un geste ----------
+$("st-wake").onclick = async () => {
+  if (window._coupe === undefined) return;
+  const c = $("st-wake");
+  try { const r = await api("/api/ecoute", { method: "POST", body: JSON.stringify({ on: window._coupe }) }); window._coupe = r.coupe; chip("st-wake", r.coupe ? "MICRO COUPÉ" : "MICRO…", "warn"); line(r.coupe ? "Micro coupé. Jarvis n'écoute plus rien, même après un redémarrage." : "Micro remis. Dites « Hey Jarvis » dans quelques secondes.", "log"); }
+  catch { c.textContent = "MICRO ?"; }
+};
+
 // ---------- Mémoire commune PC ⇄ téléphone ----------
 async function sync() {
   const pend = LS.get("jarvis_pending", { notes: [], history: [] });
@@ -167,7 +175,8 @@ async function poll() {
     chip("st-net", s.online ? "EN LIGNE" : "HORS LIGNE", s.online ? "ok" : "warn");
     const live = (s.brains || []).filter((b) => b.status === "ok");
     chip("st-brain", s.claude ? "CLAUDE" : live.length ? live[0].name.toUpperCase() + (live.length > 1 ? " +" + (live.length - 1) : "") : s.local ? "LOCAL" : "AUCUN CERVEAU", s.claude || live.length ? "ok" : s.local ? "warn" : "bad");
-    chip("st-wake", s.wake_dead ? "MICRO MUET" : s.wake ? "HEY JARVIS" : "MICRO OFF", s.wake && !s.wake_dead ? "ok" : "warn");
+    window._coupe = !!s.wake_off; $("st-wake").title = s.wake_off ? "Micro coupé. Toucher pour écouter de nouveau." : "Toucher pour couper le micro."; $("st-wake").setAttribute("aria-label", $("st-wake").title);
+    chip("st-wake", s.wake_off ? "MICRO COUPÉ" : s.wake_dead ? "MICRO MUET" : s.wake ? "HEY JARVIS" : "MICRO OFF", s.wake && !s.wake_dead ? "ok" : "warn");
     if (s.wake_dead && !window._deadSaid) { window._deadSaid = 1; line("Le micro du PC ne capte rien : branchez un micro ou un casque (je bascule dessus automatiquement).", "log"); }
     $("ver").textContent = (s.version ? "Version " + s.version : "") + "  ·  " + (s.update || "").toUpperCase();
   } catch (e) { if (e.message !== "auth") setSolo(true); }

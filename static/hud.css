@@ -36,6 +36,7 @@ header{position:fixed;top:0;left:var(--rail);right:0;z-index:3;display:flex;just
 .brand b{font:500 15px var(--head);letter-spacing:.36em;color:var(--ink)}
 .chips{display:flex;gap:20px;flex-wrap:wrap}
 .chip{position:relative;padding-left:14px;font:400 12px var(--body);letter-spacing:.03em;color:var(--mute);text-transform:lowercase}
+button.chip{background:none;border:0;cursor:pointer;min-height:24px}button.chip:hover{color:var(--ink)}button.chip:focus-visible{outline:2px solid var(--c);outline-offset:4px}
 .chip::first-letter{text-transform:uppercase}
 .chip::before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--mute)}
 .chip.ok{color:#a9c6d2}.chip.ok::before{background:var(--ok)}

@@ -341,7 +341,8 @@ def status(request: Request, x_jarvis_token: str = Header("")):
         "version": (updater.current() or "")[:7],
         "update": updater.STATE["status"],
         "stt": {**{k: stt.LAST[k] for k in ("engine", "error")}, "parakeet": stt.PARA["state"]},
-        "wake": wake.STATE["enabled"],
+        "wake": wake.STATE["enabled"] and not wake.coupee(),
+        "wake_off": wake.coupee(),
         "wake_mic": wake.STATE.get("device"),
         "wake_level": wake.STATE.get("level"),
         "wake_score": wake.STATE.get("score"),
@@ -565,6 +566,12 @@ def voice_trace(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
     return {"trace": list(wake.TRACE), "stt": {**stt.LAST, "off": len(stt.LAST["off"])}, "false": wake.STATE.get("false", 0),
             "reglage": {**wake.SET, "fait": (pathlib.Path(__file__).parent / "data" / "voix_reglage.json").exists()}}
+
+
+@app.post("/api/ecoute")
+def ecoute(d: dict, request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    return {"coupe": wake.ecouter(bool(d.get("on")))}
 
 
 @app.get("/api/mics")

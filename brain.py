@@ -677,7 +677,7 @@ def sans_lire(st):
     return bool(q) and a_lire(q[-1])
 
 
-ORDRE = re.compile(r"^(?:jarvis )?(?:s'il te plait |stp )?(?:ajoute|supprime|oublie|enleve|retire|annule|efface|mets?|programme|envoie|lance|ouvre|ferme|note|enregistre|active|desactive|regle|coupe|"
+ORDRE = re.compile(r"^(?:jarvis )?(?:s'il te plait |stp )?(?:(?:tu peux|peux-tu|tu pourrais|pourrais-tu) (?=\w+(?:er|ir|re)\b)|(?=\w))(?:ajouter|supprimer|oublier|enlever|retirer|annuler|effacer|mettre|programmer|envoyer|lancer|ouvrir|fermer|noter|enregistrer|activer|desactiver|regler|couper|eteindre|allumer|deplacer|decaler|modifier|changer|arreter|demarrer|ajoute|supprime|oublie|enleve|retire|annule|efface|mets?|programme|envoie|lance|ouvre|ferme|note|enregistre|active|desactive|regle|coupe|"
                    r"eteins|allume|cree|coche|retiens|memorise|deplace|decale|reporte|avance|repousse|modifie|change|range|telecharge|installe|arrete|demarre)\b")
 FAIT = re.compile(r"^\W*(?:c.est (?:fait|noté|enregistré|supprimé|ajouté)|fait|voilà|bien noté|supprimé|ajouté|terminé|décalé|déplacé|reporté|modifié|changé|repoussé|avancé|(?:le )?rappel (?:décalé|déplacé|reporté|modifié))\b", re.I)
 
@@ -707,7 +707,7 @@ AGI = re.compile(r"\b(?:enregistr|supprim|ajout|annul|programm|not|cré|lanc|act
 
 def pretend(st, text):
     """25/12 : « Supprime le rappel… » → « C'est fait. », sans aucun outil. L'IA annonce une action qu'elle n'a pas faite."""
-    if st.get("sub") or st.get("faits") or set(st.get("ran", [])) - {"recall", "web_search", "plus_d_outils"}:
+    if st.get("sub") or st.get("faits") or set(st.get("ran", [])) - READ_ONLY - {"plus_d_outils", "health_check", "disk_report", "find_files", "search_in_files", "memory_search", "creations_list", "devices_scan", "device_list"}:      # lire l'état du PC n'est pas agir (« micro coupé » après un simple diagnostic, 28/12)
         return False
     q = [m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str) and not m["content"].startswith("Tu n'as ")]
     q = _plain(re.sub(r"\[[^\]]*\]\s*", "", q[-1])).strip() if q else ""
