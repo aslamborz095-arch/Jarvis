@@ -7,9 +7,23 @@ def _connu():
     return creator.connu()
 
 
-def _date(x, connu):
-    """« 2019 - 2021 » : une année jamais dite devient [année]."""
-    return re.sub(r"\b(?:19|20)\d\d\b", lambda m: m.group(0) if m.group(0) in connu else "[année]", str(x or "").strip())[:40]
+def _date(x, connu, sujet):
+    """Une année n'est gardée que si l'utilisateur l'a dite dans la même phrase que ce poste ou ce diplôme (« Depuis 2020 » mis sur le mauvais emploi, 28/12)."""
+    from toolbox import _stems, plain
+    x = str(x or "").strip()[:40]
+    cle = set(_stems(sujet)) - {"agent", "depuis"}
+    phrases = [p for p in re.split(r"[\n;!?]|\.\s", plain(connu)) if cle & set(_stems(p))]
+    return x if all(any(a in p for p in phrases) for a in re.findall(r"\b(?:19|20)\d\d\b", x)) else ""
+
+
+def _nom(n, connu):
+    """Le nom complet doit avoir été dit ; sinon celui des signatures, jamais le nom du compte Windows."""
+    from toolbox import plain
+    import verif
+    if all(m in plain(connu).split() or m in plain(connu) for m in plain(n).split()):
+        return n
+    m = re.search(r"Signature : (\w+ \w+)", " ".join(x[1] for x in verif.MEMOS if isinstance(x[1], str)))
+    return m.group(1) if m and plain(n).split()[0] == plain(m.group(1)).split()[0] else "[Prénom et nom]"
 
 
 def controle(d):
@@ -25,15 +39,15 @@ def controle(d):
                 d[k] = [x.strip() for x in re.split(r"[;\n]", d[k]) if x.strip()] if k in ("competences", "langues") else []
     if not t(d.get("nom")) or not t(d.get("poste")):
         return "Il faut un nom et le poste visé."
-    ex = [{"p": _date(e.get("periode"), con) or "[dates]", "t": t(e.get("poste"), 90), "e": t(e.get("employeur"), 90), "l": [t(x, 170) for x in e.get("points") or [] if t(x)][:4]} for e in d.get("experiences") or [] if isinstance(e, dict) and t(e.get("poste"))][:6]
+    ex = [{"p": _date(e.get("periode"), con, f"{e.get('poste')} {e.get('employeur') or ''}") or "[dates]", "t": t(e.get("poste"), 90), "e": t(e.get("employeur"), 90), "l": [t(x, 170) for x in e.get("points") or [] if t(x)][:4]} for e in d.get("experiences") or [] if isinstance(e, dict) and t(e.get("poste"))][:6]
     if not ex:
         return "Il faut au moins une expérience. Demande-la à l'utilisateur."
-    fo = [{"p": _date(e.get("annee"), con), "t": t(e.get("titre"), 110), "e": t(e.get("detail"), 110)} for e in d.get("formations") or [] if isinstance(e, dict) and t(e.get("titre"))][:7]
+    fo = [{"p": _date(e.get("annee"), con, e.get("titre")), "t": t(e.get("titre"), 110), "e": t(e.get("detail"), 110)} for e in d.get("formations") or [] if isinstance(e, dict) and t(e.get("titre"))][:7]
     tel = t(d.get("telephone"), 24); mail = t(d.get("email"), 60)
     dit = lambda v: bool(v) and plain(v) in bas
     lg = [t(x, 50) for x in d.get("langues") or [] if t(x)]
     lg = [x if re.match(r"(?i)fran[çc]ais", x) or plain(re.split(r"[ :(,-]", x)[0]) in bas else "" for x in lg]
-    return {"nom": t(d["nom"], 60), "poste": t(d["poste"], 80), "ville": t(d.get("ville"), 50) if dit(t(d.get("ville"), 50)) else "[Ville]",
+    return {"nom": _nom(t(d["nom"], 60), con), "poste": t(d["poste"], 80), "ville": t(d.get("ville"), 50) if dit(t(d.get("ville"), 50)) else "[Ville]",
             "tel": tel if re.sub(r"\D", "", tel)[-9:] and re.sub(r"\D", "", tel)[-9:] in re.sub(r"\D", "", con) else "[Téléphone]", "mail": mail if mail and mail.lower() in con.lower() else "[E-mail]",
             "etat": t(d.get("nationalite"), 60) if dit(t(d.get("nationalite"), 60)) else "[Nationalité, permis de séjour]" if re.search(r"(?i)suisse|gen[èe]ve|vaud|valais|lausanne|sion", con[-1500:] + t(d["poste"])) else "",
             "profil": t(d.get("profil"), 420), "ex": ex, "fo": fo, "co": [t(x, 70) for x in d.get("competences") or [] if t(x)][:9], "lg": [x for x in lg if x] or ["Français"]}
@@ -74,7 +88,7 @@ def create_cv(nom: str, poste: str, experiences: list, profil: str = "", ville: 
 
 S = {"type": "string"}
 SPECS = [("create_cv", "Crée un CV d'une page, mise en page professionnelle, PDF affiché tout de suite. Seulement des faits connus de l'utilisateur (demande et souvenirs) : aucune date, langue, nationalité, coordonnée ni qualité inventée ; laisse vide ce qui manque. "
-          "Expériences de la plus récente à la plus ancienne, 2 à 4 points concrets chacune, verbes d'action. Le métier principal d'abord. Profil : deux phrases, sans adjectifs vagues. Suisse : style sobre, diplômes complets.",
+          "Expériences de la plus récente à la plus ancienne, 2 à 4 points concrets chacune, verbes d'action. Le métier principal d'abord. Profil : deux phrases, sans adjectifs vagues (rigoureux, motivé, expérimenté, dynamique). Suisse : style sobre, diplômes complets.",
           {"type": "object", "properties": {"nom": S, "poste": {"type": "string", "description": "Poste visé"}, "profil": S, "ville": S, "telephone": S, "email": S, "nationalite": S,
               "experiences": {"type": "array", "items": {"type": "object", "properties": {"periode": S, "poste": S, "employeur": S, "points": {"type": "array", "items": S}}, "required": ["poste", "points"]}},
               "formations": {"type": "array", "items": {"type": "object", "properties": {"annee": S, "titre": S, "detail": S}, "required": ["titre"]}}, "competences": {"type": "array", "items": S}, "langues": {"type": "array", "items": S}},

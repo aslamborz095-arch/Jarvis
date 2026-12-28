@@ -1639,8 +1639,8 @@ def test_cv_et_essais():
     try:
         v = cv.controle({"nom": "Jean <b>", "poste": "Agent de sécurité", "ville": "Tours", "telephone": "06 00 00 00 00", "email": "jean@exemple.fr", "nationalite": "Française", "langues": ["Français", "Allemand B2"],
                          "experiences": [{"periode": "2019 - 2026", "poste": "Agent de sûreté", "points": ["Rondes"]}], "formations": [{"annee": "2026", "titre": "SSIAP 1"}]})
-        assert v["tel"] == "[Téléphone]" and v["mail"] == "jean@exemple.fr" and v["etat"].startswith("[Nat") and v["lg"] == ["Français"] and v["ex"][0]["p"] == "[année] - 2026" and v["ville"] == "Tours", v
-        h = cv.page(v); assert "<b>," not in h and "Jean &lt;b&gt;" in h and "<mark>[Téléphone]</mark>" in h
+        assert v["tel"] == "[Téléphone]" and v["mail"] == "jean@exemple.fr" and v["etat"].startswith("[Nat") and v["lg"] == ["Français"] and v["ex"][0]["p"] == "[dates]" and v["fo"][0]["p"] == "2026" and cv._date("Depuis janvier 2026", cv._connu(), "Agent de sûreté") and v["nom"].startswith("[Pr") and v["ville"] == "Tours", v
+        h = cv.page(v); assert "<b>," not in h and "&lt;b&gt;" in cv.page({**v, "nom": "Jean <b>"}) and "<mark>[Téléphone]</mark>" in h
         assert creator.sans_contact("Appelez le 06 00 00 00 00 ou x@y.fr, jean@exemple.fr, 15") == "Appelez le [téléphone] ou [e-mail], jean@exemple.fr, 15"
     finally:
         tools.load_notes = vrai; creator.CONNU.t = ""

@@ -175,8 +175,9 @@ def reflect_async(user, reply, log, push=None):
             if idea and len(idea) > 10:
                 ideas = _read(IDEAS, [])
                 if _plain(idea) not in {_plain(i) for i in ideas}:
+                    recente = IDEAS.exists() and time.time() - IDEAS.stat().st_mtime < 72000      # une annonce par jour au plus
                     ideas.append(idea); _write(IDEAS, ideas[-30:])
-                    if push:
+                    if push and not recente:
                         push("idea", text=idea)
         except Exception:
             pass
