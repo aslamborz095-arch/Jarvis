@@ -1631,6 +1631,29 @@ def test_grand_modele_presse():
     assert "sans créer de fichier" in verif.memo("Fais un tableau des principales prises de lutte avec leur difficulté") and "sans créer de fichier" not in verif.memo("Fais un tableau Excel de mes dépenses")
 
 
+def test_cv_et_essais():
+    import cv, creator, brain, verif, instant, learning, tools
+    vrai = tools.load_notes
+    tools.load_notes = lambda: [{"note": "Vit à Tours. SSIAP 1 en 2026. Agent de sûreté depuis janvier 2026."}]
+    creator.CONNU.t = "Fais-moi un CV pour la Suisse, mon mail est jean@exemple.fr"
+    try:
+        v = cv.controle({"nom": "Jean <b>", "poste": "Agent de sécurité", "ville": "Tours", "telephone": "06 00 00 00 00", "email": "jean@exemple.fr", "nationalite": "Française", "langues": ["Français", "Allemand B2"],
+                         "experiences": [{"periode": "2019 - 2026", "poste": "Agent de sûreté", "points": ["Rondes"]}], "formations": [{"annee": "2026", "titre": "SSIAP 1"}]})
+        assert v["tel"] == "[Téléphone]" and v["mail"] == "jean@exemple.fr" and v["etat"].startswith("[Nat") and v["lg"] == ["Français"] and v["ex"][0]["p"] == "[année] - 2026" and v["ville"] == "Tours", v
+        h = cv.page(v); assert "<b>," not in h and "Jean &lt;b&gt;" in h and "<mark>[Téléphone]</mark>" in h
+        assert creator.sans_contact("Appelez le 06 00 00 00 00 ou x@y.fr, jean@exemple.fr, 15") == "Appelez le [téléphone] ou [e-mail], jean@exemple.fr, 15"
+    finally:
+        tools.load_notes = vrai; creator.CONNU.t = ""
+    assert "create_cv" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Fais-moi un CV"}])] and "create_cv" in verif.memo("Fais-moi un CV pour un poste d'agent") and "208" in instant.answer("Comment calculer ma fréquence cardiaque maximale ?")
+    appels, vrai, n = [], learning.archive, len(brain.HISTORY)
+    learning.archive = lambda *a: appels.append(a)
+    try:
+        r = brain.essai("Comment calculer ma fréquence cardiaque maximale ?")
+    finally:
+        learning.archive = vrai
+    assert "208" in r["reply"] and not appels and len(brain.HISTORY) == n
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

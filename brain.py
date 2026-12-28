@@ -429,6 +429,7 @@ GROUPS = {
     "semaine": (("planning", "emploi du temps", "semaine type", "ma semaine", "organise ma semaine", "programme de la semaine"), lambda n: n == "create_week_plan"),
     "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "fiches": (("fiche", "fiches", "flashcard", "memoriser", "apprendre par coeur", "revision", "reviser", "vocabulaire"), lambda n: n == "create_flashcards"),
+    "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
     "frise": (("frise", "chronologi", "timeline", "ligne du temps", "retrace", "etapes de m"), lambda n: n == "create_timeline"),
     "mentale": (("carte mentale", "mind map", "mindmap", "carte heuristique", "schema de mes idees"), lambda n: n == "create_mindmap"),
@@ -555,7 +556,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"create_cv", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -611,6 +612,11 @@ def _exec_outil(st, c):
     st.setdefault("ran", []).append(c["name"])
     if c["name"] == "plus_d_outils":
         return toolbox.more(str((c["args"] or {}).get("besoin", "")), tools.SPECS, st)
+    if c["name"] in CREE:
+        import creator
+        creator.CONNU.t = "\n".join(m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str))
+        if c["name"] == "create_document" and isinstance(c["args"], dict):
+            c["args"]["content"] = creator.sans_contact(str(c["args"].get("content", "")))
     st["dernier_outil"] = out = bouclier.filtre(c["name"], tools.execute(c["name"], c["args"]), st["log"])
     _cartes(c["name"], out)
     return out
@@ -848,7 +854,7 @@ TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 def fichier_cree(out):
     """« C:\\Users\\…\\x.docx. » → une phrase claire."""
     m = re.search(r"(?:créée?s?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
-    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma|Liste|Planning|Suivi|Fiches)", out):
+    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma|Liste|Planning|Suivi|Fiches|CV)", out):
         return None
     d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
     v = re.search(r"À compléter : .+", out)
@@ -917,8 +923,8 @@ def discret(t):
 
 def _brut(log, text):
     """Résultat d'outil rendu tel quel (sans le tri des phrases répétées, qui abîmerait une liste)."""
-    HISTORY.append({"role": "assistant", "content": discret(text)})
-    del HISTORY[:-60]
+    _garde({"role": "assistant", "content": discret(text)})
+    if getattr(_TLS, "essai", None) is None: del HISTORY[:-60]
     save_history()
     return {"reply": text, "log": log, "backend": "instant"}
 
@@ -1094,8 +1100,8 @@ def _finish(st, text):
         text = re.sub(r"\*\*|__|`+|^#+\s*", "", text, flags=re.M)
         text = re.sub(r"^\s*[-*•]\s+", "", text, flags=re.M)
         text = _dedupe(text)
-    HISTORY.append({"role": "assistant", "content": text})
-    del HISTORY[:-60]
+    _garde({"role": "assistant", "content": text})
+    if getattr(_TLS, "essai", None) is None: del HISTORY[:-60]
     save_history()
     return {"reply": text, "log": st["log"], "backend": st["backend"], **({"riche": riche} if "\n" in riche.strip() else {})}      # listes et tableaux gardés pour l'écran, pas pour la voix
 
@@ -1151,6 +1157,27 @@ def ask(message):
     return _avec_cartes(_ask, message)
 
 
+def essai(message):
+    """Question de contrôle : même réponse, mais rien n'est retenu. Les essais du 28/12 avaient créé de faux projets dans la mémoire."""
+    _TLS.essai = []
+    try:
+        return ask(message)
+    finally:
+        for d in _TLS.essai:
+            for i, x in enumerate(HISTORY):
+                if x is d:
+                    del HISTORY[i]
+                    break
+        _TLS.essai = None
+        save_history()
+
+
+def _garde(d):
+    HISTORY.append(d)
+    if getattr(_TLS, "essai", None) is not None:
+        _TLS.essai.append(d)
+
+
 def _ask(message):
     try:
         import fastpath
@@ -1158,9 +1185,9 @@ def _ask(message):
     except Exception:
         quick = None
     if quick:   # réponse instantanée, sans IA
-        HISTORY.append({"role": "user", "content": message})
-        HISTORY.append({"role": "assistant", "content": discret(quick)})
-        del HISTORY[:-60]
+        _garde({"role": "user", "content": message})
+        _garde({"role": "assistant", "content": discret(quick)})
+        if getattr(_TLS, "essai", None) is None: del HISTORY[:-60]
         save_history()
         return {"reply": quick, "log": ["réponse instantanée"], "backend": "instant"}
     conseil = False
@@ -1175,7 +1202,7 @@ def _ask(message):
     now = datetime.datetime.now()
     jour = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][now.weekday()]
     mine = {"role": "user", "content": f"[{jour} {now:%d/%m/%Y %H:%M}] {message}"}
-    HISTORY.append(mine)
+    _garde(mine)
     log, err = [], ""
     piege = bouclier.scan(message.split("[", 1)[1]) if re.search(r"\[(?:Document|Image) envoyée?,", message) else ""
     if piege:
@@ -1406,6 +1433,8 @@ def delegate(task: str, level: str = "simple", allowed=None, max_rounds=8):
 
 def learn(message, res):
     """Archive l'échange et lance l'analyse en arrière-plan (leçons, faits, idées de compétences)."""
+    if getattr(_TLS, "essai", None) is not None:
+        return
     try:
         import learning, wake
         r, l = discret(res.get("reply", "")), [discret(x) for x in res.get("log", [])]

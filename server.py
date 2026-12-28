@@ -93,6 +93,7 @@ def auth(t, req: Request = None):
 
 class Msg(BaseModel):
     message: str
+    essai: bool = False
 
 class Confirm(BaseModel):
     id: str
@@ -115,7 +116,7 @@ def home():
 @app.post("/api/chat")
 def chat(request: Request, m: Msg, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
-    return brain.ask(m.message)
+    return brain.essai(m.message) if m.essai else brain.ask(m.message)
 
 
 def _ndjson(work):

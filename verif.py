@@ -155,6 +155,10 @@ MEMOS += [
      "Écris le tableau directement dans la réponse, au format | colonne | colonne |, sans créer de fichier : 3 à 4 colonnes, 5 à 10 lignes, 8 mots au plus par cellule. Seulement des faits sûrs. Lutte : prises réelles (simple jambe, double jambe, arraché, tour de hanche, bras à la volée, ceinture arrière, souplesse, passage dessous), sans nom inventé."),
     (re.compile(r"\b(?:poeme|haiku|texte poetique)\b"),
      "Poème original : images concrètes et précises, un détail inattendu, vers courts, pas de clichés (astre argenté, manteau de velours, doux murmure), une chute. Ni rime forcée, ni explication."),
+    (re.compile(r"\b(?:cv|curriculum)\b(?!.*\b(?:conseils?|relis|corrige|avis|ameliore|erreurs?)\b)"),
+     "Appelle l'outil create_cv, jamais create_document. N'y mets que des faits connus ; ne demande rien avant : ce qui manque sera marqué à compléter."),
+    (re.compile(r"\b(?:tradui\w*|traduction|en allemand|en anglais)\b"),
+     "Traduction : terme de métier exact et courant, pas de mot composé inventé (agent de sécurité = Sicherheitsmitarbeiter, security officer ; agent de sûreté hospitalière = Sicherheitsmitarbeiter im Spital ; de nuit = im Nachtdienst). Phrase qu'un natif dirait."),
     (re.compile(r"(?=.*(?:^|\b)(?:comment|quels? (?:exercices?|signes?|etapes?|gestes?)|quelles? (?:etapes?|sont les)|que faire|resume(?:-moi| moi)? les etapes|etapes pour)\b)(?!.*\b(?:s'appelle|t'appelles?|comment tu|es-tu|vas-tu|ca va|dit-on|on dit|traduire|temps|age)\b)(?!.*\b(?:en une phrase|en bref|bref|court)\b)"),
      "Réponds en 4 à 6 points numérotés, un par ligne, chacun une phrase courte et concrète : gestes, durées, noms précis. Aucune généralité (« choisissez un nom percutant », « préparez vos fichiers »). "
      "Dis ce qui évite l'erreur la plus fréquente. N'écris un chiffre que s'il est certain : aucun gain, pourcentage ni quota inventé."),
@@ -201,8 +205,8 @@ MEMOS += [
     (re.compile(r"(?=.*\bpetg\b)"),
      "Repères PETG sur Bambu A1 : profil « Generic PETG » (ou celui de la marque) dans Bambu Studio ; buse 230 à 260 °C selon l'étiquette ; plateau PEI texturé vers 70 °C, propre ; filament bien sec, sinon fils et bulles ; "
      "réduire la vitesse et le débit volumétrique si la pièce est fragile ; laisser refroidir avant de décoller. Donne ces chiffres, en français correct."),
-    (re.compile(r"cout de la vie|(?:plus|moins) cher(?:e)? (?:a|en|que)"),
-     "Ne compare que des chiffres de même nature (même logement, même panier) et vérifie le calcul : si l'un est 2,4 fois l'autre, ce n'est pas « 60 % plus cher ». Donne loyer, courses et transport séparément, sinon dis ce qui manque."),
+    (re.compile(r"cout de la vie|\bcoute la vie\b|(?:plus|moins) cher(?:e)? (?:a|en|que)"),
+     "Ne compare que des chiffres de même nature (même logement, même panier) et vérifie le calcul : si l'un est 2,4 fois l'autre, ce n'est pas « 60 % plus cher ». Donne loyer, courses et transport séparément, sinon dis ce qui manque. Une seule monnaie, celle du pays. Total cohérent : il contient le loyer ; en Suisse, ajoute l'assurance maladie obligatoire et les impôts."),
     (re.compile(r"\b(?:sprawls?|single leg|double leg|takedown|amenee au sol|pont de lutteur|clinch)\b"),
      "Vocabulaire sûr. Sprawl : défense contre une saisie de jambes, on jette les jambes en arrière et on écrase les hanches sur l'adversaire. Single leg / double leg : saisie d'une ou deux jambes pour amener au sol. "
      "Clinch : corps à corps debout. Le texte doit être techniquement juste et concret."),

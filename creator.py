@@ -184,6 +184,21 @@ Faits connus sur l'utilisateur, à utiliser seulement s'ils servent la page :
 {f}"""
 
 
+CONNU = __import__("threading").local()      # rempli par brain avant chaque création : tout ce que l'utilisateur a vraiment dit
+
+
+def connu():
+    import tools
+    return getattr(CONNU, "t", "") + "\n" + "\n".join(x.get("note", "") for x in tools.load_notes())
+
+
+def sans_contact(txt):
+    """Téléphone ou e-mail jamais donné : repère (« 06 00 00 00 00 » et une adresse inventée sur une carte de visite, 28/12)."""
+    c = connu(); chiffres = re.sub(r"\D", "", c)
+    txt = re.sub(r"(?<![\w.])(?:\+33|\+41|0)[ .\u202f\xa0-]?[1-9](?:[ .\u202f\xa0-]?\d{2}){4}(?!\d)", lambda m: m.group(0) if re.sub(r"\D", "", m.group(0))[-9:] in chiffres else "[téléphone]", txt)
+    return re.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", lambda m: m.group(0) if m.group(0).lower() in c.lower() else "[e-mail]", txt)
+
+
 def _faits(demande=""):
     livre = "|roman" if re.search(r"roman|livre|auteur|[ée]crivain", demande, re.I) else ""      # ses romans n'ont rien à faire sur une page de coach
     import tools
@@ -198,7 +213,8 @@ def _faits(demande=""):
 
 
 def _sans_prix(html, brief):
-    """Un prix absent de la demande est une invention (« 75 € la séance » le 26/12)."""
+    """Un prix absent de la demande est une invention (« 75 € la séance » le 26/12). Même règle pour les coordonnées."""
+    html = sans_contact(html)
     ok = {re.sub(r"\D", "", x) for x in re.findall(r"\d[\d  .,]*", brief)}
     return re.sub(r"\d[\d\u202f\xa0 ]*(?:[.,]\d\d?)?(?=\s?(?:€|&euro;|euros?\b))", lambda m: m.group(0) if re.sub(r"\D", "", m.group(0)) in ok else "[tarif] ", html)
 

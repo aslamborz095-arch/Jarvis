@@ -94,7 +94,7 @@ def cool(err):
     elif s in (400, 404, 413, 422):
         dur, why = 120, "requête refusée"
     else:
-        dur, why = 300, "indisponible"
+        dur, why = 60 if err.pid == "gemini" else 300, "indisponible"      # Gemini surchargé revient vite ; 5 min sans lui = 5 min de réponses faibles
     COOL[err.pid] = (time.time() + dur, why)
 
 
@@ -270,7 +270,7 @@ def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
         return 200, "", r.headers, data["choices"][0]["message"]
     long_ = getattr(LONG, "on", False)
     court = not long_ and p["id"] == "gemini" and patience(p) == PATIENCE and MODEL_COOL.get(("gemini", model), 0) < time.time()
-    muette = 10 if court and model in GEMINI_FORT else 14 if court else 50 if long_ else MUETTE        # Gemini surchargé : 100 s perdues le 25/12 ; un autre modèle ou Groq prend le relais
+    muette = 10 if court and model in GEMINI_FORT else 14 if court else 50 if long_ else 18 if p["id"] == "openrouter" else MUETTE        # Gemini surchargé : 100 s perdues le 25/12 ; un autre modèle ou Groq prend le relais
     with _client().stream("POST", url, timeout=httpx_t(14 if court else 100 if long_ else patience(p)), headers=hdr, json={**body, "stream": True}) as r:
         if r.status_code != 200:
             r.read()
