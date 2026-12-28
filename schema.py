@@ -22,6 +22,9 @@ def controle(ets):
         suite = lambda v: not v or re.match(r"(?i)(?:la )?(?:suite|suivante?|étape suivante|continuer?)\W*$", v)
         if suite(oui) and suite(non) and (oui or non or t.endswith("?")):
             return f"La question « {t} » n'a qu'une issue : si_oui et si_non, l'un vaut « suite » (étape suivante), l'autre dit ce qu'on fait à la place."
+        if not suite(oui) and not suite(non) and e is ets[-1]:      # dernière question, deux vraies issues : la première devient l'étape finale
+            out += [(t if t.endswith("?") else t + " ?", "oui", non, False), (oui, "", "", False)]
+            continue
         if not suite(oui) and not suite(non):
             return f"La question « {t} » : une des deux réponses doit valoir « suite » et mener à l'étape suivante de la liste. Garde l'autre sur le côté."
         a, vers = (non, "oui") if suite(oui) else (oui, "non")      # deux issues nommées : l'IA inversait « continue_si » (28/12, « signes d'agression : oui → accueil normal »)

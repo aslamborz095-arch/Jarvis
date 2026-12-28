@@ -1474,6 +1474,23 @@ def test_schema():
     assert "Buée dans un phare" not in (instant.answer("Comment éteindre un feu avec de l'eau ?") or "")
 
 
+def test_liste():
+    import liste as l, brain, studio, instant, verif, schema, providers, pathlib
+    L = [{"titre": "papiers", "points": ["1. carte d'identité <b>", "- permis", "permis"]}, {"titre": "Bagages", "points": ["Chaussures"]}]
+    x = l.controle(L); assert x == [("Papiers", ["Carte d'identité <b>", "Permis"]), ("Bagages", ["Chaussures"])], x
+    assert "3 points" in l.controle(L[1:]) and "identité <b>" not in l.papier("T", x)
+    r = l.create_checklist("Essai de liste", L); p = pathlib.Path(r.split(" : ", 1)[1])
+    assert p.is_file() and "Essai de liste" in brain.fichier_cree(r) and "<b>" not in p.read_text(encoding="utf-8").split("const L=")[1][:200]
+    d = studio.essai(p.read_text(encoding="utf-8")); assert not d, d
+    assert "create_checklist" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Fais-moi une checklist pour partir une semaine en Suisse"}])]
+    assert "vignette" in verif.memo("Fais-moi une checklist pour partir une semaine en Suisse") and verif.conseil("Comment protéger mon vélo du vol ?") and not verif.conseil("Quelle heure est-il ?")
+    for q, m in (("Comment protéger ma moto du vol ?", "SRA"), ("Combien de temps garder mes fiches de paie ?", "retraite"), ("Comment réduire les secousses sur une vidéo filmée à moto ?", "mentonnière"),
+                 ("Quel échauffement avant une séance de lutte de 1 h ?", "15 minutes"), ("Comment nettoyer le casque de moto ?", "solvant")):
+        assert m in (instant.answer(q) or ""), q
+    z = schema.controle([{"texte": "Demander un devis"}, {"texte": "Moins cher que la voiture ?", "si_oui": "Réparer", "si_non": "Vendre"}])
+    assert z[1:] == [("Moins cher que la voiture ?", "oui", "Vendre", False), ("Réparer", "", "", False)], z
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

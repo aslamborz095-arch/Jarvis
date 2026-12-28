@@ -349,6 +349,8 @@ def call(p, messages, tools_spec, max_tokens=1200, on_delta=None, fort=False):
     models = [p["model"]] + [m for m in ALTS.get(p["id"], []) if m != p["model"]]
     if p["id"] == "gemini" and p["model"] in GEMINI_FORT + ALTS["gemini"]:
         models = (GEMINI_FORT if fort else []) + ALTS["gemini"]
+    if fort and p["id"] == "groq" and any(x["id"] != "groq" and COOL.get(x["id"], (0,))[0] < now for x in load()):
+        models = [m for m in models if m != "openai/gpt-oss-20b"]      # 28/12 : « harnais de frein » contre le vol ; un petit modèle ne donne pas de conseils si une autre IA est libre
     gone = dead(p["id"])
     models, seen404 = [m for m in models if m not in gone], any(m in gone for m in models)
     last, found, i = None, False, 0

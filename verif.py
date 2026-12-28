@@ -127,6 +127,11 @@ MEMOS += [
      "page auteur Amazon, exemplaires aux chroniqueurs contre un avis libre (jamais d'avis acheté ni échangé), couverture et résumé du genre, avertissement de contenu pour une dark romance, newsletter avec un chapitre bonus."),
     (re.compile(r"(?=.*\bscript\b)(?=.*\b(?:video|tiktok|reels?|short|youtube)\b)"),
      "Script vidéo : écris-le dans la réponse, prêt à tourner, sans fichier ni montage. Une ligne par plan : durée, ce qu'on voit, ce qu'on dit. Accroche dans les 2 premières secondes, phrases parlées de 12 mots au plus, total égal à la durée demandée, une seule demande à la fin."),
+    (re.compile(r"(?=.*\b(?:checklist|check-?list|liste|valise|affaires|preparer|prevoir|emporter)\b)(?=.*\b(?:suisse|geneve|lausanne|valais|zurich)\b)(?!.*\b(?:emploi|candidature|entretien|lettre)\b)"),
+     "Repères sûrs pour un séjour en Suisse depuis la France : carte d'identité ou passeport valide ; carte européenne d'assurance maladie (demande gratuite sur ameli, à l'avance) ; vignette autoroute 40 francs, électronique ou autocollante, à acheter avant l'autoroute ; "
+     "adaptateur de prise suisse (type J) ; forfait mobile à vérifier, la Suisse n'est pas toujours comprise dans l'itinérance ; francs suisses, carte acceptée presque partout ; l'hiver, pneus adaptés et chaînes en montagne ; carte grise, permis, attestation d'assurance ; phares allumés de jour ; alcool 0,5 g/l. Pas de péage, sauf tunnels particuliers."),
+    (re.compile(r"(?=.*\btitres?\b)(?=.*\b(?:roman|livre|tome|suite|histoire|nouvelle)\b)(?=.*\b(?:idees?|propose|trouve|donne|suggere|cherche)\b)"),
+     "Titres de roman : respecte le genre du livre (dark romance s'il s'agit de ses romans), le ton et la forme du premier titre. 1 à 4 mots, une tension ou une image précise, jamais de mots passe-partout (éternité, infini, destin, silence, reflets). Ajoute pour chacun une courte phrase : ce qu'il promet au lecteur. Donne exactement le nombre demandé."),
     (re.compile(r"(?=.*(?:^|\b)(?:comment|quels? (?:exercices?|signes?|etapes?|gestes?)|quelles? (?:etapes?|sont les)|que faire|resume(?:-moi| moi)? les etapes|etapes pour)\b)(?!.*\b(?:s'appelle|t'appelles?|comment tu|es-tu|vas-tu|ca va|dit-on|on dit|traduire|temps|age)\b)(?!.*\b(?:en une phrase|en bref|bref|court)\b)"),
      "Réponds en 4 à 6 points numérotés, un par ligne, chacun une phrase courte et concrète : gestes, durées, noms précis. Aucune généralité (« choisissez un nom percutant », « préparez vos fichiers »). "
      "Dis ce qui évite l'erreur la plus fréquente. N'écris un chiffre que s'il est certain : aucun gain, pourcentage ni quota inventé."),
@@ -178,6 +183,11 @@ MEMOS += [
     (re.compile(r"entretien (?:d'embauche|de recrutement)|question d'entretien|lettre de motivation|(?:recruteur|entretien).{0,60}(?:repondre|reponse|dire)"),
      "Écris le texte prêt à dire ou à envoyer, à la première personne, cinq à huit phrases, avec les vrais éléments connus de son parcours (métier, diplômes, sport). "
      "N'ajoute aucune expérience, aucun diplôme, aucun chiffre qu'il n'a pas donné. Pas de généralités. La limite de trois phrases ne s'applique pas ici.")]
+
+
+def conseil(message):
+    """Conseil pratique (« comment… », idées, liste) : l'IA la plus juste plutôt que la plus rapide."""
+    return bool(memo(message)) and len(message) > 18
 
 
 def memo(message):

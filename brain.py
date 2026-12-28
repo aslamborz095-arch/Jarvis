@@ -227,7 +227,7 @@ def level(message):
     return "simple"
 
 
-def chain(lvl="complex"):
+def chain(lvl="complex", patient=False):
     """Ordre d'essai selon le niveau : simple → IA rapides/économes d'abord ; complexe → les plus puissantes d'abord.
     Si une IA n'a plus de quota, on passe à la suivante ; le cerveau local en dernier."""
     out = []
@@ -249,7 +249,7 @@ def chain(lvl="complex"):
         out.append("ollama")
     try:
         import metrics
-        out = metrics.rank_brains(out)   # les IA qui échouent souvent passent en fin de cascade
+        out = metrics.rank_brains(out, 20000 if patient else None)   # les IA qui échouent souvent passent en fin de cascade
     except Exception:
         pass
     return out
@@ -425,6 +425,7 @@ GROUPS = {
     "creation": (("document", "word", "pdf", "excel", "powerpoint", "diaporama", "presentation", "rapport", "fiche", "cv",
                   "lettre", "devis", "facture", "planning", "programme", "tableau", "cree un fichier", "fais-moi un", "redige"),
                  lambda n: n in ("create_document", "document_edit")),
+    "liste": (("checklist", "check-list", "check list", "liste a cocher", "liste de controle", "cases a cocher", "liste de verification", "liste de depart", "valise"), lambda n: n == "create_checklist"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
     "frise": (("frise", "chronologi", "timeline", "ligne du temps", "retrace", "etapes de m"), lambda n: n == "create_timeline"),
     "mentale": (("carte mentale", "mind map", "mindmap", "carte heuristique", "schema de mes idees"), lambda n: n == "create_mindmap"),
@@ -544,7 +545,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -828,7 +829,7 @@ TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 def fichier_cree(out):
     """« C:\\Users\\…\\x.docx. » → une phrase claire."""
     m = re.search(r"(?:créée?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
-    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma)", out):
+    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma|Liste)", out):
         return None
     d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
     v = re.search(r"À compléter : .+", out)
@@ -1143,7 +1144,12 @@ def _ask(message):
         del HISTORY[:-60]
         save_history()
         return {"reply": quick, "log": ["réponse instantanée"], "backend": "instant"}
-    order = chain(level(message))
+    conseil = False
+    try:
+        conseil = __import__("verif").conseil(message)
+    except Exception:
+        pass
+    order = chain("complex", True) if conseil else chain(level(message))
     if not order:
         return {"reply": "Mon cerveau local démarre encore. Réessayez dans une minute, monsieur.",
                 "backend": None, "log": []}
@@ -1241,7 +1247,7 @@ def _ask(message):
         msgs[-1]["content"] += memo
         relais(msgs, faits, backend)
         st = {"backend": backend, "messages": msgs, "queue": [], "results": [], "steps": 0, "log": log, "faits": faits,
-              "fort": src is not None or bool(doux) or level(message) == "complex"}
+              "fort": src is not None or bool(doux) or conseil or level(message) == "complex"}
         if backend == "ollama" and _NET[1]:
             st["until"] = __import__("time").time() + LOCAL_MAX
         emit({"t": "reset"})   # nouvelle IA : on efface un éventuel texte partiel de la précédente

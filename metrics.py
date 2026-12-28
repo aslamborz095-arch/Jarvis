@@ -76,14 +76,14 @@ def rate(kind, name):
 LENT, OUBLI = 12000, 600      # ms ; secondes : une IA reléguée n'est plus essayée, donc jamais réhabilitée sans oubli
 
 
-def rank_brains(order):
+def rank_brains(order, limite=None):
     """Garde l'ordre voulu, mais relègue les IA lentes, puis celles qui échouent souvent (avant le local). Oublié au bout de 30 min.
     25/12 : Groq (1 s) écarté pour ses quotas de la veille ; toutes les réponses venaient de Gemini, en 23 à 115 s."""
     head = [b for b in order if b != "ollama"]
     vu = {b: M["brains"].get(b, {}) for b in head}
     neuf = {b: time.time() - vu[b].get("quand", 0) < OUBLI for b in head}
     bad = [b for b in head if neuf[b] and (rate("brains", b) or 1) < 0.6]
-    lent = [b for b in head if neuf[b] and b not in bad and len(vu[b].get("ms_recent", [])) >= 2 and sum(vu[b]["ms_recent"][-2:]) / 2 > LENT]
+    lent = [b for b in head if neuf[b] and b not in bad and len(vu[b].get("ms_recent", [])) >= 2 and sum(vu[b]["ms_recent"][-2:]) / 2 > (limite or LENT)]
     return [b for b in head if b not in bad + lent] + lent + bad + [b for b in order if b == "ollama"]
 
 
