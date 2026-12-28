@@ -1675,6 +1675,29 @@ def test_contraste_visuel():
         tools.load_notes = vrai
 
 
+def test_cartes_et_invitations():
+    import carte, brain, instant, verif, pratique, studio, re
+    vus = []
+    vrai, carte.create_card = carte.create_card, lambda *a: vus.append(a) or "Visuel créé : C:\\x\\Documents\\Jarvis\\Visuels\\a.png"
+    try:
+        for q in ("Fais une carte d'anniversaire pour ma mère", "Crée une invitation pour l'anniversaire de ma mère", "Crée une invitation d'anniversaire pour Paul le 3 février à 19h30", "Prépare une carte de vœux"):
+            assert instant.answer(q), q
+        assert vus[0][1:3] == ("carte", "maman") and vus[1][1:3] == ("invitation", "ma mère") and vus[2][2] == "Paul" and vus[2][5:7] == ("Le 3 février", "19 h 30"), vus
+        for q in ("Crée une carte de visite pour mon activité de coach", "Fais une carte mentale sur la lutte", "Crée une invitation pour l'anniversaire de ma mère samedi chez mon oncle avec un thème cinéma"):
+            assert not carte.direct(q), q
+    finally:
+        carte.create_card = vrai
+    if studio.navigateur():
+        r = carte.create_card("anniversaire", "invitation", "Zoé"); assert "À compléter : date, heure, lieu" in r and studio.cartes(r), r
+    st = {"messages": [{"role": "user", "content": "Crée une invitation pour mon frère"}]}
+    assert "Refusé" in brain.invented(st, {"name": "remember", "args": {"note": "x"}}) and not brain.invented({"messages": [{"role": "user", "content": "Retiens que j'aime le thé"}]}, {"name": "remember", "args": {"note": "x"}})
+    assert "create_card" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Une carte pour l'anniversaire de Zoé, avec un mot drôle"}])]
+    assert verif.signe("Selon le site officiel, un mois.", [("logio.fr", "http://logio.fr", "x")]).startswith("Un mois") and "site officiel" in verif.signe("Selon le site officiel, un mois.", [("service-public.gouv.fr", "http://a", "x")])
+    tags = re.search(r"tags : (.+?)\.", pratique.RELU["etsy_seo"])[1].split(", "); assert len(tags) == 13 and max(map(len, tags)) <= 20, tags
+    for q, m in (("Un patient refuse de quitter les urgences après sa sortie, je fais quoi ?", "administrateur de garde"), ("Explique-moi la différence entre lutte libre et gréco-romaine", "tombé"), ("Donne-moi un programme de reprise de course à pied sur 4 semaines", "Semaine 4"), ("Comment améliorer le référencement de mes planners sur Etsy ?", "13 tags")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

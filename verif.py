@@ -183,6 +183,8 @@ MEMOS += [
      "En Suisse, appelle rent_search. Ne donne jamais un nombre d'annonces ni une annonce que tu n'as pas lue : sinon, donne seulement les sites où chercher."),
     (re.compile(r"\b(?:seance|entrainement|circuit|renforcement|echauffement)\b"),
      "Termine à la fin de la séance : ne propose ni rappel ni pause écran. Durées et séries doivent remplir la durée demandée ; compte-les."),
+    (re.compile(r"\b(?:postuler|candidature|lettre de motivation)\b"),
+     "Candidature : 110 à 150 mots, trois paragraphes courts. Aucune durée d'expérience inventée : jamais « plusieurs années », écris [depuis quand] si la date n'est pas connue. Ne parle ni de CDI, ni d'annonce précise, ni de projet d'installation s'il ne l'a pas demandé. Un fait concret de terrain plutôt que des qualités. Termine par une disponibilité pour un entretien. Suisse : ajoute [nationalité ou permis de séjour]."),
     (re.compile(r"(?=.*\b(?:ecris|redige|prepare|fais)\b)(?=.*\b(?:e-?mail|mail|sms|message)\b)"),
      "Écris le texte complet directement dans ta réponse, prêt à copier (objet compris pour un mail), sans créer de document et sans l'envoyer. Signature : Aslambek Khankarov. Repères entre crochets pour ce que tu ignores ; aucun fait inventé."),
     (re.compile(r"(?=.*\bquestions?\b)(?=.*\bentretien\b)(?=.*\b(?:poser\w*|pose|posent|attendre|preparer)\b)"),
@@ -421,6 +423,8 @@ def signe(reply, src):
         reply = re.sub(rf"\s*[(\[]?(?<![/\w.]){re.escape(h)}(?![/\w])[)\]]?(?=\s|[.,;)]|$)", "", reply)
     reply = re.sub(r"(?i)\A\W*(?:extraits? relus?|r[èe]gle relue[^:\n]{0,40})\s*:\s*", "", reply)
     reply = re.sub(r"\s*\((?:le )?site officiel\b[^)\n]{0,40}\)?|(?<=[.!?)])\s+[Ll]e site officiel\.?(?=\s|$)", "", reply)
+    if src and not any(re.search(r"\.gouv\.fr$|service-public|legifrance|(?:^|\.)(?:admin|ch|ge|vd|vs|ne|fr|ju|lausanne|geneve)\.ch$|ameli\.fr|urssaf|inrs\.fr|europa\.eu|sante\.fr", x[0]) for x in src):      # « Selon le site officiel » avec un blog pour source (28/12)
+        reply = re.sub(r"(?i)\b(?:selon|d['’]après) (?:le|les) sites? officiels?\s*,?\s*", "", reply)
     reply = reply[:1].upper() + reply[1:]
     reply = re.sub(r"\s+([.,])", r"\1", reply)
     reste = [p for p in re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý])", reply) if not re.search(r"extraits?\b.{0,25}(?:fournis?|joints?|lus?|ci-dessus|donn[ée]s?|transmis)|(?:les|ces|des) extraits", p, re.I)]

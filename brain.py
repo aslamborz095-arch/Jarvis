@@ -429,6 +429,7 @@ GROUPS = {
     "semaine": (("planning", "emploi du temps", "semaine type", "ma semaine", "organise ma semaine", "programme de la semaine"), lambda n: n == "create_week_plan"),
     "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "fiches": (("fiche", "fiches", "flashcard", "memoriser", "apprendre par coeur", "revision", "reviser", "vocabulaire"), lambda n: n == "create_flashcards"),
+    "cartes": (("invitation", "carte d'anniversaire", "carte de voeux", "anniversaire", "faire-part", "carte pour", "carte de remerciement"), lambda n: n == "create_card"),
     "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
     "frise": (("frise", "chronologi", "timeline", "ligne du temps", "retrace", "etapes de m"), lambda n: n == "create_timeline"),
@@ -504,6 +505,12 @@ def invented(st, c):
         faux = [l for l in ls if f"{l['prix']:g}" not in dit] if isinstance(ls, list) else []
         if faux:
             return f"Refusé : le prix {faux[0]['prix']:g} € n'a pas été donné par l'utilisateur. Demande-lui le prix unitaire."
+    if c["name"] == "remember":      # « crée une invitation » → l'IA notait la demande au lieu de la faire, et répondait « Mémorisé » (28/12)
+        dit = _plain(re.sub(r"^\[[^\]]*\] ?", "", next((str(m.get("content") or "") for m in reversed(st["messages"]) if m.get("role") == "user"), "")).split("\n[")[0])
+        if re.match(r"(?:peux-tu |tu peux )?(?:me )?(?:fais|cree|ecris|redige|prepare|genere|dessine|compare|explique|resume)\b", dit) and not re.search(r"\b(?:retiens|souviens|memorise|note|rappelle|n'oublie)\b", dit):
+            return "Refusé : ce n'est pas une information à retenir, c'est une demande. Fais ce qui est demandé avec l'outil de création adapté."
+        if getattr(_TLS, "essai", None) is not None:
+            return "Mémorisé."
     if c["name"] == "open_target":      # « fais-moi des fiches » → l'IA ouvrait le dossier Téléchargements (28/12)
         dit = _plain(re.sub(r"^\[[^\]]*\] ?", "", next((str(m.get("content") or "") for m in reversed(st["messages"]) if m.get("role") == "user"), "")).split("\n[")[0])
         if re.match(r"(?:peux-tu |tu peux )?(?:me )?(?:fais|cree|ecris|redige|prepare|genere|compare|explique|resume)\b", dit) and not re.search(r"\b(?:ouvr\w*|lance\w*|montre\w*|affiche\w*|demarre\w*|dossier|site|puis|appli\w*)\b", dit):
@@ -556,7 +563,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_cv", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 

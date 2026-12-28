@@ -205,35 +205,27 @@ function line(text, cls = "") {
   while ($("feed").children.length > 40) $("feed").firstChild.remove();
   $("feed").scrollTop = 1e9;
 }
-function suggestCard(e) {
-  const el = document.createElement("div");
-  el.className = "line log evolve"; el.dataset.who = "ANTICIPATION";
-  el.textContent = "🎯 Je peux m'en charger : " + e.text + (e.why ? " (" + e.why + ") " : " ");
-  for (const [lab, ok] of [["LANCER", true], ["IGNORER", false]]) {
-    const b = document.createElement("button"); b.textContent = lab; b.className = "evo-btn";
+function choix(titre, texte, detail, boutons, envoyer) {      // proposition avec deux boutons : texte, raison, action
+  const el = document.createElement("div"), p = (t, c) => { const n = document.createElement("p"); n.textContent = t; n.className = c; el.appendChild(n); return n; };
+  el.className = "line choix"; el.dataset.who = titre;
+  p(titre, "quoi"); p(texte, "texte"); if (detail) p(detail, "detail");
+  const bas = document.createElement("div"); bas.className = "actions"; el.appendChild(bas);
+  boutons.forEach(([lab, ok]) => {
+    const b = document.createElement("button"); b.textContent = lab; b.className = ok ? "oui" : "non";
     b.onclick = async () => {
-      el.querySelectorAll("button").forEach(x => x.remove());
-      try { const r = await api("/api/suggest", { method: "POST", body: JSON.stringify({ key: e.key, approve: ok }) }); el.append(" → " + r.reply); }
-      catch { el.append(" → échec"); }
+      if (!ok) { el.remove(); envoyer(false).catch(() => {}); return; }
+      bas.textContent = "En cours…";
+      try { bas.textContent = (await envoyer(true)).reply; } catch { bas.textContent = "Échec. Réessayez plus tard."; }
     };
-    el.appendChild(b);
-  }
+    bas.appendChild(b);
+  });
   $("feed").appendChild(el); $("feed").scrollTop = 1e9;
 }
+function suggestCard(e) {
+  choix("Proposition", e.text, e.why, [["Lancer", true], ["Ignorer", false]], (ok) => api("/api/suggest", { method: "POST", body: JSON.stringify({ key: e.key, approve: ok }) }));
+}
 function evolveCard(e) {
-  const el = document.createElement("div");
-  el.className = "line log evolve"; el.dataset.who = "ÉVOLUTION";
-  el.textContent = "🧬 Amélioration testée et prête : " + e.text + " ";
-  for (const [lab, ok] of [["ACTIVER", true], ["ÉCARTER", false]]) {
-    const b = document.createElement("button"); b.textContent = lab; b.className = "evo-btn";
-    b.onclick = async () => {
-      el.querySelectorAll("button").forEach(x => x.remove());
-      try { const r = await api("/api/evolution/apply", { method: "POST", body: JSON.stringify({ name: e.name, approve: ok }) }); el.append(" → " + r.reply); }
-      catch { el.append(" → échec"); }
-    };
-    el.appendChild(b);
-  }
-  $("feed").appendChild(el); $("feed").scrollTop = 1e9;
+  choix("Amélioration testée", e.text, "", [["Activer", true], ["Écarter", false]], (ok) => api("/api/evolution/apply", { method: "POST", body: JSON.stringify({ name: e.name, approve: ok }) }));
 }
 const LABELS = { listening: "J'ÉCOUTE", thinking: "ANALYSE", speaking: "RÉPONSE", "": "EN VEILLE" };
 function setState(s, label) {
@@ -396,7 +388,7 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+  python_run: "CALCUL", create_document: "DOCUMENT", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
   if (form) form.append("live", "1");
@@ -694,17 +686,17 @@ async function pollEvents() {
       }
       if (e.type === "user") { line(e.text, "user"); lastWake = lastAsked = e.text; window.Scene?.fermer(); }
       if (e.type === "reply" || e.type === "confirm") handle(e.res, false);
-      if (e.type === "reminder") { line("⏰ Rappel : " + e.text); typeOut("⏰ " + e.text); }
+      if (e.type === "reminder") { line("Rappel : " + e.text); typeOut("" + e.text); }
       if (e.type === "evolve") evolveCard(e);
       if (e.type === "suggest") suggestCard(e);
-      if (e.type === "health") line("🩺 " + e.text, "log");
-      if (e.type === "bilan") { line("📋 Bilan du jour : " + e.text, "log"); typeOut("📋 " + e.text); }
-      if (e.type === "mission") { line("🎯 " + e.text, "log"); typeOut("🎯 " + e.text); }
+      if (e.type === "health") line("" + e.text, "log");
+      if (e.type === "bilan") { line("Bilan du jour : " + e.text, "log"); typeOut("" + e.text); }
+      if (e.type === "mission") { line("" + e.text, "log"); typeOut("" + e.text); }
       if (e.text && !VUS.has(e.type)) {      // colis, annonces, échéances, image prête… : ces alertes n'arrivaient jamais à l'écran
         line(e.text, "avis"); typeOut(e.text);
         if (e.carte) window.Scene?.carte(e.carte);
       }
-      if (e.type === "idea") line("💡 Idée de nouvelle compétence : " + e.text + " — dites « crée cette compétence » pour que je l'apprenne.", "log");
+      if (e.type === "idea") line("Idée de compétence : " + e.text + ". Dites « crée cette compétence ».", "log");
     }
   } catch {}
 }
