@@ -552,7 +552,7 @@ def creations_list():
 
 S = {"type": "string"}
 SPECS = [
-    ("create_app", "Crée une vraie application interactive (jeu, outil, calculateur, suivi, minuteur, quiz, tableau de bord, simulateur, carte mentale, frise, graphique interactif…) qui garde ses données, "
+    ("create_app", "Crée une vraie application interactive (jeu, outil, calculateur, suivi, minuteur, quiz, tableau de bord, simulateur, graphique interactif…) qui garde ses données, "
      "ouverte et testée avant livraison. brief = tout ce que l'utilisateur a demandé, en détail. Pour une page de présentation : create_webpage.",
      {"type": "object", "properties": {"name": S, "brief": S}, "required": ["name", "brief"]}),
     ("creation_edit", "Modifie une page, une appli ou un visuel (affiche, logo…) déjà créé (couleur, texte, fonction en plus, correction) sans la refaire. name vide = la dernière.",

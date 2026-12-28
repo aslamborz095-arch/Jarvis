@@ -1446,6 +1446,21 @@ def test_frise_et_applis():
     assert verif.signe("Extrait relu : buse à 240 °C. le site officiel.", [("a.fr", "https://a.fr/x", "buse 240")]).startswith("Buse à 240 °C.\nSource")
 
 
+def test_schema():
+    import schema as s, graphique as g, brain, studio, instant, pathlib
+    E = [{"texte": "Garder ses distances <b>"}, {"texte": "La personne est armée", "continue_si": "non", "autrement": "appeler le 17", "reprend": True}, {"texte": "Noter les faits"}]
+    x = s.controle(E); assert x[1] == ("La personne est armée ?", "non", "Appeler le 17", True) and x[0][1] == ""
+    assert "issue" in s.controle([E[0], {"texte": "Armé ?"}, E[2]]) and "finale" in s.controle([E[0], E[2], E[1]]) and "3 à 16" in s.controle(E[:2])
+    w, h, p = s.page("T", x, g.CLAIR); assert "<b>Oui</b></div><div class=a>Appeler le 17" in p and "distances <b>" not in p and w > 700
+    r = s.create_flowchart("Essai", E)
+    if r.startswith("Schéma créé"):
+        assert studio.carte(pathlib.Path(r.split(" : ", 1)[1]))["page"] and "Essai" in brain.fichier_cree(r)
+    assert "create_flowchart" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Fais un schéma de la conduite à tenir face à un colis suspect"}])]
+    assert "226-1" in instant.answer("Est-ce que je peux filmer un patient agressif avec mon téléphone ?") and "46 €" in instant.answer("Comment fixer mes tarifs de coaching à domicile ?")
+    assert "voile léger" in instant.answer("Comment enlever de la buée dans les phares de ma voiture ?").lower()
+    assert "Buée dans un phare" not in (instant.answer("Comment éteindre un feu avec de l'eau ?") or "")
+
+
 def test_carte_mentale():
     import re
     import mentale as m, graphique as g, brain, studio, pathlib
