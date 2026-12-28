@@ -1772,6 +1772,38 @@ def test_contrat_emploi_coupure():
     assert "<style id=sombre>" in cv.page({"nom": "A", "poste": "B", "ville": "", "tel": "", "mail": "", "etat": "", "profil": "", "ex": [], "fo": [], "co": [], "lg": ["Français"], "sp": []}, True)
 
 
+def test_papiers():
+    import papiers, creator, docmaker, instant, pratique, brain, studio
+    for n, m in ((40, "quarante"), (71, "soixante et onze"), (80, "quatre-vingts"), (95, "quatre-vingt-quinze"), (100, "cent"), (200, "deux cents"), (230, "deux cent trente"), (1999, "mille neuf cent quatre-vingt-dix-neuf"), (81, "quatre-vingt-un"), (21, "vingt et un")):
+        assert papiers.lettres(n) == m, (n, papiers.lettres(n))
+    vus = []; vrai = papiers.create_receipt; papiers.create_receipt = lambda *a: vus.append(a) or "Reçu créé : C:\\x\\Documents\\Jarvis\\a.pdf"
+    try:
+        assert instant.answer("Fais-moi un reçu de 40 euros pour une séance de coaching payée en espèces")
+        assert instant.answer("Fais un reçu de 120 € pour trois séances de lutte à Paul Martin par virement")
+    finally:
+        papiers.create_receipt = vrai
+    assert vus[0] == ("40", "Une séance de coaching", "", "En espèces") and vus[1] == ("120", "Trois séances de lutte", "Paul Martin", "Par virement"), vus
+    if studio.navigateur():
+        r = papiers.create_receipt(40, "Séance", "Zoé", "En espèces"); assert studio.cartes(r)[0]["titre"].startswith("Reçu de 40,00 €"), r
+    doc = []; vrai = docmaker.create_document; docmaker.create_document = lambda *a: doc.append(a) or "Document créé : C:\\x\\Documents\\Jarvis\\r.docx"
+    creator.CONNU.t = "Rédige un rapport : à 22h10 un homme filmait l'infirmière"
+    try:
+        papiers.create_incident_report("Agression verbale", faits=["À 22 h 10, j'ai vu un homme filmer.", "À 22 h 25, il est parti."])
+        assert "22 h 10" in doc[0][1] and "[heure], il est parti" in doc[0][1] and "[date]" in doc[0][1], doc[0][1]
+        assert instant.answer("Fais un rapport d'incident")
+    finally:
+        docmaker.create_document = vrai; creator.CONNU.t = ""
+    vrai = pratique.fuel_prices; pratique.fuel_prices = lambda *a: "SP95-E10 le moins cher :\n- 1,800 € : 1 Rue X, Tours (relevé du 28/12)\n- 1,900 € : 2 Rue Y, Tours (relevé du 28/12)\nSource"
+    try:
+        r = instant.answer("Combien coûte un plein pour ma Hyundai Coupé ?")
+    finally:
+        pratique.fuel_prices = vrai
+    assert "99 à 104 €" in r and "1,800 à 1,900 €" in r and "1 Rue X" in r, r
+    for q, m in (("Un visiteur filme et insulte une infirmière, comment je rédige mon rapport ?", "guillemets"), ("Comment savoir si une offre d'emploi en Suisse est une arnaque ?", "zefix"), ("Quelle différence entre le permis de travail et le permis de séjour suisse ?", "14 jours"),
+                 ("Quel est le meilleur moment pour publier mon livre sur Amazon ?", "précommande"), ("Comment éviter les crampes au mollet pendant un combat ?", "orteils"), ("Comment enlever une rayure légère sur la carrosserie ?", "ongle")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

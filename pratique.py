@@ -54,6 +54,24 @@ def fuel_prices(carburant_voulu: str = "sp98", ville: str = ""):
     return f"{CARB[k]} le moins cher à moins de 10 km de {nom} :\n" + "\n".join(ls) + "\nSource : prix-carburants.gouv.fr"
 
 
+RESERVOIR = {"coupe": ("Hyundai Coupé", 55, 10.5), "polo": ("Polo", 45, 6.5), "moto": ("450SR", 14, 4)}
+
+
+def plein(q):
+    """Réservoir × prix relevé le jour même autour de chez lui ; l'IA mettait 17 s et prenait un prix national."""
+    k = "polo" if "polo" in q else "moto" if re.search(r"moto|450|cfmoto", q) else "coupe" if re.search(r"coupe|hyundai", q) else ""
+    if not k:
+        return None
+    nom, l, conso = RESERVOIR[k]
+    r = fuel_prices("e10")
+    p = [float(x.replace(",", ".")) for x in re.findall(r"- (\d,\d{3}) €", r)]
+    if not p:
+        return None
+    f = lambda x: f"{x:.0f}"
+    return (f"Plein de votre {nom} : {f(l * p[0])} à {f(l * p[-1])} €, pour {l} litres environ.\nPrix du SP95-E10 relevé autour de vous : {p[0]:.3f} à {p[-1]:.3f} € le litre.".replace(".", ",", 0).replace(f"{p[0]:.3f}", f"{p[0]:.3f}".replace(".", ",")).replace(f"{p[-1]:.3f}", f"{p[-1]:.3f}".replace(".", ","))
+            + f"\nAutonomie : autour de {round(l / conso * 100, -1):.0f} km en usage mixte.\nStation la moins chère : {r.splitlines()[1].split(' : ', 1)[1].split(' (')[0]}.")
+
+
 # ---------- Cinéma ----------
 def lire_allocine(page, jour):
     """{film: [(heure, version)]} pour ce jour seulement : la page mêle les séances des jours suivants."""
@@ -353,6 +371,18 @@ RELU = {
     "triangle_feu": "Le triangle du feu : trois éléments, il en manque un, pas de feu.\n- Combustible : ce qui brûle (bois, essence, gaz).\n- Comburant : l'oxygène de l'air.\n- Énergie d'activation : la chaleur, une étincelle, une flamme.\n\nÉteindre, c'est retirer un côté :\n- Refroidir (eau) : on enlève la chaleur.\n- Étouffer (couverture, CO2, couvercle) : on enlève l'oxygène.\n- Isoler ou couper (vanne de gaz, déblayer) : on enlève le combustible.\n\n"
                     "Classes de feu : A solides, B liquides, C gaz, D métaux, F huiles de cuisson.\nÀ retenir : jamais d'eau sur une huile en feu ; CO2 près d'un appareil électrique ; feu de gaz, fermez la vanne avant tout.\nPiège d'examen : on parle aussi de tétraèdre du feu, avec la réaction en chaîne (radicaux libres) comme quatrième élément.\n\nDites « fiches de révision SSIAP » pour vous tester.",
     "vacances_clients": "À copier :\n\n« Bonjour, petite info : je suis en congés la semaine prochaine, du [date] au [date]. Pas de séance ces jours-là. Je reprends le [date] : dites-moi quel créneau vous va, je vous le réserve. D'ici là, gardez deux séances légères et beaucoup de marche. À très vite ! »\n\nEnvoyez-le aujourd'hui, puis un rappel la veille du départ. Forfait en cours : ajoutez « Votre forfait est prolongé d'une semaine. »",
+    "rapport_methode": "Rapport d'incident, visiteur qui filme et insulte :\n1. En-tête : date, heure exacte, lieu précis, votre nom et votre fonction.\n2. Faits dans l'ordre, une ligne par heure : « 22 h 10 : j'ai vu un homme filmer l'infirmière avec son téléphone. »\n3. Paroles exactes, entre guillemets, même grossières. Jamais « il a été insultant » seul.\n4. Vos mots et vos gestes : demande d'arrêter, rappel du droit à l'image, renfort appelé.\n"
+                       "5. Personnes : description, tenue, identité si connue. Soignante : fonction et initiales.\n6. Témoins, numéro de caméra et créneau à conserver.\n7. Suites : cadre prévenu, police, plainte de l'infirmière (l'hôpital peut l'accompagner).\n\nPas d'avis ni de diagnostic : « il titubait et sentait l'alcool », pas « il était ivre ». Écrivez avant la fin du poste.\n\nRacontez-moi ce qui s'est passé avec les heures : je rédige le rapport en Word.",
+    "arnaque_emploi": "Offre d'emploi suisse, vérifiez dans l'ordre :\n1. Entreprise : registre officiel zefix.ch. Nom, adresse et activité doivent correspondre.\n2. Adresse mail : domaine de l'entreprise, pas Gmail ni un nom presque identique.\n3. Argent : frais de dossier, de permis, de logement ou de formation à avancer = arnaque.\n4. Documents : ni passeport, ni coordonnées bancaires avant un vrai entretien et un contrat.\n5. Salaire trop beau, embauche sans entretien, échanges seulement sur WhatsApp : arrêtez.\n6. Appelez le numéro du site officiel, pas celui de l'annonce.\n\n"
+                      "Sécurité : l'employeur doit être une entreprise autorisée dans le canton, demandez-lui le numéro d'autorisation.\nDéjà payé ou envoyé vos papiers : banque tout de suite, plainte, et 17Cyber.",
+    "permis_suisse": "En Suisse, c'est le plus souvent un seul document : le permis de séjour indique aussi le droit de travailler.\n\nCitoyen de l'Union européenne :\n- Contrat en main, vous vous annoncez à la commune dans les 14 jours après l'arrivée, avant le premier jour de travail.\n- Permis L : contrat de moins d'un an. Permis B : un an ou plus.\n- Permis G : vous travaillez en Suisse et habitez en France.\n\nAutre nationalité :\n- L'employeur demande l'autorisation avant votre arrivée, avec des quotas et une priorité au marché local.\n\n"
+                     "Agent de sécurité : il faut en plus l'autorisation cantonale d'exercer, demandée par l'employeur.\nSource : https://www.ch.ch/fr/etrangers-en-suisse/travailler-en-suisse/",
+    "kdp_moment": "Aucun jour ni horaire magique prouvé sur Amazon. Ce qui compte : les ventes groupées des premiers jours.\n\nPlan simple :\n1. Six semaines avant : précommande Kindle, couverture et description définitives.\n2. Quatre semaines avant : 15 à 30 lectrices reçoivent le livre pour un avis honnête.\n3. Jour J : un jour où vous êtes libre, pas après une nuit. Annonce sur TikTok et Instagram, lien direct.\n4. Jours 1 à 7 : une vidéo par jour, prix de lancement bas, puis prix normal.\n5. Un mois après : promotion avec Kindle Select.\n\n"
+                  "Dark romance : bonnes périodes, janvier, avant l'été, octobre. Évitez la semaine de Noël sans publicité : beaucoup de bruit.\nKDP met jusqu'à 72 heures à valider : ne publiez pas la veille.",
+    "crampe": "Crampe au mollet pendant un combat.\nAvant :\n- Mollets entraînés : 3 fois 15 montées sur pointes, deux fois par semaine, jambe tendue puis pliée.\n- Pas de perte de poids brutale la veille : c'est le piège le plus courant en lutte.\n- Boire régulièrement, repas normalement salé, 3 heures avant.\n- Échauffement de 15 minutes, chaussures pas trop serrées.\n\nSur le tapis :\n- Tirez les orteils vers le tibia, genou tendu, 20 à 30 secondes. Arbitre prévenu si besoin.\n- Puis massage et quelques pas.\n\n"
+              "La cause principale est la fatigue du muscle, plus que le manque de magnésium. Crampes la nuit, à répétition, ou mollet chaud et gonflé : médecin.",
+    "rayure": "Test : passez l'ongle sur la rayure.\n- Il n'accroche pas : le vernis seul est touché, ça part.\n- Il accroche : retouche de peinture ou carrossier, polir ne suffira pas.\n\nRayure légère :\n1. Lavez, séchez, à l'ombre, tôle froide.\n2. Ruban de masquage sur les joints et plastiques.\n3. Noisette de polish sur un tampon mousse ou microfibre propre, zone de 20 cm sur 20.\n4. Passes croisées, pression légère, 2 à 3 minutes. Essuyez, regardez à la lampe, recommencez une fois au plus.\n5. Cire de protection.\n\n"
+              "Essayez d'abord sur un coin caché. Un chiffon sale fait plus de rayures qu'il n'en enlève.",
     "fc_max": "Fréquence cardiaque maximale :\n- Estimation la plus fiable : 208 − (0,7 × âge). À 26 ans : 190 battements par minute environ.\n- Ancienne formule, 220 − âge : 194 au même âge. L'écart réel peut dépasser 10 battements dans les deux sens.\n\n"
               "La mesurer, en bonne santé, bien reposé, jamais seul :\n1. 15 minutes d'échauffement.\n2. Trois montées de 2 minutes, de plus en plus vite, retour en trottinant.\n3. La dernière à fond. La valeur la plus haute de la ceinture cardiaque est votre maximum.\n\n"
               "Zones utiles : endurance 65 à 75 %, seuil 85 à 90 %, rounds de lutte 90 % et plus.\nDouleur dans la poitrine, malaise ou problème cardiaque connu : pas de test, voyez un médecin.",
