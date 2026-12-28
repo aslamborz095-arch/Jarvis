@@ -30,7 +30,7 @@ Technique : un fichier HTML complet ; body sans marge, overflow hidden, exacteme
 Réponds uniquement avec le code HTML."""
 
 # Pistes solides sans dessin figuratif : une au hasard, pour que deux affiches ne se ressemblent pas
-PISTES = ("un seul mot du sujet en lettres géantes (plus de la moitié de la hauteur), recadré par les bords, coupé par une forme géométrique ; les informations dans l'espace restant.",
+PISTES = ("un seul mot court du sujet en lettres géantes, entier et lisible, posé sur une forme géométrique franche ; les informations dans l'espace restant.",
           "le terrain ou l'objet du sujet vu exactement du dessus, réduit à trois ou quatre formes pleines qui débordent du cadre ; texte posé dans une zone calme.",
           "deux grands aplats de couleur qui s'affrontent en diagonale ; le titre passe de l'un à l'autre et change de couleur à la frontière.",
           "le même mot ou la même forme répété du haut en bas, dont une seule ligne change (couleur, position ou taille) et porte le message.",
@@ -80,10 +80,14 @@ def photo(html, genre, png, pdf=None):
 def _cadre(html, genre):
     """Impose la zone exacte, quoi que l'IA ait écrit."""
     l, h, *_ = FORMATS[genre]
-    html = re.sub(r"(?is)<script.*?</script>", "", studio._propre(html))
+    html = re.sub(r'(?is)<script(?! id="ajuste").*?</script>', "", studio._propre(html))
     if 'id="cadre-visuel"' in html:
         return html
-    css = f'<style id="cadre-visuel">html,body{{margin:0!important;padding:0;width:{l}px!important;height:{h}px!important;overflow:hidden!important}}*{{box-sizing:border-box;animation:none!important}}</style>'
+    # Filet de sécurité : un texte qui sort du cadre est réduit jusqu'à tenir (« INTERDI », 28/12)
+    ajuste = f"""<script id="ajuste">addEventListener('load',()=>{{const L={l},H={h},M={round(min(l, h) * .03)};for(const e of document.querySelectorAll('body *')){{if(e.closest('script,style,defs')||![...e.childNodes].some(n=>n.nodeType===3&&n.data.trim()))continue;
+const mes=()=>{{if(e.closest('svg'))return e.getBoundingClientRect();const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect()}};let t=parseFloat(getComputedStyle(e).fontSize),n=0;
+while(n++<40&&t>12){{const b=mes();if(!b.width||(b.left>=-1&&b.right<=L+1&&b.bottom<=H+1))break;if(n===1&&b.width<=L-2*M)break;t*=.94;e.style.setProperty('font-size',t+'px','important')}}}}}})</script>"""
+    css = ajuste + f'<style id="cadre-visuel">html,body{{margin:0!important;padding:0;width:{l}px!important;height:{h}px!important;overflow:hidden!important}}*{{box-sizing:border-box;animation:none!important}}</style>'
     return re.sub(r"(?i)</head>", lambda m: css + m.group(0), html, count=1) if re.search(r"(?i)</head>", html) else css + html
 
 

@@ -574,6 +574,15 @@ def _cartes(nom, out):
 
 
 def _exec(st, c):
+    """Le temps passé dans l'outil est retiré de la durée de l'IA : une affiche de 60 s faisait passer Gemini pour lent (28/12)."""
+    t = __import__("time").time()
+    try:
+        return _exec_outil(st, c)
+    finally:
+        st["t_outils"] = st.get("t_outils", 0) + __import__("time").time() - t
+
+
+def _exec_outil(st, c):
     """Exécute un outil ; « plus_d_outils » ajoute les outils proches du besoin pour la suite de la demande."""
     if c["name"] in ("web_search", "fetch_url"):      # 25/12 : 241 s et 17 recherches pour un appartement
         t = __import__("time").time()
@@ -1262,7 +1271,7 @@ def _ask(message):
         if backend == "ollama" and _NET[1]:
             st["until"] = __import__("time").time() + LOCAL_MAX
         emit({"t": "reset"})   # nouvelle IA : on efface un éventuel texte partiel de la précédente
-        t0 = __import__("time").time()
+        _TLS.st, t0 = st, __import__("time").time()
         try:
             text = _call_model(st)
             res = _finish(st, text) if text is not None else _loop(st)
@@ -1340,7 +1349,8 @@ def _measure(backend, ok, t0, err=""):
         import metrics, time
         if backend == "oa:gemini" and getattr(_TLS, "fort", False):      # 28/12 : un grand modèle muet reléguait tout Gemini, Groq répondait à sa place
             backend = "oa:gemini+"
-        metrics.record_brain(backend, ok, (time.time() - t0) * 1000, err)
+        metrics.record_brain(backend, ok, max(0, time.time() - t0 - (getattr(_TLS, "st", None) or {}).get("t_outils", 0)) * 1000, err)
+        _TLS.st = None
     except Exception:
         pass
 

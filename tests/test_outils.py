@@ -1570,6 +1570,20 @@ def test_gemini_leger():
     assert "<p>" in schema.page("T", schema.controle([{"texte": "A-t-il fini ?", "si_oui": "suite", "si_non": "Attendre"}, {"texte": "Un"}, {"texte": "Deux"}]), graphique.CLAIR)[2]
 
 
+def test_affiche_entiere():
+    import visuel, studio, instant, pathlib, tempfile, metrics as m, brain, time, providers
+    h = visuel._cadre("<!DOCTYPE html><html><head><title>x</title></head><body><div style='font:900 420px Impact;text-align:center;white-space:nowrap'>INTERDICTION</div><p>Merci de ranger votre téléphone</p></body></html>", "affiche")
+    assert "ajuste" in h and visuel._cadre(h, "affiche").count('id="cadre-visuel"') == 1
+    brut = h.replace('id="ajuste">', 'id="ajuste">/*', 1).replace("</script>", "*/</script>", 1)
+    if studio.navigateur():
+        assert any("INTERDICTION" in x for x in studio.essai(brut, tailles=((1000, 1414),), fixe=True) or []) and not studio.essai(h, tailles=((1000, 1414),), fixe=True)
+    x = m.M["brains"].pop("oa:essai", None)
+    brain._TLS.st = {"t_outils": 50}; brain._measure("oa:essai", True, time.time() - 53)
+    assert 2000 < m.M["brains"].pop("oa:essai")["ms_recent"][-1] < 5000
+    for q, r in (("Que faire si je me fais cracher dessus au travail ?", "quatre heures"), ("Écris une réponse à un avis négatif d'un client", "Collez-moi"), ("Comment nettoyer le plateau de mon imprimante 3D ?", "liquide vaisselle"), ("Comment demander un changement de planning à mon cadre ?", "par écrit")):
+        assert r in (instant.answer(q) or ""), q
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])
@@ -1877,7 +1891,7 @@ def test_diapos_et_visuels():
         creator._llm = lambda *a: "désolé"; assert "impossible" in d.create_presentation("x", "y")
     finally: creator._llm, creator._faits = anc, anc_f
     assert v._genre("Carte de visite") == "carte" and v._genre("post Instagram") == "publication" and v._genre("poster") == "affiche" and v._genre("miniature YouTube") == "miniature" and v._genre("") == "affiche"
-    h = v._cadre("<html><head></head><body><script>1</script>x</body></html>", "logo"); assert "<script" not in h and "1000px" in h and v._cadre(h, "logo") == h
+    h = v._cadre("<html><head></head><body><script>1</script>x</body></html>", "logo"); assert h.count("<script") == 1 and "<script>1" not in h and "1000px" in h and v._cadre(h, "logo") == h
     n = lambda q: {x[0] for x in brain.select_tools([{"role": "user", "content": q}])}
     assert "create_visual" in n("Fais-moi un flyer pour mes cours de lutte") and "create_presentation" in n("Prépare une présentation PowerPoint sur le SSIAP")
     for q, m in (("Quels exercices pour renforcer la prise en lutte ?", "fermier"), ("Que faire si ma moto refuse de démarrer par temps froid ?", "batterie faible"), ("Combien coûte un permis moto A en passant depuis le A2 ?", "Aucun examen")):
@@ -2145,7 +2159,7 @@ def test_cerveau_fort_et_faits():
             if m == "gemini-helium": raise pr.ProviderError("gemini", 503, "surcharge")
             return {"content": m}
         pr._post = faux; p = {"id": "gemini", "model": "gemini-3.5-flash", "key": "x", "base": "b"}
-        assert pr.call(p, [], None, fort=True)["content"] == "gemini-4-helium" and pr.call(p, [], None)["content"] == "gemini-3.5-flash-lite" and vus == ["gemini-helium", "gemini-4-helium", "gemini-3.5-flash-lite"], vus
+        assert pr.call(p, [], None, fort=True)["content"] == "gemini-3.5-flash-lite" and pr.call(p, [], None)["content"] == "gemini-3.5-flash-lite" and vus == ["gemini-helium", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite"], vus
     finally:
         v._cherche, v._wiki, pr._post, c, pr.dead = g; pr.MODEL_COOL.clear(); pr.MODEL_COOL.update(c); v.CACHE.clear()
     r = instant.answer("Combien de jours de congés payés par an en France ?"); assert r and "25 jours ouvrés" in r, r

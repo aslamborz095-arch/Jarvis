@@ -270,7 +270,7 @@ def _send(p, model, messages, tools_spec, max_tokens, on_delta=None):
         return 200, "", r.headers, data["choices"][0]["message"]
     long_ = getattr(LONG, "on", False)
     court = not long_ and p["id"] == "gemini" and patience(p) == PATIENCE and MODEL_COOL.get(("gemini", model), 0) < time.time()
-    muette = 14 if court else 50 if long_ else MUETTE        # Gemini surchargé : 100 s perdues le 25/12 ; un autre modèle ou Groq prend le relais
+    muette = 10 if court and model in GEMINI_FORT else 14 if court else 50 if long_ else MUETTE        # Gemini surchargé : 100 s perdues le 25/12 ; un autre modèle ou Groq prend le relais
     with _client().stream("POST", url, timeout=httpx_t(14 if court else 100 if long_ else patience(p)), headers=hdr, json={**body, "stream": True}) as r:
         if r.status_code != 200:
             r.read()
@@ -376,6 +376,9 @@ def call(p, messages, tools_spec, max_tokens=1200, on_delta=None, fort=False):
                 MODEL_COOL[(p["id"], m)] = now + 5     # réponse vide passagère : modèle suivant (avant : toute l'IA en pause 5 min)
             elif e.status == 503 and p["id"] == "gemini" and i < len(models):
                 MODEL_COOL[(p["id"], m)] = now + 180     # modèle surchargé ou muet : le suivant, sans perdre Gemini
+                if m in GEMINI_FORT:      # un grand modèle muet, les autres le sont presque toujours : 43 s perdues à les essayer tous (28/12)
+                    while i < len(models) and models[i] in GEMINI_FORT:
+                        i += 1
             elif e.status == 413:
                 MODEL_COOL[(p["id"], m)] = now + 600   # trop gros pour ce modèle : le suivant
             elif e.status == 404 or (e.status in (400, 422) and m != p["model"]):
