@@ -1713,6 +1713,23 @@ def test_cartes_et_invitations():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_missions_cv_coupure():
+    import brain, cv, creator, instant, tools, pathlib
+    assert brain.coupee("Pour") and brain.coupee("Vous pouvez vendre la") and not brain.coupee("Oui") and not brain.coupee("Tours") and not brain.coupee("C'est fait.")
+    vrai = tools.load_notes
+    tools.load_notes = lambda: [{"note": "Lutte : plusieurs fois champion de France, coach et arbitre national."}, {"note": "propose des cours de lutte à domicile"}, {"note": "Est coach sportif à domicile."}, {"note": "Est devenu coach en 2020"}]
+    try:
+        v = cv.controle({"nom": "Jean Dupont", "poste": "Agent de sécurité", "profil": "Agent expérimenté en milieu hospitalier.", "competences": ["SSIAP 1", "Conflits"], "formations": [{"titre": "SSIAP 1"}], "experiences": [{"poste": "Agent de sûreté", "points": ["Rondes"]}]})
+    finally:
+        tools.load_notes = vrai
+    assert v["ex"][-1]["p"] == "Depuis 2020" and len(v["sp"]) == 2 and v["co"] == ["Conflits"] and v["profil"] == "Agent en milieu hospitalier." and "Sport de haut niveau" in cv.page(v), v
+    for q, m in (("Comment dormir en journée après une nuit de travail avec du bruit dehors ?", "Bouchons"), ("Fais-moi un tableau comparatif entre permis A2 et permis A", "|---|"), ("Comment passer du permis A2 au permis A ?", "7 heures"),
+                 ("Quelles sont les règles pour porter une caméra piéton quand on est agent de sécurité ?", "décret"), ("Ma voiture fait un bruit de claquement au démarrage à froid, c'est grave ?", "poussoirs"), ("Combien de temps se conserve un plat de pâtes au frigo ?", "Trois jours"),
+                 ("Calcule combien je gagne si je fais 6 séances de coaching à 40 euros par semaine pendant un an", "12 480 €")):
+        assert m in (instant.answer(q) or ""), q
+    assert "10 560 €" in instant.answer("Combien je gagne avec 6 séances à 40 euros par semaine sur un an ?")
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

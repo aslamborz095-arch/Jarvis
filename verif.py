@@ -125,6 +125,10 @@ MEMOS += [
     (re.compile(r"(?=.*\b(?:livre|roman|ebook|manuscrit)\b)(?=.*\b(?:connaitre|promouvoir|promotion|vendre|lecteurs?|visibilite|lancer|lancement|wattpad)\b)"),
      "Promotion d'un livre : si le livre numérique est inscrit à KDP Select (Kindle Unlimited), Amazon exige l'exclusivité : pas de publication entière sur Wattpad ni ailleurs, un extrait de 10 % au plus. Pistes gratuites sûres : extraits et citations sur TikTok (BookTok) et Instagram, "
      "page auteur Amazon, exemplaires aux chroniqueurs contre un avis libre (jamais d'avis acheté ni échangé), couverture et résumé du genre, avertissement de contenu pour une dark romance, newsletter avec un chapitre bonus."),
+    (re.compile(r"(?=.*\bidees?\b)(?=.*\b(?:videos?|tiktok|reels?|shorts?)\b)"),
+     "Pour chaque idée : la première phrase dite à l'écran (10 mots au plus), puis ce qu'on montre en trois plans, puis la phrase de fin. Un geste ou une erreur précise de l'activité, pas de « secret » ni de « vérité ». Aucun résultat promis, aucune affirmation médicale."),
+    (re.compile(r"(?=.*\b(?:vendre|vente|vends)\b)(?=.*\b(?:voiture|polo|coupe|moto|vehicule)\b)"),
+     "Prix : cherche avec web_search des annonces du même modèle, année et moteur ; donne une fourchette et dis d'où elle vient. Rien trouvé : dis-le et explique comment la fixer (cinq annonces proches, moins 10 %). Rappelle ce qui bloque la vente : carte grise à jour, contrôle technique de moins de six mois. Kilométrage inconnu : demande-le à la fin."),
     (re.compile(r"(?=.*\bscript\b)(?=.*\b(?:video|tiktok|reels?|short|youtube)\b)"),
      "Script vidéo : écris-le dans la réponse, prêt à tourner, sans fichier ni montage. Une ligne par plan : durée, ce qu'on voit, ce qu'on dit. Accroche dans les 2 premières secondes, phrases parlées de 12 mots au plus, total égal à la durée demandée, une seule demande à la fin."),
     (re.compile(r"(?=.*\b(?:checklist|check-?list|liste|valise|affaires|preparer|prevoir|emporter)\b)(?=.*\b(?:suisse|geneve|lausanne|valais|zurich)\b)(?!.*\b(?:emploi|candidature|entretien|lettre)\b)"),

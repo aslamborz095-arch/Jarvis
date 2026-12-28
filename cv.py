@@ -44,6 +44,17 @@ def controle(d):
     ex = [{"p": _date(e.get("periode"), con, e.get("poste")) or "[dates]", "t": t(e.get("poste"), 90), "e": t(e.get("employeur"), 90), "l": [t(x, 170) for x in e.get("points") or [] if t(x)][:4]} for e in d.get("experiences") or [] if isinstance(e, dict) and t(e.get("poste"))][:6]
     if not ex:
         return "Il faut au moins une expérience. Demande-la à l'utilisateur."
+    if not re.search(r"(?i)coach|entra[îi]n", t(d["poste"]) + " ".join(x["t"] for x in ex)) and re.search(r"(?i)\bcoach (?:sportif|de lutte)\b", con):      # l'IA l'oubliait une fois sur deux
+        an = re.search(r"(?i)devenu coach[^.\n]{0,20}\b((?:19|20)\d\d)\b", con)
+        ex.append({"p": f"Depuis {an[1]}" if an else "[dates]", "t": "Coach sportif" + (" et de lutte" if re.search(r"(?i)\blutte\b", con) else ""), "e": "à domicile" if re.search(r"(?i)à domicile", con) else "",
+                   "l": ["Séances individuelles, adaptées au niveau de chacun"]})
+    sp = []
+    if re.search(r"(?i)plusieurs fois champion de france", con):
+        sp.append("Plusieurs fois champion de France de lutte")
+    if (m := re.search(r"P[ôo]le France[^.\n]{0,12}\b((?:19|20)\d\d)\b", con)):
+        sp.append(f"Pôle France de lutte ({m[1]})")
+    if re.search(r"(?i)arbitre national", con):
+        sp.append("Arbitre national de lutte")
     fo = [{"p": _date(e.get("annee"), con, e.get("titre")), "t": t(e.get("titre"), 110), "e": t(e.get("detail"), 110)} for e in d.get("formations") or [] if isinstance(e, dict) and t(e.get("titre"))][:7]
     tel = t(d.get("telephone"), 24); mail = t(d.get("email"), 60)
     dit = lambda v: bool(v) and plain(v) in bas
@@ -52,7 +63,7 @@ def controle(d):
     return {"nom": _nom(t(d["nom"], 60), con), "poste": t(d["poste"], 80), "ville": t(d.get("ville"), 50) if dit(t(d.get("ville"), 50)) else "[Ville]",
             "tel": tel if re.sub(r"\D", "", tel)[-9:] and re.sub(r"\D", "", tel)[-9:] in re.sub(r"\D", "", con) else "[Téléphone]", "mail": mail if mail and mail.lower() in con.lower() else "[E-mail]",
             "etat": t(d.get("nationalite"), 60) if dit(t(d.get("nationalite"), 60)) else "[Nationalité, permis de séjour]" if re.search(r"(?i)suisse|gen[èe]ve|vaud|valais|lausanne|sion", con[-1500:] + t(d["poste"])) else "",
-            "profil": t(d.get("profil"), 420), "ex": ex, "fo": fo, "co": [t(x, 70) for x in d.get("competences") or [] if t(x)][:9], "lg": [x for x in lg if x] or ["Français"]}
+            "sp": sp, "profil": re.sub(r"(?i) (?:très )?(?:expérimentée?|qualifiée?|motivée?|dynamique|rigoureu(?:x|se))\b(?! et\b)", "", t(d.get("profil"), 420)), "ex": ex, "fo": fo, "co": [t(x, 70) for x in d.get("competences") or [] if t(x) and not any(plain(t(x)) in plain(f["t"]) for f in fo)][:9], "lg": [x for x in lg if x] or ["Français"]}
 
 
 def page(v, sombre=False):
@@ -68,7 +79,7 @@ ul{{padding-left:12pt;margin-top:2pt}}li{{margin-bottom:1.5pt}}.k{{columns:2;col
 @media screen{{body{{padding:30px 34px;max-width:820px;margin:auto;font-size:15px}}h1{{font-size:32px}}.p{{font-size:19px}}h2{{font-size:17px}}h3{{font-size:15.5px}}}}@media screen and (max-width:560px){{body{{padding:20px 16px}}.l{{grid-template-columns:1fr}}.k{{columns:1}}}}
 </style></head><body><h1>{e(v['nom'])}</h1><p class=p>{e(v['poste'])}</p><p class=c>{contact}</p>{f"<p class=r>{e(v['profil'])}</p>" if v['profil'] else ''}
 <h2>Expérience</h2>{''.join(ligne(x['p'], x['t'], x['e'], x['l']) for x in v['ex'])}{'<h2>Formation et diplômes</h2>' + ''.join(ligne(x['p'], x['t'], x['e']) for x in v['fo']) if v['fo'] else ''}
-{'<h2>Compétences</h2><ul class=k>' + ''.join(f'<li>{e(x)}</li>' for x in v['co']) + '</ul>' if v['co'] else ''}<h2>Langues</h2><p>{e(', '.join(v['lg']))}</p></body></html>"""
+{'<h2>Compétences</h2><ul class=k>' + ''.join(f'<li>{e(x)}</li>' for x in v['co']) + '</ul>' if v['co'] else ''}{'<h2>Sport de haut niveau</h2><ul class=k>' + ''.join(f'<li>{e(x)}</li>' for x in v['sp']) + '</ul>' if v['sp'] else ''}<h2>Langues</h2><p>{e(', '.join(v['lg']))}</p></body></html>"""
 
 
 def create_cv(nom: str, poste: str, experiences: list, profil: str = "", ville: str = "", telephone: str = "", email: str = "", nationalite: str = "", formations: list = None, competences: list = None, langues: list = None):

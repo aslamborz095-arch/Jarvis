@@ -990,6 +990,8 @@ ECHEC = re.compile(r"Jour non compris|Horaires de train indisponibles|Aucun trai
 def coupee(t):
     """Réponse longue qui finit sans ponctuation, sur un mot ordinaire."""
     t = (t or "").strip()
+    if len(t) < 40 and re.search(r"(?i)(?:^|[\s'’])(?:pour|le|la|les|un|une|des|du|de|en|dans|avec|sur|si|vous|je|il|elle|ce|cette|votre|vos|à|au|aux|et|ou|que|qui|selon)$", t):      # « Pour » pour toute réponse (28/12)
+        return True
     if len(t) < 120 or not re.search(r"[.!?…]\s", t) or re.search(r"https?://\S*$", t) or not re.search(r"[A-Za-zÀ-ÿ',]$", t):
         return False
     fin = re.split(r"[.!?…\n]", t)[-1].strip()
@@ -1053,6 +1055,8 @@ def _loop(st):
                 st["messages"].append({"role": "user", "content": "Ta réponse s'est arrêtée au milieu d'une phrase. Redonne-la entière et plus courte, sans commentaire."})
                 continue
             text = re.sub(r"(?s)([.!?…])[^.!?…]*$", r"\1", text.strip())
+            if len(text) < 40 and coupee(text):
+                text = "Ma réponse a été coupée deux fois. Reposez-moi la question dans un instant."
         if text is not None:
             r = st.get("dernier_outil") or ""
             if st.get("ran") and len(st["ran"]) == 1 and ECHEC.match(r) and re.search(r"\d", text) and not re.search(r"\d", r[:60]):
