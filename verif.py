@@ -200,7 +200,10 @@ def conseil(message):
 def memo(message):
     from toolbox import plain
     q = plain(message or "")
-    return "".join(f"\n[{t}]" for rx, t in MEMOS if rx.search(q)) if len(q) < 400 else ""
+    ts = [t for rx, t in MEMOS if rx.search(q)] if len(q) < 400 else []
+    if any(t.startswith("Écris le texte prêt à dire") for t in ts):      # sinon « 4 à 6 points numérotés » l'emporte
+        ts = [t for t in ts if not t.startswith("Réponds en ")]
+    return "".join(f"\n[{t}]" for t in ts)
 
 
 def _cherche(q, limite=7):

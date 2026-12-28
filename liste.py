@@ -61,7 +61,7 @@ def create_checklist(title: str, sections: list):
         return faute
     titre = title.strip()[:80] or "Liste à cocher"
     studio.APPS.mkdir(parents=True, exist_ok=True)
-    p = studio.APPS / f"{creator._slug('Liste ' + titre)[:55]}-{time.strftime('%Y%m%d-%H%M%S')}.html"
+    p = studio.APPS / f"{creator._slug('Liste ' + re.sub(r'(?i)^(?:check-?list|liste)\s*(?:à cocher)?\s*(?:pour |de |:)?\s*', '', titre))[:55]}-{time.strftime('%Y%m%d-%H%M%S')}.html"
     p.write_text(studio.avec_kit(PAGE.replace("__T__", html.escape(titre)).replace("__L__", json.dumps(ls, ensure_ascii=False).replace("<", "\\u003c"))), encoding="utf-8")
     try:
         docmaker.imprime(papier(titre, ls), p.with_suffix(".pdf"))

@@ -112,7 +112,7 @@ def create_week_plan(title: str, items: list):
         return faute
     titre = title.strip()[:80] or "Planning de la semaine"
     w, h, claire = page(titre, x, CLAIR, True)
-    p = mentale.enregistre("Planning " + titre, titre, claire, page(titre, x, SOMBRE)[2], w, h)
+    p = mentale.enregistre("Planning " + re.sub(r"(?i)^planning (?:de la |de )?", "", titre), titre, claire, page(titre, x, SOMBRE)[2], w, h)
     return p if isinstance(p, str) else f"Planning créé : {p}"
 
 

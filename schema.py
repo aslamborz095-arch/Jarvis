@@ -91,6 +91,10 @@ RELUS = {      # sécurité des personnes : étapes relues, jamais laissées à 
         _e("Donner l'alarme et faire prévenir le PC sécurité"), _q("Y a-t-il des personnes en danger immédiat ?", "Les éloigner d'abord, sans se mettre en danger", "suite", True),
         _q("Le feu est-il petit, avec une sortie derrière soi ?", "suite", "Fermer la porte, évacuer la zone, appeler le 18 ou le 112"), _e("Attaquer la base des flammes avec l'extincteur adapté"),
         _q("Le feu est-il éteint ?", "suite", "Sortir, fermer la porte, évacuer, appeler le 18"), _e("Surveiller la reprise et accueillir les secours"), _e("Rédiger le rapport")]),
+    "voiture": (r"(?=.*\b(?:reparer|garder|reparation)\b)(?=.*\bvendre\b)(?=.*\b(?:voiture|auto|vehicule|polo|coupe)\b)", "Réparer ou vendre ma voiture", [
+        _e("Faire chiffrer les réparations par deux garages"), _q("Le devis dépasse-t-il la moitié de la valeur de la voiture ?", "suite", "La réparer et la garder"),
+        _q("Roule-t-elle encore en sécurité ?", "suite", "La vendre en l'état à un professionnel, sans la conduire"), _q("D'autres grosses dépenses arrivent-elles (distribution, embrayage, pneus) ?", "suite", "Réparer, puis la garder un ou deux ans"),
+        _e("Passer le contrôle technique, puis publier l'annonce"), _e("Vendre : carte grise barrée, certificat de cession, non-gage")]),
     "inconscient": (r"\b(?:inconscient\w*|malaise|arret cardiaque|ne respire (?:pas|plus)|evanoui\w*)", "Conduite à tenir face à une personne qui ne bouge plus", [
         _e("Écarter le danger autour d'elle"), _q("Répond-elle quand on lui parle et qu'on serre sa main ?", "La rassurer, demander ce qui s'est passé, appeler le 15", "suite"),
         _e("Appeler à l'aide, basculer la tête en arrière, écouter 10 secondes"), _q("Respire-t-elle normalement ?", "La mettre sur le côté, appeler le 15, surveiller sa respiration", "suite"),
@@ -101,12 +105,12 @@ RELUS = {      # sécurité des personnes : étapes relues, jamais laissées à 
 def relu(m):
     """« Fais un schéma de la conduite à tenir face à un colis suspect » : dessiné tout de suite, sans IA."""
     import brain
-    for motif, titre, ets in RELUS.values():
+    for k, (motif, titre, ets) in RELUS.items():
         if re.search(motif, m.string):
             r = create_flowchart(titre, ets)
             brain._cartes("create_flowchart", r)
             f = brain.fichier_cree(r)
-            return f + " Étapes générales : les consignes de votre établissement passent avant." if f else r
+            return (f + ("" if k == "voiture" else " Étapes générales : les consignes de votre établissement passent avant.")) if f else r
     return None
 
 

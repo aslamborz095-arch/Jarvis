@@ -1463,6 +1463,7 @@ def test_schema():
     try:
         for q in ("Fais un schéma de la conduite à tenir face à un colis suspect à l'hôpital", "Dessine un logigramme pour l'accueil d'un visiteur agressif aux urgences", "Fais-moi un schéma pour un départ de feu", "Fais un schéma si quelqu'un est inconscient"):
             assert "établissement" in instant.answer(q), q
+        assert "établissement" not in instant.answer("Fais un schéma pour choisir entre réparer ou vendre ma voiture") and vu.pop() == "Réparer ou vendre ma voiture"
         instant.answer("Fais un schéma pour décider si j'accepte un nouveau client")
     finally:
         s.create_flowchart = vrai
@@ -1502,6 +1503,7 @@ def test_planning():
     assert "3 nuit" in p.manque(q, I) and not p.manque("planning avec deux nuits et un entraînement", I) and "Refusé" in brain.invented({"messages": [{"role": "user", "content": q}]}, {"name": "create_week_plan", "args": {"items": I}})
     assert "create_week_plan" in [n[0] for n in brain.select_tools([{"role": "user", "content": q}])] and "create_week_plan" in verif.memo(q) and "journée" not in verif.memo(q)
     assert "create_week_plan" not in verif.memo("Quels sont mes droits si on me change mon planning au dernier moment ?")
+    m = verif.memo("Comment expliquer mon parcours en deux minutes à un recruteur suisse ?"); assert "première personne" in m and "4 à 6 points" not in m
     assert "fouiller" in instant.answer("Que faire si un visiteur filme dans les urgences ?") and "226-1" in instant.answer("Est-ce que je peux filmer un patient agressif avec mon téléphone ?")
 
 
