@@ -223,6 +223,7 @@ def _ville(html, demande):
     """« [ville] » remplacé par la sienne, seulement pour sa propre activité (l'IA reformule la demande : « mon » disparaît souvent)."""
     if not re.search(r"\b(mon|ma|mes)\b|coach|lutte|aslambek", demande, re.I):
         return html
+    html = re.sub(r"\s*\[[^\]<>]{2,30} / [^\]<>]{2,30}\]", "", html)      # « TOURS [France / Suisse] » : hésitation de l'IA, pas un repère
     from proactive import _v
     v = _v[2].strip() if len(_v) == 3 and _v[2].strip() else "Tours"
     return re.sub(r"\[(?:votre |ma )?ville\]", lambda m: v, html, flags=re.I)

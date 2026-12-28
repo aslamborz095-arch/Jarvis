@@ -1642,9 +1642,11 @@ def test_cv_et_essais():
         assert v["tel"] == "[Téléphone]" and v["mail"] == "jean@exemple.fr" and v["etat"].startswith("[Nat") and v["lg"] == ["Français"] and v["ex"][0]["p"] == "[dates]" and v["fo"][0]["p"] == "2026" and cv._date("Depuis janvier 2026", cv._connu(), "Agent de sûreté") and v["nom"].startswith("[Pr") and v["ville"] == "Tours", v
         h = cv.page(v); assert "<b>," not in h and "&lt;b&gt;" in cv.page({**v, "nom": "Jean <b>"}) and "<mark>[Téléphone]</mark>" in h
         assert creator.sans_contact("Appelez le 06 00 00 00 00 ou x@y.fr, jean@exemple.fr, 15") == "Appelez le [téléphone] ou [e-mail], jean@exemple.fr, 15"
+        tools.load_notes = lambda: [{"note": "Brevet fédéral d'animateur en 2019"}, {"note": "Est devenu coach en 2020"}]
+        assert not cv._date("2020", cv._connu(), "Brevet fédéral de coach sportif") and cv._date("2019", cv._connu(), "Brevet fédéral d'animateur")
     finally:
         tools.load_notes = vrai; creator.CONNU.t = ""
-    assert "create_cv" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Fais-moi un CV"}])] and "create_cv" in verif.memo("Fais-moi un CV pour un poste d'agent") and "208" in instant.answer("Comment calculer ma fréquence cardiaque maximale ?")
+    assert "create_cv" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Fais-moi un CV"}])] and "create_cv" in verif.memo("Fais-moi un CV pour un poste d'agent") and "2 550 à 3 420 CHF" in instant.answer("Combien coûte la vie à Sion par mois ?") and instant.answer("Compare le budget pour vivre à Sion et à Lausanne") is None and "208" in instant.answer("Comment calculer ma fréquence cardiaque maximale ?")
     appels, vrai, n = [], learning.archive, len(brain.HISTORY)
     learning.archive = lambda *a: appels.append(a)
     try:

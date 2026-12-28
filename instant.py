@@ -1012,6 +1012,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\b(?:moto|450 ?sr)\b)(?=.*\b(?:tombe|tombee|chute|relever|couchee|renversee)\b)(?=.*\b(?:arret|relever|comment|faire|seul)\b)(?!.*\b(?:blesse\w*|accident|panne|assurance|prix|temperature)\b).{12,110}", _relu("moto_tombee")),
     (r"(?=.*\b(?:frequence cardiaque|fc|fcm)\b)(?=.*\b(?:max|maximale|maximum)\b)(?!.*\b(?:repos|montre|graphique)\b).{8,100}", _relu("fc_max")),
     (r"(?:c'?est quoi|quelle est|tu connais|dis.moi|rappelle.moi)? ?ma ville(?: actuelle)? ?\??|(?:ou est.ce que j'?habite|j'?habite ou|ou j'?habite) ?\??", lambda m: _ma_ville()),
+    (r"(?=.*\b(?:sion|valais)\b)(?=.*\b(?:cout de la vie|coute la vie|vie coute|budget|vivre)\b)(?=.*\b(?:combien|cout|coute|budget|cher|faut)\b)(?!.*\b(?:couple|famille|enfants?|compare|lausanne|geneve|tours|france|tableau|document|fichier)\b).{8,110}", _relu("vie_sion")),
     (r"(?=.*\bcreatine\b)(?=.*\b(?:quand|moment|heure|dose|combien|comment|prendre|avant|apres)\b)(?!.*\b(?:acheter|prix|marque|analyse|taux|sang|rein\w*)\b).{10,110}", _relu("creatine")),
     (r"(?=.*\b(?:fiches?|flashcards?|memoriser)\b)(?=.*\bssiap ?[12]?\b)(?!.*(?:ssiap ?3|\b(?:quiz|qcm|word|video|ouvre|ouvrir|montre)\b)).{10,110}", lambda m: __import__("fiches").ssiap(m)),
     (r"(?=.*\b(?:suivi|tirelire|page|tableau de bord)\b)(?=.*\b(?:epargne\w*|economi\w+|objectif|mettre de cote)\b)(?=.*\d)(?!.*\b(?:excel|word|pdf|credit|emprunt)\b).{15,130}", lambda m: __import__("objectif").suivi(m)),
