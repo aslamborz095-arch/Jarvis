@@ -1455,6 +1455,8 @@ def test_schema():
     r = s.create_flowchart("Essai", E)
     if r.startswith("Schéma créé"):
         assert studio.carte(pathlib.Path(r.split(" : ", 1)[1]))["page"] and "Essai" in brain.fichier_cree(r)
+    import mentale
+    assert "agressivite" in mentale.accents("Repérer les signes, ne jamais reagir par l'agressivite") and not mentale.accents("Repérer les témoins, évaluer la sécurité, prévenir l'équipe") and not mentale.accents("Appeler le 17, noter les faits")
     assert "create_flowchart" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Fais un schéma de la conduite à tenir face à un colis suspect"}])]
     assert "226-1" in instant.answer("Est-ce que je peux filmer un patient agressif avec mon téléphone ?") and "46 €" in instant.answer("Comment fixer mes tarifs de coaching à domicile ?")
     assert "voile léger" in instant.answer("Comment enlever de la buée dans les phares de ma voiture ?").lower()

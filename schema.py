@@ -58,6 +58,8 @@ def create_flowchart(title: str, steps: list):
     ets = controle(steps)
     if isinstance(ets, str):
         return ets
+    if (faute := mentale.accents(title + str(ets))):
+        return faute
     titre = title.strip()[:90] or "Procédure"
     w, h, claire = page(titre, ets, CLAIR, True)
     p = mentale.enregistre("Schema " + titre, titre, claire, page(titre, ets, SOMBRE)[2], w, h)

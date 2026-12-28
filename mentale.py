@@ -127,13 +127,24 @@ def enregistre(nom, titre, claire, sombre, w, h):
     return p
 
 
+SANS = re.compile(r"(?i)\b(?:reseaux?|materiel|pedagog\w*|publicite|seances?|medias?|securite|sante|clientele|videos?|etapes?|prepar(?:er|ation)|strategie|qualite|bouche a|a domicile|evaluer|evaluation|evacuer|evacuation|eviter|eloigner|ecouter|ecarter|etablir|prevenir le personnel medical|medical\w*|"
+                  r"immediate?(?:ment)?|necessaires?|reagir|agressivite|equipe de surete|surete|menace elevee|perimetre|telephone|securiser|deposer|declencher|declaration|verifier|reperer|repere|temoins?|decrire|delimiter|different\w*|numero|procedure|controler?|a l'acte|presence|general\w*|creer|creation|realiser|reussi\w*|budget prevu|annee|debut|depenses?|duree|periode|energie|proprietaire|demenage\w*|demarches?|adresse a|ecole|etudes?|idees?|modele|probleme|priorite|activites?|specialite|competences?|experience|benefices?|frequence|region|marche a suivre a)\b")
+
+
+def accents(texte):
+    """L'IA oublie parfois les accents : le dessin est refusé avec les mots en cause, elle recommence."""
+    mots = list(dict.fromkeys(m.group(0).lower() for m in SANS.finditer(texte)))
+    if len(mots) > 1 or mots and not re.search(r"[éèêàçùôîï]", texte):
+        return f"Refusé : les accents manquent ({', '.join(mots[:8])}). Rappelle le même outil avec un français correct, accents compris, et une majuscule au début de chaque idée."
+
+
 def create_mindmap(topic: str, branches: list):
     bs = controle(branches)
     if isinstance(bs, str):
         return bs
     sujet = topic.strip()[:80] or "Carte mentale"
-    if len(re.findall(r"[éèêàçùôîï]", str(bs))) == 0 and re.search(r"(?i)\b(?:reseaux?|materiel|pedagog\w*|publicite|seances?|medias?|securite|sante|clientele|videos?|etapes?|prepar\w*|strategie|qualite|bouche a|a domicile)\b", str(bs)):
-        return "Refusé : les accents manquent (« reseaux » → « réseaux »). Rappelle l'outil avec un français correct, accents et majuscule au début de chaque idée."
+    if (faute := accents(str(bs))):
+        return faute
     bs = [(a[:1].upper() + a[1:], [x[:1].upper() + x[1:] for x in l]) for a, l in bs]
     W, H, claire = page(sujet, bs, CLAIR, True)
     p = enregistre("Carte " + sujet, sujet, claire, page(sujet, bs, SOMBRE)[2], W, H)

@@ -51,6 +51,8 @@ def create_timeline(title: str, events: list):
     evs = controle(events)
     if isinstance(evs, str):
         return evs
+    if (faute := mentale.accents(title + str(evs))):
+        return faute
     titre = title.strip()[:90] or "Frise"
     h, claire = page(titre, evs, CLAIR, True)
     p = mentale.enregistre("Frise " + titre, titre, claire, page(titre, evs, SOMBRE)[1], L, h)
