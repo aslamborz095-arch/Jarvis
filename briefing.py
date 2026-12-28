@@ -102,6 +102,8 @@ def _nom(sender):
 def garder(sender, subject, labels=(), desabonnement=False):
     """Mail important ? Écarte pubs, réseaux sociaux et lettres d'information."""
     labels = set(labels or ())
+    if re.search(r"notifications@github\.com|noreply@github\.com", sender or "", re.I) and re.search(r"\brun (?:failed|cancelled|succeeded)\b|PR run", subject or "", re.I):      # essais automatiques de Jarvis
+        return False
     if labels & {"CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_FORUMS", "SPAM"}:
         return False
     if RESEAUX.search(sender or "") or PUB.search(subject or ""):

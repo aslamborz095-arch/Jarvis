@@ -1732,6 +1732,20 @@ def test_missions_cv_coupure():
     assert "10 560 €" in instant.answer("Combien je gagne avec 6 séances à 40 euros par semaine sur un an ?")
 
 
+def test_page_du_jour_et_reponses():
+    import briefing, phishing, instant, verif, pathlib
+    assert not briefing.garder("x <notifications@github.com>", "[a/Jarvis] Run failed: Essai", ["IMPORTANT"]) and briefing.garder("CAF <a@caf.fr>", "Votre dossier", ["IMPORTANT"])
+    h = '<a href="https://t.info.darty.com/x">cybermalveillance.gouv.fr</a>'
+    a = phishing.analyse("Darty <darty@info.darty.com>", "Sécurité", "", h, auth="spf=pass dkim=pass dmarc=pass"); b = phishing.analyse("Darty <darty@info.darty.com>", "Sécurité", "", h, auth="")
+    assert b["score"] - a["score"] == 4, (a, b)
+    for q, m in (("Quelqu'un veut entrer dans une zone interdite aux urgences en disant qu'il est médecin, je fais quoi ?", "badge"), ("Comment changer l'ampoule de phare de ma moto ?", "LED"), ("Quelle est la différence entre une assurance au tiers et tous risques ?", "|---|"),
+                 ("Résume-moi ce qu'il me reste à faire pour partir en Suisse", "CV complet"), ("Fais-moi un certificat de cession pour ma Polo", "15776"), ("Combien de protéines dans 200 g de poulet ?", "46 g"), ("Combien de protéines dans 3 œufs ?", "20 g"), ("Combien de protéines dans 150 g de skyr ?", "15 g")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+    assert instant.answer("Combien de protéines par jour pour prendre du muscle ?") is None or "PROT" not in str(instant.answer("Combien de protéines par jour pour prendre du muscle ?"))
+    assert "book_read" in verif.memo("Écris une description Amazon pour mon roman dark romance Obsession Noire")
+    d = pathlib.Path(instant.__file__).parent / "static"; assert "lignes.css" in (d / "missions.html").read_text(encoding="utf-8") and (d / "lignes.css").is_file()
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

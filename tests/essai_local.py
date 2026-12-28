@@ -7,7 +7,7 @@ import brain, tools, fastpath
 fastpath.answer = lambda m: None   # on teste le modèle, pas les commandes instantanées
 brain.learn = brain._measure = lambda *a, **k: None
 brain.save_history = lambda: None
-brain.chain = lambda lvl="": ["ollama"]
+brain.chain = lambda *a, **k: ["ollama"]
 brain.CONFIRM = False
 FAUX = {"web_search": "Hors ligne : recherche impossible.", "tasks_list": "- acheter du pain", "reminders_list": "Aucun rappel.",
         "find_files": "1 trouvé : C:\\Users\\tumso\\Documents\\contrat.pdf", "budget_report": "Décembre : 312 € dépensés, dont essence 80 €.",

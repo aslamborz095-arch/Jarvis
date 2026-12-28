@@ -1,9 +1,6 @@
 # Vrai cerveau local (Ollama + qwen2.5:3b, comme sur le PC) : choisit-il le bon outil hors ligne ?
 name: Essai cerveau local
 on:
-  push:
-    branches: [main]
-    paths: [tests/essai_local.py, .github/workflows/local.yml, brain.py, toolbox.py]
   workflow_dispatch:
     inputs: { modele: { description: "Modèle Ollama à comparer", default: "qwen2.5:3b" } }
 permissions:

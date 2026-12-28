@@ -234,7 +234,8 @@ def analyse(sender="", subject="", body="", html="", attachments=(), auth="", re
         if not h or href.lower().startswith(("mailto:", "tel:")):
             continue
         shown = _host(txt) if re.match(r"^(https?://)?([a-z0-9-]+\.)+[a-z]{2,}(/\S*)?$", txt or "", re.I) else ""
-        if shown and _reg(shown) != _reg(h):
+        suivi = bool(dom) and _reg(h) == _reg(dom) and re.search(r"dmarc=pass|dkim=pass", (auth or "").lower())      # lien de suivi du vrai expéditeur (t.info.darty.com)
+        if shown and _reg(shown) != _reg(h) and not suivi:
             add(4, f"le lien affiche « {shown} » mais mène à « {h} »")
         l2 = lookalike(h)
         if l2:

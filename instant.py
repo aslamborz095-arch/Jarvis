@@ -422,6 +422,31 @@ def _seances(m):
             f"Soit {f(round(n * p * 44 / 12))} € par mois en moyenne. C'est votre chiffre d'affaires : cotisations, impôt et trajets restent à déduire.")
 
 
+PROT = (("poulet|dinde", "blanc de volaille", 23, 30), ("steak hache|boeuf|steak", "bœuf à 5 % de matière grasse", 21, 28), ("thon", "thon en boîte, égoutté", 26, 0), ("saumon", "saumon", 20, 24), ("skyr", "skyr", 10, 0), ("fromage blanc", "fromage blanc", 7.5, 0),
+        ("lentilles", "lentilles cuites", 9, 0), ("pois chiches", "pois chiches cuits", 8, 0), ("riz", "riz cuit", 2.7, 0), ("pates", "pâtes cuites", 5, 0), ("flocons d'avoine|avoine", "flocons d'avoine", 13, 0), ("whey", "whey en poudre", 77, 0), ("tofu", "tofu ferme", 14, 0), ("amandes", "amandes", 21, 0))
+
+
+def _proteines(q):
+    if re.search(r"par jour|besoin|musculation|kilo|faut-il|dois", q):
+        return None
+    f = lambda x: f"{x:.0f}" if x >= 10 else f"{x:.1f}".replace(".", ",")
+    if (m := re.search(r"\b(\d{1,2}|un|deux|trois|quatre|cinq|six) (?:gros |petits )?(?:oeufs?|ufs?)\b", q)):
+        n = {"un": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6}.get(m[1]) or int(m[1])
+        return f"Environ {f(n * 6.5)} g de protéines pour {n} œuf{'s' if n > 1 else ''} (6 à 7 g par œuf moyen)."
+    p = re.search(r"\b(\d{2,4}) ?(?:g|grammes?)\b", q)
+    if not p or not 10 <= int(p[1]) <= 2000:
+        return None
+    g = int(p[1])
+    for rx, nom, cru, cuit in PROT:
+        if re.search(rf"\b(?:{rx})\b", q):
+            if cuit:
+                if (e := re.search(r"\b(cru|crue|cuit|cuite)\b", q)):
+                    return f"Environ {f(g * (cru if e[1].startswith('cru') else cuit) / 100)} g de protéines dans {g} g de {nom}, pesés {'crus' if e[1].startswith('cru') else 'cuits'}."
+                return f"Dans {g} g de {nom} :\n- Pesés crus : environ {f(g * cru / 100)} g de protéines.\n- Pesés cuits : environ {f(g * cuit / 100)} g, car la viande perd de l'eau à la cuisson."
+            return f"Environ {f(g * cru / 100)} g de protéines dans {g} g ({nom}, {f(cru)} g pour 100 g)."
+    return None
+
+
 def _ma_ville():
     import re, tools
     for n in tools.load_notes():
@@ -1032,6 +1057,12 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\b(?:voiture|moteur|v6|coupe|polo)\b)(?=.*\b(?:claque\w*|cliquet\w*|tac tac)\b)(?=.*\b(?:froid|demarrage|matin)\b)(?!.*\b(?:portiere|direction|virage|boite)\b).{12,140}", _relu("claquement")),
     (r"(?=.*\b(?:conserv\w*|gard\w*|se garde|reste)\b)(?=.*\b(?:pates|plat|plats|restes|riz)\b)(?=.*\b(?:frigo|refrigerateur)\b)(?=.*\b(?:combien|temps|jours)\b).{12,120}", _relu("restes")),
     (r"(\d{1,2}) seances? (?:de \w+ )?(?:par semaine )?a (\d{1,3}) ?(?:euros?|e)\b.{0,60}|.{4,60}\b(\d{1,2}) seances? (?:de \w+ )?(?:par semaine )?a (\d{1,3}) ?(?:euros?|e)\b.{0,60}", lambda m: _seances(m)),
+    (r"(?=.*\b(?:zone|entrer|passer|acces|service)\b)(?=.*\b(?:dit|disant|pretend|affirme|pretendant)\b)(?=.*\b(?:medecin|docteur|infirmier|infirmiere|chirurgien)\b)(?=.*\b(?:quoi|comment|reagir|dois)\b).{15,150}", _relu("zone_medecin")),
+    (r"(?=.*\b(?:ampoule|phare|feu)\b)(?=.*\b(?:changer|remplacer|grille|grillee|marche plus|eclaire plus)\b)(?=.*\b(?:moto|450 ?sr|cfmoto)\b)(?!.*\b(?:buee|voiture|polo|coupe|clignotant|arriere|stop)\b).{12,110}", _relu("phare_450")),
+    (r"(?=.*\bassurances?\b)(?=.*\btiers\b)(?=.*\btous risques\b)(?!.*\b(?:prix|tarif|moto|resilier)\b).{12,120}", _relu("assurance_auto")),
+    (r"(?=.*\b(?:certificat|acte|papier|declaration)\b)(?=.*\b(?:cession|vente)\b)(?=.*\b(?:voiture|polo|coupe|moto|vehicule|hyundai)\b).{12,120}", _relu("cession")),
+    (r"(?=.*\b(?:reste a faire|dois(?: je)? (?:encore )?faire|etapes|prochaines? etapes?)\b)(?=.*\b(?:partir|demenager|depart|installer|m'installer)\b)(?=.*\bsuisse\b)(?!.*\b(?:checklist|fichier|document|frise|schema|tableau)\b).{12,120}", _relu("suisse_reste")),
+    (r"(?:combien (?:de|y a t il de) |quelle quantite de )proteines? .{4,70}", lambda m: _proteines(m.string)),
     (r"(?=.*\bcreatine\b)(?=.*\b(?:quand|moment|heure|dose|combien|comment|prendre|avant|apres)\b)(?!.*\b(?:acheter|prix|marque|analyse|taux|sang|rein\w*)\b).{10,110}", _relu("creatine")),
     (r"(?=.*\b(?:fiches?|flashcards?|memoriser)\b)(?=.*\bssiap ?[12]?\b)(?!.*(?:ssiap ?3|\b(?:quiz|qcm|word|video|ouvre|ouvrir|montre)\b)).{10,110}", lambda m: __import__("fiches").ssiap(m)),
     (r"(?=.*\b(?:suivi|tirelire|page|tableau de bord)\b)(?=.*\b(?:epargne\w*|economi\w+|objectif|mettre de cote)\b)(?=.*\d)(?!.*\b(?:excel|word|pdf|credit|emprunt)\b).{15,130}", lambda m: __import__("objectif").suivi(m)),
