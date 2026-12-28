@@ -2725,6 +2725,16 @@ def test_offres_et_fichiers():
         tools.find_files = vrai
 
 
+def test_finances():
+    import finances, brain
+    r = finances.classify("releve.sofinco@notification-ca-cf.fr", "Sofinco : votre e-relevé disponible sur votre app")
+    assert r and (r["organisme"], r["type"]) == ("Sofinco", "releve"), r
+    r = finances.classify("Boursorama <alerte@boursorama.fr>", "Alerte : votre compte est à découvert de 42,10 €")
+    assert r and r["urgent"] and r["montant"] == 42.10, r
+    assert finances.classify("Revolut <no-reply@revolut.com>", "Un grand merci : 2 mois de Premium à nos frais") is None
+    assert "finances_status" in brain.DIRECT
+
+
 if __name__ == "__main__":
     import shutil, traceback
     ko = 0

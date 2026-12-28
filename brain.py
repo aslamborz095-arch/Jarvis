@@ -393,6 +393,7 @@ GROUPS = {
     "vinted": (("vinted",), lambda n: n == "vinted_status"),
     "supabase": (("supabase", "tablo", "base de donnees en pause", "projet en pause"), lambda n: n.startswith("supabase_")),
     "admin": (("courrier", "administratif", "administration", "impot", "urssaf", "ameli", "caf ", "france travail", "prefecture", "mails officiels"), lambda n: n in ("admin_mail_status", "admin_mail_done")),
+    "finances": (("finance", "compte bancaire", "mes comptes", "banque", "credit", "sofinco", "revolut", "releve", "decouvert", "mensualite", "prelevement", "virement"), lambda n: n in ("finances_status", "finances_done")),
     "logement": (("logement", "hlm", "bailleur", "cdc habitat", "appartement", "location", "attribution"), lambda n: n in ("logement_status", "logement_done", "rent_search")),
     "emploi": (("emploi", "offre d'emploi", "offres d'emploi", "travail", "boulot", "job", "interim", "ssiap", "agent de securite", "recrut"), lambda n: n in ("emploi_status", "emploi_done", "job_search")),
     "pratique": (("essence", "carburant", "gazole", "gasoil", "sp98", "sp95", "sans plomb", "station", "cinema", "film", "seance", "urgence", "secours", "samu", "pompier", "police", "antipoison", "poison", "intoxication", "avale", "salaire", "brut", "tele", "television", "tnt", "chaine"), lambda n: n in ("tv_programme", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse")),
@@ -850,7 +851,7 @@ def _call_model(st):
 # Résultats qui sont déjà une réponse lisible
 DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
           "place_search", "train_search", "team_matches", "matchs_du_jour", "book_read", "job_search", "rent_search", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
-          "admin_mail_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status", "factures_list", "listing_generate"}
+          "admin_mail_status", "finances_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status", "factures_list", "listing_generate"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
 AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|puis-je|peux|laquelle|lequel|lesquel\w*|compar\w*|resume|meilleur\w*|"
                   r"combien|explique|traduis|analyse|important\w*|urgent\w*|si|avant|apres|sauf|soleil|ouvert\w*|envoie|ajoute|supprime|note|prochain\w*|premier\w*|dernier\w*)\b")

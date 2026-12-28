@@ -660,6 +660,13 @@ def phishing_api(request: Request, x_jarvis_token: str = Header("")):
     return phishing.listing()
 
 
+@app.get("/api/finances")
+def finances_api(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    import finances
+    return finances.listing()
+
+
 @app.get("/api/admin")
 def admin_mail_api(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
@@ -1113,6 +1120,7 @@ if __name__ == "__main__":
     __import__("supa").start()
     __import__("revenus").start()
     __import__("admin_mail").start()
+    __import__("finances").start()
     __import__("phishing").start()
     __import__("fuites").start()
     __import__("echeances").start()
