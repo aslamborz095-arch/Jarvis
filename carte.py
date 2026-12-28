@@ -129,6 +129,8 @@ def _derniere(kind=""):
 def create_card(occasion_: str = "", kind: str = "carte", pour: str = "", message: str = "", signature: str = "", date: str = "", heure: str = "", lieu: str = "", reponse: str = "", titre: str = "", modifie: bool = False):
     import creator, mentale, studio, visuel
     champs = {k: str(x or "").strip() for k, x in locals().items() if k in CHAMPS}
+    if (m := re.fullmatch(r"(?:à )?(\d{1,2}) ?[h:] ?(\d\d)?", champs["heure"])):      # « 19:00 » écrit par l'IA pour « 19 h »
+        champs["heure"] = f"{int(m[1])} h" + (f" {m[2]}" if m[2] and m[2] != "00" else "")
     for k in ("pour", "signature", "date", "heure", "lieu", "reponse"):
         if not _dit(champs[k]):      # date du jour et titre ajoutés par l'IA à une simple retouche (28/12)
             champs[k] = ""

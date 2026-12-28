@@ -1698,7 +1698,7 @@ def test_cartes_et_invitations():
         assert "À compléter" not in r3 and '"heure": "19 h"' in j and "L'anniversaire de Zoé" in j and "Autre" not in j, j
         st = {"messages": [{"role": "user", "content": "[2026-12-28 lundi 17 h] Sur l'invitation, mets l'heure : 20 h\n[consigne : texte]"}], "log": [], "steps": 0, "results": []}
         try:
-            brain._exec_outil(st, {"name": "create_card", "args": {"occasion_": "anniversaire", "kind": "invitation", "heure": "20 h", "date": "2026-12-28"}, "id": "1"})
+            brain._exec_outil(st, {"name": "create_card", "args": {"occasion_": "anniversaire", "kind": "invitation", "heure": "20:00", "date": "2026-12-28"}, "id": "1"})
         except KeyError:
             pass
         j = carte._derniere("invitation").read_text(encoding="utf-8"); dem, creator.CONNU.t = creator.CONNU.t, ""
