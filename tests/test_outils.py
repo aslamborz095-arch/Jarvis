@@ -1755,7 +1755,7 @@ def test_contrat_emploi_coupure():
         docmaker.create_document = vrai
     assert "carte professionnelle" in r and "40 €" in vus[0][1] and "14 jours" in vus[0][1] and "médiateur" in vus[0][1] and "titulaire d'une assurance" not in vus[0][1]
     assert brain.coupee("Bonjour, je suis en congés la semaine prochaine.\n\nPour toute urgence, contactez [indiquer la marche à suivre") and not brain.coupee("Bonjour, je suis en congés.\n\nPour toute urgence, contactez [nom].\n\nCordialement,\nJean Dupont et toute son équipe")
-    for s, h in (("Manager - Technology Risk Advisory – SAP Security and Authorizations chez Deloitte", True), ("Security Operations Lead chez Vitol", True), ("Chargé de sécurité (H/F) chez ROLEX", False), ("Agent de sûreté chez IT Services", False)):
+    for s, h in (("Manager - Technology Risk Advisory – SAP Security and Authorizations chez Deloitte", True), ("Security Operations Lead chez Vitol", True), ("Proton recrute : Product Security Lead", True), ("albedis recrute au poste de À distance", True), ("Chargé de sécurité (H/F) chez ROLEX", False), ("Agent de sûreté chez IT Services", False)):
         assert emploi.autre_metier("Suisse", s) == h, s
     lu, en = emploi._read, emploi.enabled
     emploi._read = lambda: {"offres": [{"id": str(i), "source": "jobup.ch", "raison": "Suisse", "subject": "Suggestions d'offres d'emploi", "date": f"2026-12-2{i}T10:00", "done": False} for i in range(5)] + [{"id": "9", "source": "LinkedIn", "raison": "Suisse", "subject": "Agent de sécurité chez HUG", "date": "2026-12-20T10:00", "done": False}]}

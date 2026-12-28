@@ -58,7 +58,7 @@ def controle(d):
         sp.append(f"Pôle France de lutte ({m[1]})")
     if re.search(r"(?i)arbitre national", con):
         sp.append("Arbitre national de lutte")
-    fo = [{"p": _date(e.get("annee"), con, e.get("titre")), "t": t(e.get("titre"), 110), "e": t(e.get("detail"), 110)} for e in d.get("formations") or [] if isinstance(e, dict) and t(e.get("titre"))][:7]
+    fo = [{"p": _date(e.get("annee"), con, e.get("titre")), "t": t(e.get("titre"), 110), "e": t(e.get("detail"), 110)} for e in d.get("formations") or [] if isinstance(e, dict) and t(e.get("titre")) and not re.search(r"(?i)p[ôo]le france|champion|arbitre", t(e.get("titre")))][:7]
     tel = t(d.get("telephone"), 24); mail = t(d.get("email"), 60)
     dit = lambda v: bool(v) and plain(v) in bas
     lg = [t(x, 50) for x in d.get("langues") or [] if t(x)]

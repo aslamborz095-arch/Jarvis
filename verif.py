@@ -134,7 +134,7 @@ MEMOS += [
     (re.compile(r"\b(?:mobilite|etirements?|souplesse|assouplissements?)\b"),
      "Une ligne par exercice : durée, côté, position en une phrase, sensation attendue. Le total doit faire la durée demandée. Termine par le signal d'arrêt (douleur vive ou pincement)."),
     (re.compile(r"(?=.*\b(?:ecris|redige|prepare|fais)\b)(?=.*\b(?:message|sms|texto)\b)(?!.*\b(?:mail|e-?mail)\b)"),
-     "Message court à envoyer par téléphone : trois à cinq phrases, sans ligne « Objet », sans « Madame, Monsieur », ton chaleureux et simple. Au plus un repère entre crochets. Clients de coaching : propose de caler la séance suivante."),
+     "Message court à envoyer par téléphone : trois à cinq phrases, sans ligne « Objet », sans « Madame, Monsieur », signé du prénom seul, ton chaleureux et simple. Au plus un repère entre crochets. Clients de coaching : propose de caler la séance suivante."),
     (re.compile(r"\bque (?:verifier|controler|regarder|faut-il verifier)\b|\bquoi verifier\b"),
      "Réponds en 5 ou 6 points courts, du plus important au moins important, avec la valeur ou le signe à regarder. Termine par ce qui interdit de rouler ou de continuer."),
     (re.compile(r"(?=.*\bscript\b)(?=.*\b(?:video|tiktok|reels?|short|youtube)\b)"),

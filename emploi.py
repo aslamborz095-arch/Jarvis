@@ -30,12 +30,12 @@ SUISSE = [r"\bsuisse\b", r"switzerland", r"schweiz", r"\bgeneve\b", r"geneva", r
 RX_PROFIL = re.compile("|".join(PROFIL))
 RX_SUISSE = re.compile("|".join(SUISSE))
 # Mails de compte / publicité : jamais des offres
-IGNORE = re.compile(r"vos posts?|impressions|bienvenue|welcome|activez? votre compte|confirmez? (votre )?(adresse|e-?mail)|mot de passe|newsletter|d[ée]sinscri|conseils? (cv|carri[èe]re)|salaire moyen|webinaire|"
+IGNORE = re.compile(r"\d+ conseils|entretien annuel|coach d.entretien|vos posts?|impressions|bienvenue|welcome|activez? votre compte|confirmez? (votre )?(adresse|e-?mail)|mot de passe|newsletter|d[ée]sinscri|conseils? (cv|carri[èe]re)|salaire moyen|webinaire|"
                     r"(consult|vu|regard)\w* votre profil|actualit[ée]s? des entreprises|formation continue|vous (suit|a envoyé)\b|profil populaire|jeux? de r[ée]flexion|jouent? [àa]|[àa] vous de jouer|invitation [àa] (rejoindre|se connecter|vous connecter)|"
                     r"nouveaux? messages?|anniversaire|candidature (a [ée]t[ée]|envoy|re[çc]ue|vue)", re.I)
 # « IT Manager chez Sigma Suisse » : un métier précis, en Suisse, mais pas le sien
 AUTRE_METIER = re.compile(r"\bchez\b|\bat\b", re.I)
-INFORMATIQUE = re.compile(r"\bSAP\b|cyber|information security|security (?:operations|engineer|architect|analyst|consultant|officer \(ciso)|\bCISO\b|\bSOC\b|\bIT\b|cloud|network|technology|authorizations|d[ée]velopp|technicien", re.I)      # « Security » d'ordinateur, ou maintenance d'appareils
+INFORMATIQUE = re.compile(r"netsecops|devsecops|product security|application security|poste de à distance|chatgpt|\bSAP\b|cyber|information security|security (?:operations|engineer|architect|analyst|consultant|officer \(ciso)|\bCISO\b|\bSOC\b|\bIT\b|cloud|network|technology|authorizations|d[ée]velopp|technicien", re.I)      # « Security » d'ordinateur, ou maintenance d'appareils
 VAGUE = re.compile(r"suggestions? d.offres|nouvelles offres (?:pour vous|d.emploi)$|offres? (?:du jour|de la semaine)", re.I)
 SECURITE = re.compile(r"s[ée]curit|security|s[ûu]ret|guard|surveill|ssiap|vigile", re.I)
 
@@ -144,6 +144,7 @@ def listing(limit=15):
     """Offres du profil à voir, vues récentes, et nombre d'offres hors profil ignorées (pour /tableau)."""
     st = _read()
     ms = sorted((e for e in st["offres"] if not IGNORE.search(e["subject"]) and not autre_metier(e.get("raison"), e["subject"])), key=lambda e: e["date"], reverse=True)   # anciens mails mal classés
+    vus = set(); ms = [e for e in ms if e.get("done") or not ((k := _norm(e["subject"])[:60]) in vus or vus.add(k)) or VAGUE.search(e["subject"])]      # même annonce reçue deux fois
     vagues, ms = [e for e in ms if VAGUE.search(e["subject"]) and not e.get("done")], [e for e in ms if not VAGUE.search(e["subject"])]
     for s in dict.fromkeys(e["source"] for e in vagues):      # cinq fois « Suggestions d'offres d'emploi » : une seule ligne
         x = [e for e in vagues if e["source"] == s]
