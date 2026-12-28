@@ -15,7 +15,7 @@ const F=C.u==="€"||C.u==="CHF"?"À mettre":"À faire";const nb=x=>x.toLocaleSt
 function montre(){const V=[...d.v.v].sort((a,b)=>a.q<b.q?-1:1),s=V.reduce((a,x)=>a+x.m,0),r=Math.max(0,C.t-s),a=jour(C.a),z=jour(C.z),h=jour(auj()),reste=Math.max(0,z-h),prevu=C.t*Math.min(1,Math.max(0,(h-a)/(z-a))),e=s-prevu;
  $("#s").textContent=nb(s);$("#b").textContent="sur "+nb(C.t);$("#j").style.width=Math.min(100,Math.max(0,s/C.t*100))+"%";
  const D=$("#d");D.replaceChildren();if(!r)D.append(el("b","Objectif atteint."));else if(!reste)D.append("Échéance passée. Il manque ",el("b",nb(r)),".");else if(Math.abs(e)<C.t*.01)D.append("Vous êtes dans les temps.");else D.append(e>0?"En avance de ":"En retard de ",el("b",nb(Math.abs(e)))," sur le rythme prévu.");
- $("#f").replaceChildren(...[["Reste",nb(r)],[F+" par semaine",r&&reste?nb(Math.ceil(r/Math.max(1,reste/7))):"–"],[F+" par mois",r&&reste?nb(Math.ceil(r/Math.max(1,reste/30.4))):"–"],["Échéance",new Date(C.z+"T12:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})]].map(([k,v])=>{const x=el("div");x.append(el("b",v),el("span",k));return x}));
+ $("#f").replaceChildren(...[["Reste",nb(r)],[F+" par semaine",r&&reste?nb(Math.ceil(r/Math.max(1,reste/7))):"–"],[F+" par mois",r&&reste?nb(Math.ceil(r/Math.max(1,(M=>M(z)-M(h))(x=>{const y=new Date(x*J);return y.getUTCFullYear()*12+y.getUTCMonth()+y.getUTCDate()/30.4}))-1e-6)):"–"],["Échéance",new Date(C.z+"T12:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})]].map(([k,v])=>{const x=el("div");x.append(el("b",v),el("span",k));return x}));
  const W=700,H=210,X=q=>8+(Math.min(z,Math.max(a,q))-a)/(z-a)*(W-16),Y=v=>H-30-Math.max(0,v)/Math.max(C.t,s)*(H-56);let c=0,p=`M${X(a)} ${Y(0)}`;V.forEach(x=>{const u=X(jour(x.q));p+=`L${u} ${Y(c)}`;c+=x.m;p+=`L${u} ${Y(c)}`});p+=`L${X(h)} ${Y(c)}`;
  $("#g").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Progression et rythme prévu"><path d="M8 ${Y(0)}H${W-8}" stroke="var(--trait)"/><path d="M${X(a)} ${Y(0)}L${X(z)} ${Y(C.t)}" stroke="var(--doux)" stroke-dasharray="5 6" fill="none" stroke-width="1.5"/><path d="${p}" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linejoin="round"/><circle cx="${X(h)}" cy="${Y(c)}" r="5" fill="var(--accent)"/><text x="8" y="${H-8}">${court(a)}</text><text x="${W-8}" y="${H-8}" text-anchor="end">${court(z)}</text><text x="${W-8}" y="${Y(C.t)-9}" text-anchor="end">Rythme prévu</text></svg>`;
  $("#v").replaceChildren(...V.reverse().map(x=>{const l=el("li"),b=el("button","Retirer");b.className="nu";b.onclick=()=>{const o=d.v.v;d.v.v=o.filter(y=>y!==x);d.garder();montre();Kit.mot("Retiré","Annuler",()=>{d.v.v=o;d.garder();montre()})};l.append(el("b",(x.m>0?"+ ":"− ")+nb(Math.abs(x.m))),el("span",x.n||""),el("time",court(jour(x.q))),b);return l}))}
@@ -86,10 +86,12 @@ def conseil(m):
     j = (z - datetime.date.today()).days
     if j < 14:
         return None
-    par_mois, par_sem = -(-v // (j / 30.4)), -(-v // (j / 7))
+    a = datetime.date.today()
+    nm = (z.year - a.year) * 12 + z.month - a.month + (z.day - a.day) / 30.4
+    par_mois, par_sem = -(-v // nm), -(-v // (j / 7))
     return (f"{_n(v)} {u} en {duree} : {_n(par_mois)} {u} par mois, soit {_n(par_sem)} {u} par semaine.\n1. Virement automatique de {_n(par_mois)} {u} le lendemain de la paie, vers un livret séparé. Le reste seulement est à dépenser.\n"
             f"2. Relevez vos trois derniers mois de compte : abonnements oubliés, livraisons, achats en ligne. Coupez d'abord les dépenses répétées.\n3. Renégociez ou comparez assurance, téléphone et internet : effet dès le mois suivant.\n"
-            f"4. Heures en plus, ventes d'objets : tout va directement sur le livret.\n5. Gardez une petite réserve pour l'imprévu, sinon le livret sert de découvert.\n6. Trop élevé ? Doublez la durée : {_n(-(-v // (j / 30.4 * 2)))} {u} par mois.\n\nDites « fais un suivi d'épargne de {_n(v)} {'euros' if u == '€' else 'francs'} en {duree} » : je crée la page avec votre avance ou votre retard.")
+            f"4. Heures en plus, ventes d'objets : tout va directement sur le livret.\n5. Gardez une petite réserve pour l'imprévu, sinon le livret sert de découvert.\n6. Trop élevé ? Doublez la durée : {_n(-(-v // (nm * 2)))} {u} par mois.\n\nDites « fais un suivi d'épargne de {_n(v)} {'euros' if u == '€' else 'francs'} en {duree} » : je crée la page avec votre avance ou votre retard.")
 
 
 def suivi(m):

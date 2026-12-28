@@ -1511,7 +1511,7 @@ def test_objectif():
     import objectif as o, datetime, instant, brain, studio, pathlib, verif
     assert o.mois(datetime.date(2026, 12, 31), 2) == datetime.date(2027, 2, 28)
     x = o.lit("comment economiser 3 000 euros en six mois ?"); assert x[0] == 3000 and x[1] == "€" and x[2] == o.mois(datetime.date.today(), 6), x
-    r = instant.answer("Comment économiser 3000 euros en six mois ?"); assert "3 000 € en 6 mois" in r and "par semaine" in r and ("500" in r or "50" in r), r
+    r = instant.answer("Comment économiser 3000 euros en six mois ?"); assert "3 000 € en 6 mois" in r and "par semaine" in r and ("500 € par mois" in r or datetime.date.today().day > 28) and "transparent}[hidden]" not in open("socle/kit.css").read(), r
     assert "échéance" in o.create_goal("x", 100, "€", "2020-01-01") and "Illisible" in o.create_goal("x", 100)
     f = o.create_goal("Écrire <b> mon roman", 200, "pages", str(o.mois(datetime.date.today(), 4)), 30); p = pathlib.Path(f.split(" : ", 1)[1]); h = p.read_text(encoding="utf-8")
     assert p.is_file() and "<b> mon" not in h and brain.fichier_cree(f); d = studio.essai(h); assert not d, d
