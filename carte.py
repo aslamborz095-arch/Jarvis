@@ -1,5 +1,5 @@
 """Cartes et invitations : bouquet ou feu d'artifice dessiné par calcul, texte exact. Sans IA : marche même quand les quotas sont vides (28/12)."""
-import datetime, html, math, random, re, time
+import html, json, math, random, re, time
 
 L, H = 840, 1188
 # occasion : (motif, fond, texte, couleurs, titre de la carte, message, « pour » de l'invitation)
@@ -102,8 +102,29 @@ svg{{position:absolute;inset:0}}main{{position:absolute;left:74px;right:74px;top
 u{{text-decoration-style:dotted;text-decoration-thickness:2px;text-underline-offset:6px}}</style></head><body><svg viewBox="0 0 {L} {H}" width="{L}" height="{H}">{(fleurs if motif == "fleurs" else eclats)(r, coul, clair, bas)}</svg><main>{corps}</main></body></html>"""
 
 
-def create_card(occasion_: str = "", kind: str = "carte", pour: str = "", message: str = "", signature: str = "", date: str = "", heure: str = "", lieu: str = "", reponse: str = "", titre: str = ""):
-    import creator, mentale, visuel
+CHAMPS = ("occasion_", "kind", "pour", "message", "signature", "date", "heure", "lieu", "reponse", "titre")
+
+
+def _derniere(kind=""):
+    """Réglages de la dernière carte (du même genre si possible), créée depuis moins d'une semaine."""
+    import visuel
+    fs = sorted((f for f in visuel.SOURCES.glob("*.carte.json") if time.time() - f.stat().st_mtime < 7 * 86400), key=lambda f: f.stat().st_mtime, reverse=True)
+    memes = [f for f in fs if ("invit" in kind.lower()) == f.name.startswith("Invitation")]
+    return (memes or fs or [None])[0]
+
+
+def create_card(occasion_: str = "", kind: str = "carte", pour: str = "", message: str = "", signature: str = "", date: str = "", heure: str = "", lieu: str = "", reponse: str = "", titre: str = "", modifie: bool = False):
+    import creator, mentale, studio, visuel
+    champs = {k: str(x or "").strip() for k, x in locals().items() if k in CHAMPS}
+    ancien = _derniere(kind) if modifie else None
+    if ancien:      # seuls les champs donnés changent, le reste de la carte est repris
+        avant = json.loads(ancien.read_text(encoding="utf-8"))
+        neuf = {k: champs[k] or avant.get(k, "") for k in CHAMPS}
+        neuf["kind"], neuf["occasion_"] = avant["kind"], avant["occasion_"]
+        if not titre and not pour:
+            neuf["titre"] = avant["titre"]
+        champs = neuf
+        occasion_, kind, pour, message, signature, date, heure, lieu, reponse, titre = (champs[k] for k in CHAMPS)
     t = lambda x, n: re.sub(r"\s+", " ", str(x or "")).strip()[:n]
     occ = occasion_ if occasion_ in OCCASIONS else occasion(occasion_) or occasion(f"{titre} {message}") or "fete"
     inv = bool(re.search(r"(?i)invit", kind)); d = OCCASIONS[occ]
@@ -120,12 +141,16 @@ def create_card(occasion_: str = "", kind: str = "carte", pour: str = "", messag
     if (faute := mentale.accents(titre + " " + message)):
         return faute
     page_ = page(v)
-    nom = f"{creator._slug(('Invitation ' if inv else 'Carte ') + titre)[:55]}-{time.strftime('%Y%m%d-%H%M%S')}"
+    nom = ancien.name[:-len(".carte.json")] if ancien else f"{creator._slug(('Invitation ' if inv else 'Carte ') + titre)[:55]}-{time.strftime('%Y%m%d-%H%M%S')}"
     png, pdf = visuel.SORTIE / f"{nom}.png", visuel.SORTIE / f"{nom}.pdf"
     if not visuel.photo(page_, "flyer", png, pdf):
         return "Carte impossible : ni Edge ni Chrome n'a pu la dessiner."
     visuel.SOURCES.mkdir(parents=True, exist_ok=True)
     (visuel.SOURCES / f"{nom}.flyer.html").write_text(page_, encoding="utf-8")
+    champs.update(occasion_=occ, kind="invitation" if inv else "carte", titre=titre, message=message)
+    (visuel.SOURCES / f"{nom}.carte.json").write_text(json.dumps(champs, ensure_ascii=False), encoding="utf-8")
+    studio.APERCUS.mkdir(parents=True, exist_ok=True)
+    (studio.APERCUS / f"{nom}.titre").write_text(("Invitation, " if inv else "Carte, ") + titre[0].lower() + titre[1:], encoding="utf-8")
     vides = [x for x in ("date", "heure", "lieu") if v[x].startswith("[")]
     return f"Visuel créé : {png}\nPour imprimer (A5) : {pdf}" + (f"\nÀ compléter : {', '.join(vides)}. Donnez-les moi, je la refais." if vides else "")
 
@@ -163,7 +188,7 @@ def direct(texte):
 
 S = {"type": "string"}
 SPECS = [("create_card", "Crée une carte (anniversaire, vœux, merci, mariage, naissance, bravo) ou une invitation, illustrée, format A5, image et PDF, en quelques secondes. kind = carte | invitation. occasion_ = anniversaire | mere (fête des mères ou des pères) | merci | mariage | naissance | voeux | fete. "
-          "Date, heure, lieu et prénom : seulement s'ils sont donnés, sinon laisse vide. N'attends pas ces informations pour créer.",
-          {"type": "object", "properties": {"occasion_": S, "kind": S, "pour": S, "message": S, "signature": S, "date": S, "heure": S, "lieu": S, "reponse": S, "titre": S}, "required": ["occasion_", "kind"]})]
+          "Date, heure, lieu et prénom : seulement s'ils sont donnés, sinon laisse vide. N'attends pas ces informations pour créer. Pour changer une carte déjà faite : modifie = true et seulement les champs à changer.",
+          {"type": "object", "properties": {"occasion_": S, "kind": S, "pour": S, "message": S, "signature": S, "date": S, "heure": S, "lieu": S, "reponse": S, "titre": S, "modifie": {"type": "boolean"}}, "required": ["occasion_", "kind"]})]
 FUNCS = {"create_card": create_card}
 DANGEROUS = set()

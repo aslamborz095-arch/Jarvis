@@ -1688,7 +1688,10 @@ def test_cartes_et_invitations():
     finally:
         carte.create_card = vrai
     if studio.navigateur():
-        r = carte.create_card("anniversaire", "invitation", "Zoé"); assert "À compléter : date, heure, lieu" in r and studio.cartes(r), r
+        r = carte.create_card("anniversaire", "invitation", "Zoé"); assert "À compléter : date, heure, lieu" in r and studio.cartes(r)[0]["titre"].startswith("Invitation, l'anniversaire"), r
+        r2 = carte.create_card("", "invitation", lieu="Chez mon oncle", heure="19 h", modifie=True)
+        assert "À compléter : date." in r2 and r2.split("\n")[0] == r.split("\n")[0], (r, r2)
+        assert "Zoé" in carte._derniere("invitation").read_text(encoding="utf-8")
     st = {"messages": [{"role": "user", "content": "Crée une invitation pour mon frère"}]}
     assert "Refusé" in brain.invented(st, {"name": "remember", "args": {"note": "x"}}) and not brain.invented({"messages": [{"role": "user", "content": "Retiens que j'aime le thé"}]}, {"name": "remember", "args": {"note": "x"}})
     assert "create_card" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Une carte pour l'anniversaire de Zoé, avec un mot drôle"}])]

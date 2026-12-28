@@ -622,6 +622,8 @@ def _exec_outil(st, c):
     if c["name"] in CREE:
         import creator
         creator.CONNU.t = "\n".join(m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str))
+        if c["name"] == "create_card" and isinstance(c["args"], dict) and re.search(r"\b(?:change|remplace|modifie|corrige|ajoute|mets|enleve)\b", _plain(creator.CONNU.t.split("\n")[-1] if creator.CONNU.t else "")) and not re.search(r"\b(?:cree|fais|prepare|nouvelle)\b", _plain(creator.CONNU.t.split("\n")[-1] if creator.CONNU.t else "")):
+            c["args"]["modifie"] = True
         if c["name"] == "create_document" and isinstance(c["args"], dict):
             c["args"]["content"] = creator.sans_contact(str(c["args"].get("content", "")))
     st["dernier_outil"] = out = bouclier.filtre(c["name"], tools.execute(c["name"], c["args"]), st["log"])
