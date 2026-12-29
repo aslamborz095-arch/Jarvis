@@ -29,6 +29,7 @@
 
   function carte(c) {
     if (WALL()) return;
+    window.FX3D?.signal?.("ok");
     const page = c.genre === "appli" || c.genre === "site";
     if (c.genre === "3d") { const k = ouvrir(c.titre); k.append(fiche(c)); return; }
     const k = ouvrir(c.titre, page);
@@ -92,7 +93,7 @@
     for (let i = 0; i < corps.length; ) {
       if (/^\s*\|/.test(corps[i])) {
         const t = el("table"), ligne = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((x) => x.trim());
-        for (let n = 0; i < corps.length && /^\s*\|/.test(corps[i]); i++) { if (/^[\s|:-]+$/.test(corps[i])) continue; const tr = el("tr"); ligne(corps[i]).forEach((x) => { const c = riche(el(n ? "td" : "th"), x); if (n && /^(libre|pris)$/.test(x)) c.className = x; tr.append(c); }); t.append(tr); n++; }
+        for (let n = 0; i < corps.length && /^\s*\|/.test(corps[i]); i++) { if (/^[\s|:-]+$/.test(corps[i])) continue; const tr = el("tr"); tr.style.setProperty("--i", Math.min(n, 12)); ligne(corps[i]).forEach((x) => { const c = riche(el(n ? "td" : "th"), x); if (n && /^(libre|pris)$/.test(x)) c.className = x; tr.append(c); }); t.append(tr); n++; }
         k.append(t); continue;
       }
       const court = (l) => !PUCE.test(l) && l.length < 170 && !/^\s*\|/.test(l) && corps.length > 3;

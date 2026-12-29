@@ -286,3 +286,9 @@ body.wallpaper .idees,body.listening .idees,body.thinking .idees,body.speaking .
 .moi .v button{padding:0 10px;height:46px;background:none;border:0;border-radius:10px;font:400 14.5px/1 var(--body);color:var(--mute);cursor:pointer}.moi .v button:hover{color:var(--ink);background:rgba(140,205,230,.1)}.moi .v button:focus-visible{outline:2px solid var(--c)}.moi .btns{margin-top:18px}@media(max-width:600px){.moi .v{grid-template-columns:1fr 1fr}.moi .v label:first-child{grid-column:1/3}.moi .v button{grid-column:1/3;justify-self:start;margin-left:-10px;height:40px}}
 
 td.libre{color:#6fe3a8}td.pris{color:var(--mute)}
+
+/* ---------- Mouvement : le texte d'état se pose, la scène s'ouvre sous un trait de lumière, les lignes arrivent l'une après l'autre ---------- */
+#state.neuf{animation:pose .5s cubic-bezier(.2,.8,.2,1)}@keyframes pose{from{opacity:0;transform:translateY(7px);letter-spacing:.14em}}
+#stage{position:relative}#stage::before{content:"";position:absolute;z-index:2;top:0;left:0;height:1px;width:45%;background:linear-gradient(90deg,transparent,var(--c),transparent);opacity:0;pointer-events:none;animation:trait 1.1s .12s cubic-bezier(.4,0,.2,1)}
+@keyframes trait{0%{opacity:0;transform:translateX(-60%)}25%{opacity:1}100%{opacity:0;transform:translateX(230%)}}
+#s-corps tr{animation:in .4s calc(var(--i,0)*45ms + .1s) both cubic-bezier(.2,.8,.2,1)}

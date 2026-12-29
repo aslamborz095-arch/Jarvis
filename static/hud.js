@@ -233,6 +233,7 @@ function setState(s, label) {
   if (s) document.body.classList.add(s);
   if (window.FX) FX.state = s || "idle";
   const t = label || LABELS[s] || "EN VEILLE";
+  if ($("state").textContent !== t) { $("state").classList.remove("neuf"); void $("state").offsetWidth; $("state").classList.add("neuf"); }
   $("state").textContent = t; $("state").dataset.text = t;
 }
 
@@ -435,7 +436,7 @@ async function askLive(text, form) {   // form : photo (FormData) ; sinon messag
 async function decide(id, approve) {
   $("confirm").hidden = true; setState("thinking", "EXÉCUTION");
   try { handle(await api("/api/confirm", { method: "POST", body: JSON.stringify({ id, approve }) })); }
-  catch (e) { line("Erreur : " + e.message); setState(""); }
+  catch (e) { line("Erreur : " + e.message); window.FX3D?.signal?.("ko"); setState(""); }
 }
 async function send(text) {
   text = text.trim(); if (!text) return;
@@ -451,7 +452,7 @@ async function send(text) {
     live.on = false;
     if (e.message === "auth") return setState("");
     if (!SOLO && e instanceof TypeError) { setSolo(true); return handle(await soloAsk(text)); }   // PC coupé en pleine demande
-    line("Erreur : " + e.message); setState("");
+    line("Erreur : " + e.message); window.FX3D?.signal?.("ko"); setState("");
   }
 }
 $("form").onsubmit = (e) => { e.preventDefault(); send($("input").value); $("input").value = ""; };
@@ -471,7 +472,7 @@ $("img-file").onchange = async () => {
   lastAsked = q || (doc ? f.name : "Photo"); setState("thinking", "ANALYSE"); typeOut("…", lastAsked);
   const fd = new FormData(); fd.append("file", f, f.name || "photo.jpg"); fd.append("question", q);
   try { const { res, streamed } = await askLive(lastAsked, fd); handle(res, streamed && !res.confirm ? "streamed" : true); }
-  catch (e) { live.on = false; line("Erreur : " + e.message); setState(""); }
+  catch (e) { live.on = false; line("Erreur : " + e.message); window.FX3D?.signal?.("ko"); setState(""); }
 };
 
 // ---------- Voix (entrée) : arrêt automatique quand vous vous taisez ----------

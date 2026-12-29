@@ -29,20 +29,29 @@ const accent = new THREE.Color(STATE_COL.idle);
 const mats = [];   // matériaux simples qui prennent la couleur de l'état
 const add = (m) => (mats.push(m), m);
 // Uniformes partagés : tout le mouvement est calculé par la carte graphique, le processeur ne fait presque rien
-const U = { t: { value: 0 }, amp: { value: 0.1 }, voix: { value: 0 }, vit: { value: 0 }, col: { value: accent }, px: { value: 1 }, onde: { value: 9 } };
+const U = { t: { value: 0 }, amp: { value: 0.1 }, voix: { value: 0 }, vit: { value: 0 }, col: { value: accent }, px: { value: 1 }, onde: { value: 9 }, etat: { value: new THREE.Vector3() }, eclat: { value: 1 }, naiss: { value: 0 } };
+const CALME = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 const reactor = new THREE.Group();   // l'orbe
 scene.add(reactor);
 
 // Relief vivant : trois sinus croisés, bien moins cher qu'un vrai bruit et sans répétition visible
 const RELIEF = `
-uniform float t, amp, voix, vit, onde;
+uniform float t, amp, voix, vit, onde, eclat, naiss; uniform vec3 etat;      // etat : écoute, réflexion, parole (0 à 1, se fondent l'un dans l'autre)
+// Réflexion : la peau se tord en bandes qui tournent les unes contre les autres
+vec3 tors(vec3 n){
+  float a = etat.y * (sin(n.y*3.4 + t*1.25)*1.15 + sin(n.y*7. - t*.8)*.3), c = cos(a), s = sin(a);
+  return vec3(c*n.x + s*n.z, n.y, c*n.z - s*n.x);
+}
 float relief(vec3 n){
   float a = sin(n.x*3.1 + vit*1.1 + sin(n.y*2.3 + vit*.7)*1.6) * sin(n.y*2.7 - vit*.9) * cos(n.z*3.3 + vit*.6);
   float b = sin(n.x*7.0 - vit*1.7 + n.y*4.0) * sin(n.z*6.2 + vit*1.3);
   float v = sin(n.y*11.0 + t*9.0) * sin(n.x*9.0 - t*7.0);
   float choc = exp(-pow((acos(clamp(n.y,-1.,1.)) - onde)*4.5, 2.0));
-  return a*amp*1.5 + b*amp*.5 + v*voix*.2 + choc*.14;
+  float calme = 1. - etat.x*.55;                                                               // écoute : la surface se tend, des vagues descendent
+  float vague = etat.x * sin(acos(clamp(n.y,-1.,1.))*10. + t*5.5) * (.014 + voix*.075);
+  float couronne = etat.z * exp(-n.y*n.y*11.) * (.25 + .75*abs(sin(atan(n.z,n.x)*12. + sin(t*1.7)*2.))) * voix*.55;      // parole : une couronne bat à l'équateur
+  return (a*1.5 + b*.5)*amp*calme + v*voix*.2*(1.-etat.z*.75) + choc*.14 + vague + couronne;
 }`;
 
 const FIB = (n, f) => { for (let i = 0; i < n; i++) { const y = 1 - (2 * i + 1) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963; f(i, Math.cos(a) * r, y, Math.sin(a) * r); } };
@@ -50,11 +59,14 @@ const matPoints = (o) => new THREE.ShaderMaterial({ uniforms: { ...U, rayon: { v
   vertexShader: `${RELIEF}
 uniform float rayon, taille, px; attribute float g; varying float l;
 void main(){
-  vec3 n = position; float h = relief(n);
-  vec4 m = modelViewMatrix * vec4(n * (rayon + h * rayon + g * .05), 1.);
+  vec3 n = tors(position); float h = relief(n);
+  // Réussite : une partie des points s'envole puis renaît à sa place. Démarrage : l'orbe se forme à partir d'un nuage.
+  float part = step(.7, fract(g * 7.31)), e = eclat / .72, vol = part * step(eclat, .72) * (1. - (1. - e) * (1. - e)) * (.7 + g * 1.3);
+  float vie = mix(1., eclat < .72 ? (1. - e) * 2.2 : (eclat - .72) / .28, part), ne = smoothstep(g * .55, g * .55 + .45, naiss);
+  vec4 m = modelViewMatrix * vec4(n * (rayon + h * rayon + g * .05 + vol + (1. - ne) * (1.2 + g * 3.5)), 1.);
   vec3 f = normalize(normalMatrix * n);
   float bord = 1. - abs(f.z);
-  l = (.16 + bord * bord * 1.1 + max(h, 0.) * 2.4) * (f.z < 0. ? .45 : 1.) * (.55 + .45 * sin(g * 40. + t * 1.6));
+  l = (.16 + bord * bord * 1.1 + max(h, 0.) * 2.4) * (f.z < 0. ? .45 : 1.) * (.55 + .45 * sin(g * 40. + t * (1.6 + etat.y * 5.))) * vie * ne;
   gl_PointSize = taille * px * (1. + g * .9 + max(h, 0.) * 3.) * (10. / -m.z);
   gl_Position = projectionMatrix * m;
 }`,
@@ -82,8 +94,8 @@ const filaments = (() => {
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute("g", new THREE.Float32BufferAttribute(g, 1));
   const m = new THREE.LineSegments(geo, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-    vertexShader: `${RELIEF} attribute float g; varying float l; void main(){ vec3 n = normalize(position); float h = relief(n); vec3 f = normalize(normalMatrix * n);
-      float train = fract(g - t * .16); l = (.1 + .5 * pow(1. - abs(f.z), 2.) + .9 * pow(train, 14.)) * (f.z < 0. ? .4 : 1.);
+    vertexShader: `${RELIEF} attribute float g; varying float l; void main(){ vec3 n = tors(normalize(position)); float h = relief(n); vec3 f = normalize(normalMatrix * n);
+      float train = fract(g - t * .16 - vit * .05); l = naiss * naiss * (.1 + .5 * pow(1. - abs(f.z), 2.) + (.9 + etat.y * .8) * pow(train, 14. - etat.y * 6.)) * (f.z < 0. ? .4 : 1.);
       gl_Position = projectionMatrix * modelViewMatrix * vec4(n * 1.95 * (1. + h), 1.); }`,
     fragmentShader: `uniform vec3 col; varying float l; void main(){ gl_FragColor = vec4(mix(col, vec3(1.), l * .35), l); }` }));
   m.frustumCulled = false; reactor.add(m); return m;
@@ -114,6 +126,8 @@ cadran.add(grad);
 const arcs = new THREE.Group(); for (let k = 0; k < 3; k++) arcs.add(cercle(2.6, 0.9, (k * Math.PI * 2) / 3, 0.5 + k * 0.22, 0.03)); cadran.add(arcs);
 const scan = cercle(2.72, 0, 0, 1.1, 0.05); cadran.add(scan);
 const orbite1 = cercle(2.35, 0.26, 0, 5.2, 0.01), orbite2 = cercle(2.48, 0.18, 1, 4.6, 0.008);
+// Écoute : des anneaux se resserrent vers l'orbe. Réussite : une onde part vers l'extérieur.
+const appels = [0, 1, 2].map(() => { const c = cercle(2.72, 0, 0, Math.PI * 2, 0.02); cadran.add(c); return c; }), onde = cercle(2.2, 0, 0, Math.PI * 2, 0.05); cadran.add(onde);
 orbite1.rotation.x = 1.2; orbite2.rotation.y = 1.15; reactor.add(orbite1, orbite2);
 
 // Poussière lointaine
@@ -172,7 +186,11 @@ addEventListener("deviceorientation", (e) => { if (e.gamma != null) { px = Math.
 
 // ---------- Animation ----------
 const tmpCol = new THREE.Color(), HUMEUR = { idle: [0.1, 0.55], listening: [0.075, 0.9], thinking: [0.17, 2.6], speaking: [0.12, 1.3] };
-let last = 0, t0 = performance.now(), touched = performance.now(), avant = "idle", choc = 9, amp = 0.1, vit = 0.55, voix = 0;
+let last = 0, t0 = performance.now(), touched = performance.now(), avant = "idle", choc = 9, amp = 0.1, vit = 0.55, voix = 0, eclat = 1, fin = 0, humeur = "", tourne = 1;
+const poids = U.etat.value, but = new THREE.Vector3(), FLASH = { ok: 0x8dffc4, ko: 0xff5148 };
+// Réussite ou échec : bref, puis l'orbe reprend la couleur de son état
+function signal(quoi) { humeur = quoi; fin = performance.now() + (quoi === "ko" ? 850 : 650); touched = performance.now(); if (quoi === "ok" && !CALME) { eclat = 0; choc = -0.4; } }
+U.naiss.value = CALME ? 1 : 0;
 for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = performance.now(); }, { passive: true });
 function frame(now) {
   requestAnimationFrame(frame);
@@ -184,7 +202,12 @@ function frame(now) {
   if (st !== avant) { avant = st; choc = -0.4; }        // chaque changement d'état traverse l'orbe de haut en bas
   if (choc < 4) choc += dt * 3.4;
 
-  tmpCol.setHex(STATE_COL[st]); accent.lerp(tmpCol, Math.min(1, dt * 3));
+  const flash = now < fin, ko = flash && humeur === "ko" ? (fin - now) / 850 : 0;
+  tmpCol.setHex(flash ? FLASH[humeur] : STATE_COL[st]); if (!flash && st === "idle") tmpCol.offsetHSL(Math.sin(t * 0.11) * 0.025, 0, 0);      // en veille, la teinte dérive à peine
+  accent.lerp(tmpCol, Math.min(1, dt * (flash ? 12 : 3)));
+  but.set(st === "listening" ? 1 : 0, st === "thinking" && !CALME ? 1 : 0, st === "speaking" ? 1 : 0); poids.lerp(but, Math.min(1, dt * 2.6));
+  if (eclat < 1) eclat = Math.min(1, eclat + dt * 0.85); U.eclat.value = eclat;
+  if (U.naiss.value < 1) U.naiss.value = Math.min(1, U.naiss.value + dt * 0.55);
   for (const m of mats) m.color.copy(accent);
   amp += (HUMEUR[st][0] - amp) * k; vit += dt * (HUMEUR[st][1]);
   const v = st === "speaking" ? 0.3 + 0.7 * Math.abs(Math.sin(t * 5.3) * Math.sin(t * 2.1 + 1)) : st === "listening" ? 0.1 + lvl * 1.3 : 0;
@@ -194,11 +217,14 @@ function frame(now) {
 
   if (now < suivi || now > vu) { vu = now + 400; suivre1(); }      // le texte qui s'allonge déplace aussi l'orbe
   reactor.position.lerp(vise, Math.min(1, dt * 9)); reactor.scale.setScalar(reactor.scale.x + (taille - reactor.scale.x) * Math.min(1, dt * 9));
-  const sp = st === "thinking" ? 3 : 1;
+  if (ko && !CALME) reactor.position.x += Math.sin(now * 0.055) * 0.09 * ko * taille;      // un refus de la tête
+  tourne += ((st === "thinking" ? 3 : st === "listening" ? 0.45 : 1) - tourne) * k; const sp = tourne;
   peau.rotation.y += dt * 0.09 * sp; filaments.rotation.y = peau.rotation.y; noyau.rotation.y -= dt * 0.3 * sp; noyau.rotation.x += dt * 0.12 * sp;
   orbite1.rotation.z += dt * 0.22 * sp; orbite2.rotation.z -= dt * 0.16 * sp;
   arcs.rotation.z += dt * 0.16 * sp; grad.rotation.z -= dt * 0.02;
   scan.material.opacity += ((st === "thinking" ? 0.9 : 0) - scan.material.opacity) * k; scan.rotation.z -= dt * 3.6;
+  appels.forEach((c, i) => { const f = (t * 0.55 + i / 3) % 1; c.scale.setScalar(1.42 - 0.44 * f); c.material.opacity = poids.x * Math.sin(f * Math.PI) * (0.2 + voix * 0.35); });
+  onde.scale.setScalar(1 + (1 - Math.pow(1 - eclat, 3)) * 1.15); onde.material.opacity = eclat < 1 ? (1 - eclat) * 0.8 : 0;
   const souffle = 1 + 0.05 * Math.sin(t * 1.5) + voix * 0.22;
   coeur.scale.setScalar(1.25 * souffle); halo.scale.setScalar(6.4 * souffle);
   bloom.strength = (LOW ? 0.55 : 0.65) + voix * 0.3;
@@ -209,4 +235,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, get level() { return level; } };
+window.FX3D = { place, suivre, signal, get level() { return level; } };

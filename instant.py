@@ -498,6 +498,22 @@ def _calories(m):
             + ("Le bas compte la technique et les pauses, le haut un effort presque continu.\n" if a != b else "") + ("" if p else "Donnez-moi votre poids pour affiner.\n") + "Une montre peut s'en écarter nettement.\nSource : https://pacompendium.com/sports/")
 
 
+def _kdp(m):
+    """Redevance d'un ebook sur Amazon.fr ; fourchette des 70 % élargie le 07/07/2026 (2,69 à 12,99 €), l'IA n'en parlait pas."""
+    x = re.search(r"\b(\d{1,3}(?:[.,]\d{1,2})?) ?(?:€|euros?)", m.group(0))
+    f = lambda v: f"{v:.2f}".replace(".", ",") + " €"
+    p70 = lambda p: 2.69 <= p <= 12.99
+    gain = lambda p: .7 * (p / 1.055 - .12) if p70(p) else .35 * p / 1.055
+    prix = [float(x[1].replace(",", "."))] if x else [0.99, 2.99, 4.99, 6.99]
+    if not .89 <= min(prix) <= 215:
+        return "Amazon.fr accepte un ebook entre 0,89 et 215 €."
+    return (("Prix d'un ebook sur Amazon.fr :\n\n" if not x else f"Ebook vendu {f(prix[0])} sur Amazon.fr :\n\n") + "| Prix affiché | Taux | Pour vous |\n| --- | --- | --- |\n"
+            + "\n".join(f"| {f(p)} | {70 if p70(p) else 35} % | {f(gain(p))} |" for p in prix)
+            + "\n\n- 70 % seulement entre 2,69 et 12,99 €. Au-dessous ou au-dessus : 35 %.\n- Compté : TVA de 5,5 % retirée, fichier d'environ 1 Mo. Un livre plein d'images coûte plus cher à livrer.\n- Restent vos cotisations et l'impôt."
+            + ("" if x else "\n- Premier roman : 2,99 à 4,99 €. Le tome 1 d'une série peut descendre à 0,99 € pour faire lire la suite.\n- Regardez dix livres du même genre et du même nombre de pages, puis testez un prix pendant un mois.")
+            + "\nSource : https://kdp.amazon.com/fr_FR/help/topic/G201645470")
+
+
 def _etsy(m):
     """Ce qui reste d'une vente Etsy en France, frais de novembre 2026."""
     x = re.search(r"\b(\d{1,3}(?:[.,]\d{1,2})?) ?(?:€|euros?)", m.group(0))
@@ -1079,7 +1095,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:secousses?|vibrations?|stabilis\w+|tremble\w*|bouge)\b)(?=.*\b(?:video|camera|filme\w*|gopro|images?)\b)(?=.*\b(?:moto|guidon|casque)\b).{15,130}", _relu("video_moto")),
     (r"(?=.*\bechauffement\b)(?=.*\blutte\b)(?!.*\b(?:enfants?|petits|ans|jeunes|ados?|boxe|video|affiche|pdf|word|document|chrono)\b).{12,110}", _relu("echauffement")),
     (r"(?=.*\b(?:nettoyer|laver|entretenir|nettoyage|desinfecter)\b)(?=.*\bcasque\b)(?!.*\b(?:audio|bluetooth|ecouteurs?|jbl|sony|gants)\b).{10,90}", _relu("casque")),
-    (r"(?=.*\b(?:visiteur|quelqu'un|personne|famille|accompagnant|patient|gens)\b.{0,25}\b(?:filme|filment|filmer|prend des photos|prend en photo|enregistre)\b)(?=.*\b(?:urgences?|hopital|service|salle d'attente|couloir)\b)(?!.*\b(?:je peux|puis-je|j'ai le droit|mon telephone|roman)\b).{15,130}", _relu("visiteur_filme")),
+    (r"(?=.*\b(?:visiteur|quelqu'un|personne|famille|accompagnant|patient|gens)\b.{0,25}\b(?:filme|filment|filmer|prend des photos|prend en photo|enregistre)\b)(?=.*\b(?:urgences?|hopital|service|salle d'attente|couloir)\b)(?!.*\b(?:drones?|je peux|puis-je|j'ai le droit|mon telephone|roman)\b).{15,130}", _relu("visiteur_filme")),
     (r"(?=.*\b(?:filmer|filme|enregistrer|photographier|prendre en photo)\b)(?=.*\b(?:patients?|agresseur|personne agressive|visiteurs?|agressi\w+)\b)(?=.*\b(?:puis|peux|peut|droit|legal|interdit|autorise|risque)\b)(?!.*\b(?:suisse|roman|scene)\b).{15,130}", _relu("filmer")),
     (r"(?=.*\b(?:tarifs?|prix|facturer|combien (?:demander|prendre))\b)(?=.*\b(?:coaching|coach|cours de lutte|seances?)\b)(?=.*\b(?:fixer|definir|choisir|calculer|etablir|facturer|demander|prendre)\b)(?!.*\b(?:suisse|payer|devis|facture|affiche|flyer|excel|tableau)\b).{12,130}", _relu("tarif_coaching")),
     (r"(?=.*\b(?:buee|condensation|humidite|eau)\b)(?=.*\b(?:phares?|optiques?|feux?)\b)(?!.*\b(?:plongee|gaz|cuisson|eteindre|incendie)\b).{10,120}", _relu("buee_phare")),
@@ -1131,6 +1147,10 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\bmoto\b|.*(?:§M))(?=.*\bcontroles? techniques?\b)(?!.*\b(?:suisse|voiture|acheter|vendre|vente)\b).{12,120}", _relu("ct_moto")),
     (r"(?=.*\b(?:perd\w*|vole\w*|vol)\b)(?=.*\b(?:portefeuille|papiers|sac a main|sacoche)\b)(?=.*\b(?:que faire|quoi faire|faire|demarches?|j'ai|comment)\b)(?!.*\b(?:roman|scene|moto|voiture|patient|visiteur|poids|retrouve\w*)\b).{12,120}", _relu("portefeuille")),
     (r"(?=.*\b(?:allemand|suisse allemand)\b)(?=.*\b(?:apprendre|apprends|parler|niveau|besoin|obligatoire|faut-il)\b)(?=.*\b(?:suisse|travailler)\b)(?!.*\b(?:traduis|programme|planning|semaines)\b).{15,130}", _relu("allemand_suisse")),
+    (r"(?=.*\bdrones?\b)(?=.*\b(?:hopital|urgences|heliport|helistation|helicoptere|etablissement)\b)(?!.*\b(?:roman|scene|livrer|acheter)\b).{12,140}", _relu("drone_hopital")),
+    (r"(?=.*\brouill\w*)(?=.*\breservoirs?\b)(?!.*\b(?:prix|acheter|suisse)\b).{12,120}", _relu("rouille_reservoir")),
+    (r"(?=.*\b(?:sac|affaires|emporter|prendre|apporter|liste)\b)(?=.*\b(?:competition|tournoi)\b)(?=.*\b(?:lutte|lutteur|grappling)\b)(?!.*\b(?:achete\w*|sac de lutte|poids|excel|pdf)\b).{12,120}", _relu("sac_competition")),
+    (r"(?=.*\b(?:ebooks?|livre numerique|kindle|kdp)\b)(?=.*\b(?:prix|gagne\w*|rapporte\w*|redevances?|touche\w*|vendu)\b)(?=.*\b(?:fixer|combien|quel|quels|choisir|calcul\w*)\b)(?!.*\b(?:pub|publicite|ads|etsy|broche|papier|ce mois|cette semaine|j'ai|liseuse|abonnement)\b).{12,130}", _kdp),
     (r"(?:(?:aide|aidez)[ -]moi a (?:choisir|decider|trancher)|j'hesite|je n'arrive pas a (?:choisir|decider|trancher)|je dois choisir) entre .{6,130}", lambda m: __import__("choix").direct(m)),
     (r"(?:(?:fais|cree|prepare|donne)(?:[ -]moi)? )?(?:un |le )?(?:tableau|comparateur|comparatif|aide[ -]moi)? ?(?:pour |a |de )?(?:comparer?|choisir entre) (?:mes |ces |les |des )?(?:deux |trois |quatre |[234] )?(?:offres?(?: d'emploi)?|appartements|voitures|motos|studios|telephones|projets)", lambda m: __import__("choix").direct(m)),
     (r"(?=.*\bcalories?\b|.*\bkcal\b)(?=.*\b(?:brule\w*|depens\w*|perd\w*|combien)\b)(?=.*\b(?:lutte|grappling|judo|jujitsu|jjb|sac de (?:frappe|boxe)|boxe|sparring|mma|course|courir|footing|jogging)\b)(?!.*\b(?:mange\w*|manger|repas|par jour|semaine|programme)\b).{12,120}", _calories),

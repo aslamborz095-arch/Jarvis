@@ -3129,6 +3129,18 @@ def test_noms():
         assert not re.search("0 892|80 points|on travaille en français", instant.answer(q) or ""), q
 
 
+def test_orbe_et_kdp():
+    import instant, verif
+    js = (pathlib.Path(__file__).parent.parent / "static" / "fx3d.js").read_text(encoding="utf-8")
+    assert "prefers-reduced-motion" in js and all(x in js for x in ("uniform vec3 etat", "vec3 tors(", "function signal(", "naiss")) and "signal?.(\"ok\")" in (pathlib.Path(__file__).parent.parent / "static" / "stage.js").read_text(encoding="utf-8")
+    for q, m in (("Comment fixer le prix d'un ebook sur Amazon ?", "| 4,99 € | 70 % | 3,23 € |"), ("Combien je gagne sur un ebook vendu 1,99 euros ?", "35 % | 0,66 €"), ("Comment gérer un visiteur qui filme avec son drone au-dessus de l'hôpital ?", "hélistation"),
+                 ("Comment enlever de la rouille sur un réservoir de moto ?", "vapeurs d'essence"), ("Que mettre dans un sac pour une compétition de lutte ?", "claquettes"), ("Un visiteur filme dans les urgences, que faire ?", "interdit de filmer")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+    for q in ("Quel poids pour une compétition de lutte ?", "Combien j'ai gagné avec mon ebook ?", "Quel drone acheter ?"):
+        assert not re.search("claquettes|Prix affiché|hélistation", instant.answer(q) or ""), q
+    assert "vérité" in verif.memo("Comment expliquer un trou dans mon CV en entretien ?")
+
+
 def test_rien_de_personnel():
     """29/12 : dépôt public. Nom, ville, véhicules : dans data/perso.json seulement ; sans ce fichier, tout démarre, neutre."""
     import os, subprocess
