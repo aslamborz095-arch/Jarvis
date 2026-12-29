@@ -107,8 +107,17 @@
 <div id="cfg" class="modal" hidden>
   <div class="box reglages" role="dialog" aria-label="Réglages">
     <div class="r-tete"><h2>Réglages</h2><button id="cfg-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <nav class="r-nav"><button type="button" data-va="Voix" class=on>Voix</button><button type="button" data-va="Cerveaux">Cerveaux</button><button type="button" data-va="Micro">Micro</button><button type="button" data-va="Connecteurs">Connecteurs</button><button type="button" data-va="Claude">Claude</button><button type="button" data-va="Google">Google</button></nav>
-    <section data-nom="Voix">
+    <nav class="r-nav"><button type="button" data-va="Moi" class=on>Moi</button><button type="button" data-va="Voix">Voix</button><button type="button" data-va="Cerveaux">Cerveaux</button><button type="button" data-va="Micro">Micro</button><button type="button" data-va="Connecteurs">Connecteurs</button><button type="button" data-va="Claude">Claude</button><button type="button" data-va="Google">Google</button></nav>
+    <section data-nom="Moi" class="moi">
+    <p class="muted">Pour signer vos courriers, la météo, les trajets et les pleins. Gardé sur votre PC, jamais publié ; les IA en ligne qui vous répondent lisent votre nom et votre ville.</p>
+    <div class="deux"><label>Prénom<input id="moi-prenom" autocomplete="off"></label><label>Nom<input id="moi-nom" autocomplete="off"></label></div>
+    <div class="deux"><label>Métier<input id="moi-poste" autocomplete="off"></label><label>Ville<input id="moi-ville" autocomplete="off"></label></div>
+    <h3>Véhicules</h3>
+    <div id="moi-v"></div>
+    <p id="moi-out" class="muted" role="status"></p>
+    <div class="btns"><button id="moi-plus" class="ghost" type="button">Ajouter un véhicule</button><button id="moi-ok" type="button">Enregistrer</button></div>
+    </section>
+    <section data-nom="Voix" hidden>
     <select id="vx"></select>
     <label class="muted">Grave <input id="vx-pitch" type="range" min="-30" max="5" step="1"></label>
     <label class="muted">Lenteur / débit <input id="vx-rate" type="range" min="-25" max="15" step="1"></label>

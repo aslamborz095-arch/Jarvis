@@ -1672,7 +1672,7 @@ def test_contraste_visuel():
         assert visuel.lisible(n[0], "carte")[1] == 1
     vrai = tools.load_notes; tools.load_notes = lambda: [{"note": "Il vit à Dijon ou dans les environs."}]
     try:
-        assert instant.answer("Quelle est ma ville ?").startswith("Dijon,")
+        assert "Dijon" in instant.answer("Quelle est ma ville ?")
     finally:
         tools.load_notes = vrai
 
@@ -1814,7 +1814,7 @@ def test_reglages_etiquette():
     d = pathlib.Path(instant.__file__).parent / "static"; h = (d / "index.html").read_text(encoding="utf-8"); js = (d / "hud.js").read_text(encoding="utf-8")
     ids = set(re.findall(r'id="([\w-]+)"', h)); manque = {x for x in re.findall(r'\$\("((?:cfg|vx|br|mcp|g|c|ph)-[\w-]+)"\)', js)} - ids
     assert not manque, manque
-    bloc = h[h.index('id="cfg"'):]; assert bloc.count("<section data-nom=") == 6 and h.count("<section") == h.count("</section>") and h.count("<div") == h.count("</div>"), (h.count("<div"), h.count("</div>"))
+    bloc = h[h.index('id="cfg"'):]; assert bloc.count("<section data-nom=") == 7 and h.count("<section") == h.count("</section>") and h.count("<div") == h.count("</div>"), (h.count("<div"), h.count("</div>"))
     if studio.navigateur():
         r = papiers.create_label("Zoé Martin", "12 rue des Lilas, 21000 Dijon", mention="fragile"); assert "À compléter : votre adresse" in r and studio.cartes(r)[0]["titre"] == "Étiquette de colis, Zoé Martin", r
     for q, m in (("Combien de temps charger une batterie de moto avec un chargeur 1 ampère ?", "10 à 12 heures à 1 A"), ("Combien de temps pour charger une batterie de voiture de 60 Ah avec un chargeur de 4 ampères ?", "18 heures à 4 A"), ("Comment entretenir la batterie de ma moto en hiver ?", "maintien"),
@@ -3029,6 +3029,21 @@ def test_finances():
     assert "finances_status" in brain.DIRECT
 
 
+def test_tour_29_apres_midi():
+    import instant, verif, proactive
+    w = proactive.weather_forecast; vu = []; proactive.weather_forecast = lambda j="", v="": vu.append(j) or f"Dijon, {j} : couvert, entre 6 et 11 °C, 5 % de risque de pluie"
+    try:
+        assert "samedi" in instant.answer("Quel temps pour rouler à moto samedi ?") and vu[-1] == "samedi" and "Dijon" in instant.answer("Je peux rouler à moto demain ?") and vu[-1] == "demain"
+    finally:
+        proactive.weather_forecast = w
+    for q, m in (("Mon collègue s'est fait piquer par une aiguille, on fait quoi ?", "Ne faites pas saigner"), ("Un patient menace de sauter par la fenêtre, je fais quoi en attendant les soignants ?", "Une seule personne parle"),
+                 ("Quelles sont les règles pour conduire en Suisse avec un permis français ?", "12 mois"), ("Comment je m'appelle et où est-ce que j'habite ?", "Camille Exemple, monsieur. Vous habitez Dijon"), ("Comment je m'appelle ?", "Camille")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+    for q in ("Écris une scène où une femme menace de sauter du pont", "J'ai peur des piqûres d'aiguille", "Quel permis de travail en Suisse pour un Français ?"):
+        assert instant.answer(q) is None or "sauter" not in instant.answer(q) and "saigner" not in instant.answer(q) and "Conduire en Suisse" not in instant.answer(q), q
+    assert "150 caractères" in verif.memo("Écris une bio Instagram pour mon compte de coach de lutte")
+
+
 def test_rien_de_personnel():
     """29/12 : dépôt public. Nom, ville, véhicules : dans data/perso.json seulement ; sans ce fichier, tout démarre, neutre."""
     import os, subprocess
@@ -3043,7 +3058,19 @@ def test_rien_de_personnel():
         c = TestClient(server.app, base_url="http://127.0.0.1"); h = {"X-Jarvis-Token": server.TOKEN or ""}
         assert c.post("/api/perso", json={"prenom": "Zoé"}, headers=h).json().get("ok") and json.loads(perso.FILE.read_text(encoding="utf-8"))["prenom"] == "Zoé"
         assert c.post("/api/perso", json={"ville": "Lyon"}, headers=h).status_code == 400
-        assert c.get("/api/sync", headers=h).json()["de"] == "de Camille"
+        assert c.get("/api/sync", headers=h).json()["de"] == "de Camille" and c.get("/api/perso", headers=h).json()["ville"] == "Dijon"
+        ici = pratique._ici; pratique._ici = lambda v: (45.76, 4.83, "Lyon") if v == "lyon" else None
+        try:
+            env = lambda **k: c.post("/api/perso", json={"fiche": {"prenom": "Zoé", "nom": "Exemple", "poste": "", "ville": "", "vehicules": [], **k}}, headers=h).json()
+            lu = lambda: json.loads(perso.FILE.read_text(encoding="utf-8"))
+            perso.ecrire({"prenom": "Zoé", "ville": "Dijon", "cinemas": [["A", "u", "allocine"]], "vehicules": [{"nom": "Clio", "rx": "clio", "reservoir": 45, "conso": 6.5}]})
+            assert not env(prenom=" ")["ok"] and "commune" in env(ville="Nulleville")["why"] and "litres" in env(vehicules=[{"nom": "Bolide", "reservoir": "", "conso": "7"}])["why"]
+            assert env(ville="lyon", vehicules=[{"nom": "Clio", "reservoir": "45", "conso": "7,2"}, {"nom": "Moto Zeta 700", "reservoir": "14", "conso": "4"}])["change"]
+            d = lu(); assert (d["ville"], d["lieu"], d["lat"]) == ("Lyon", "Dijon", 45.76) and d["cinemas"] and d["vehicules"][0] == {"nom": "Clio", "rx": "clio", "reservoir": 45, "conso": 7.2} and d["mots_moto"] == "zeta|700" and re.search(d["vehicules"][1]["rx"], "ma moto"), d
+            r = subprocess.run([sys.executable, "-c", "import perso;print(perso.VILLE, perso.get('cinemas'), perso.rx('§M'))"], cwd=base, capture_output=True, text=True, encoding="utf-8", env={**os.environ, "JARVIS_PERSO": str(perso.FILE), "PYTHONIOENCODING": "utf-8"})
+            assert r.stdout.strip() == "Lyon None zeta|700", r.stdout + r.stderr
+        finally:
+            pratique._ici = ici
     finally:
         perso.FILE, threading.Timer = g
     assert contrat.signataire() == "Camille Exemple" and perso.DE == "de Camille" and pratique.vehicule("ma clio")[0] == "Clio" and "data/" in (base / ".gitignore").read_text()

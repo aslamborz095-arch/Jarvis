@@ -472,8 +472,24 @@ def _charge(q):
             "Elle se revide en deux jours : la batterie est morte, ou quelque chose consomme moto arrêtée.".replace("moto arrêtée", "moto arrêtée" if moto else "voiture arrêtée"))
 
 
+def _moi(m):
+    if not perso.PRENOM:
+        return None
+    return f"Vous êtes {perso.COMPLET}, monsieur." + (f" Vous habitez {perso.VILLE}." if perso.VILLE and re.search("habite|qui", m.group(0)) else "")
+
+
+JOURS_DITS = ("apres-demain", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+
+
+def _jour_dit(q, moments):
+    """Le moment nommé dans la question ; « samedi » donnait la météo du jour même (29/12)."""
+    return next((x for x in (*moments, *JOURS_DITS) if re.search(rf"\b{x}\b", q)), "aujourd'hui")
+
+
 def _ma_ville():
     import re, tools
+    if perso.VILLE:
+        return f"Vous habitez {perso.VILLE}, monsieur."
     for n in tools.load_notes():
         if (m := re.search(r"\b(?:[Vv]it|[Hh]abite|[Vv]is)\b(?: actuellement)? à ([A-ZÀ-Ý][\w'-]+(?:[ -](?:[A-ZÀ-Ý]|sur|en|le|la|les|de)[\w'-]*)*)", n.get("note", ""))):
             return f"{m.group(1)}, d'après ce que vous m'avez dit."
@@ -499,7 +515,7 @@ def _sos(m):
 def _moto_temps(m):
     import pratique, proactive
     q = m.group(0)
-    j = next((x for x in ("demain matin", "demain soir", "demain", "ce soir", "ce week-end") if x in q), "aujourd'hui")
+    j = _jour_dit(q, ("demain matin", "demain soir", "apres-demain", "demain", "ce soir", "ce week-end"))
     r = proactive.weather_forecast("week-end" if j == "ce week-end" else j, "")
     if j == "ce week-end":
         return None
@@ -571,7 +587,7 @@ def _matchs_jour(m):
 def _manteau(m):
     import pratique, proactive
     q = m.group(0)
-    j = next((x for x in ("demain matin", "demain soir", "demain", "ce soir", "cette nuit") if x in q), "aujourd'hui")
+    j = _jour_dit(q, ("demain matin", "demain soir", "apres-demain", "demain", "ce soir", "cette nuit"))
     v = re.search(r"\b(?:a|pour) (geneve|lausanne|paris|lyon|sion|fribourg|neuchatel|berne|zurich|annecy|grenoble|clermont-ferrand)\b", q)
     r = proactive.weather_forecast(j, v.group(1).title() if v else "")
     c = pratique.manteau(r or "")
@@ -1062,6 +1078,9 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:se battent|se frappent|bagarre|se tapent|en viennent aux mains|rixe)\b)(?=.*\b(?:patients?|visiteurs?|personnes|hommes|salle d'attente|urgences|familles?|hopital)\b)(?!.*\b(?:rapport|compte rendu|rediger|schema|main courante|roman|scene|video)\b).{15,130}", _relu("bagarre")),
     (r"(?=.*\b(?:disput\w*|se battent|bagarre|altercation|s'insultent|s'engueulent)\b)(?=.*\b(?:patients?|visiteurs?|personnes|salle d'attente|urgences|familles?)\b)(?!.*\b(?:rapport|compte rendu|rediger|schema|main courante|roman|scene|video)\b).{15,130}", _relu("dispute")),
     (r"(?=.*\b(?:patients?|visiteurs?|personne|quelqu'un|famille)\b)(?=.*\b(?:ne (?:comprend|parle|comprennent|parlent) pas|barriere de la langue|parle pas)\b)(?=.*\b(?:francais|langue)\b)(?!.*\b(?:roman|scene|video)\b).{15,130}", _relu("langue")),
+    (r"(?=.*\b(?:piqu\w*|coup\w*|blesse\w*)\b)(?=.*\b(?:aiguille|seringue|scalpel)s?\b)(?!.*\b(?:tatou\w*|couture|acupuncture|roman|scene|chat|peur)\b).{12,130}", _relu("aiguille")),
+    (r"(?=.*\b(?:patient|patiente|personne|quelqu'un|homme|femme|visiteur)\b)(?=.*\b(?:sauter|se jeter|saute|defenestrer)\b)(?=.*\b(?:fenetre|toit|pont|etage|parapet|balcon|vide)\b)(?!.*\b(?:roman|scene|chapitre|film|livre|histoire)\b).{15,150}", _relu("menace_sauter")),
+    (r"(?=.*\b(?:conduire|rouler|valable|echanger?|permis)\b)(?=.*\bsuisse\b)(?=.*\bpermis (?:de conduire )?(?:francais|b)\b)(?!.*\b(?:travail\w*|sejour|frontalier|importer|formulaire|difference|compare\w*|permis l|permis g|et (?:un |le )?permis)\b).{15,130}", _relu("conduire_suisse")),
     (r"(?=.*\b(?:crach\w+)\b)(?=.*\b(?:dessus|visage|travail|patient|agent|figure|moi)\b)(?!.*\b(?:sang|roman|scene|chat|feu)\b).{12,120}", _relu("crachat")),
     (r"(?=.*\b(?:avis|commentaire)\b)(?=.*\bnegatifs?\b)(?=.*\b(?:repon\w+)\b)(?!.*\b(?:tiktok|livre|roman|amazon)\b).{12,90}", _relu("avis_negatif")),
     (r"(?=.*\b(?:nettoyer|laver|nettoyage|entretenir)\b)(?=.*\bplateau\b)(?!.*\b(?:cuisine|bois|tournant|velo)\b).{12,100}", _relu("plateau_3d")),
@@ -1070,6 +1089,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:frontaliers?|permis g)\b)(?=.*\b(?:avantages?|inconvenients?|interet|permis g|c'est quoi|comment marche)\b)(?=.*\b(?:suisse|frontaliers?)\b)(?!.*\b(?:impots?|salaire|calcul|tableau|assurance)\b).{12,120}", _relu("permis_g")),
     (r"(?=.*\b(?:moto|§M)\b)(?=.*\b(?:tombe|tombee|chute|relever|couchee|renversee)\b)(?=.*\b(?:arret|relever|comment|faire|seul)\b)(?!.*\b(?:blesse\w*|accident|panne|assurance|prix|temperature)\b).{12,110}", _relu("moto_tombee")),
     (r"(?=.*\b(?:frequence cardiaque|fc|fcm)\b)(?=.*\b(?:max|maximale|maximum)\b)(?!.*\b(?:repos|montre|graphique)\b).{8,100}", _relu("fc_max")),
+    (r"(?:(?:dis|rappelle).moi )?(?:comment (?:est-ce que )?je m'appelle|quel est mon nom|c'est quoi mon nom|(?:tu sais |sais-tu )?qui (?:suis-je|je suis))(?: et (?:ou est.ce que j'?habite|j'?habite ou|ou j'?habite|quelle est ma ville))?", _moi),
     (r"(?:c'?est quoi|quelle est|tu connais|dis.moi|rappelle.moi)? ?ma ville(?: actuelle)? ?\??|(?:ou est.ce que j'?habite|j'?habite ou|ou j'?habite) ?\??", lambda m: _ma_ville()),
     (r"(?=.*\b(?:sion|valais)\b)(?=.*\b(?:cout de la vie|coute la vie|vie coute|budget|vivre)\b)(?=.*\b(?:combien|cout|coute|budget|cher|faut)\b)(?!.*\b(?:couple|famille|enfants?|compare|lausanne|geneve|§V|france|tableau|document|fichier)\b).{8,110}", _relu("vie_sion")),
     (r"(?:peux tu |tu peux |est ce que tu peux )?(?:me )?(?:cree|creer|fais|faire|prepare|preparer|dessine|dessiner|genere)\b.{0,24}\b(?:carte|invitation)\b.{4,90}", lambda m: __import__("carte").direct(m.string)),

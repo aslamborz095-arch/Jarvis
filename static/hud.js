@@ -579,6 +579,32 @@ document.querySelector(".r-nav").onclick = (e) => {
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("cfg").hidden) $("cfg").hidden = true; });
 $("cfg").addEventListener("pointerdown", (e) => { if (e.target.id === "cfg") $("cfg").hidden = true; });
 $("cfg-close").onclick = () => { $("cfg").hidden = true; };
+// ---------- Réglages : moi (nom, ville, véhicules), gardé sur le PC ----------
+function ligneV(v = {}) {
+  const d = document.createElement("div"); d.className = "v";
+  [["nom", "Véhicule", "ex. : Clio, ou Moto 700", ""], ["reservoir", "Réservoir", "litres", "decimal"], ["conso", "Aux 100 km", "litres", "decimal"]].forEach(([k, nom, ph, mode]) => {
+    const l = document.createElement("label"), i = document.createElement("input"); l.textContent = nom; i.dataset.k = k; i.placeholder = ph; i.autocomplete = "off"; if (mode) i.inputMode = mode;
+    i.value = String(v[k] ?? "").replace(".", k === "nom" ? "." : ","); l.appendChild(i); d.appendChild(l); });
+  const x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = "Retirer"; x.onclick = () => d.remove(); d.appendChild(x);
+  $("moi-v").appendChild(d); return d;
+}
+async function loadMoi() {
+  try {
+    const f = await api("/api/perso"); ["prenom", "nom", "poste", "ville"].forEach((k) => { $("moi-" + k).value = f[k] || ""; });
+    $("moi-v").innerHTML = ""; f.vehicules.forEach(ligneV); $("moi-out").textContent = "";
+  } catch { $("moi-out").textContent = "Le PC ne répond pas : ces réglages se changent quand il est allumé."; }
+}
+$("btn-cfg").addEventListener("click", loadMoi);
+$("moi-plus").onclick = () => ligneV().querySelector("input").focus();
+$("moi-ok").onclick = async () => {
+  const f = {}; ["prenom", "nom", "poste", "ville"].forEach((k) => { f[k] = $("moi-" + k).value; });
+  f.vehicules = [...document.querySelectorAll("#moi-v .v")].map((d) => Object.fromEntries([...d.querySelectorAll("input")].map((i) => [i.dataset.k, i.value])));
+  $("moi-ok").disabled = true; $("moi-out").textContent = "Vérification…";
+  try { const r = await api("/api/perso", { method: "POST", body: JSON.stringify({ fiche: f }) });
+    $("moi-out").textContent = !r.ok ? r.why : r.change ? "Enregistré. Jarvis redémarre, il revient dans une minute." : "Rien à changer.";
+  } catch (e) { $("moi-out").textContent = "Pas enregistré : " + e.message; }
+  $("moi-ok").disabled = false;
+};
 async function gStatus() {
   try {
     const g = await api("/api/google");

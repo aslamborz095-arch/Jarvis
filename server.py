@@ -553,19 +553,34 @@ def update_now(request: Request, x_jarvis_token: str = Header("")):
     return {"changed": changed, "status": updater.STATE["status"]}
 
 
+@app.get("/api/perso")
+def perso_get(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    return __import__("perso").fiche()
+
+
 @app.post("/api/perso")
 def perso_set(d: dict, request: Request, x_jarvis_token: str = Header("")):
-    """Ce qui concerne la personne (nom, ville, véhicules…), écrit dans data/perso.json, sur ce PC seulement ; relu au redémarrage."""
+    """Ce qui concerne la personne (nom, ville, véhicules…), écrit dans data/perso.json, sur ce PC seulement ; relu au redémarrage.
+    {fiche: …} : la page Réglages ; sinon, contenu ajouté tel quel."""
     auth(x_jarvis_token, request)
-    import json, threading, perso
-    if not d.get("prenom"):
+    import threading, perso, pratique
+    if "fiche" in d:
+        try:
+            n = perso.modifier(d["fiche"] or {}, pratique._ici)
+        except Exception as e:
+            return {"ok": False, "why": f"Impossible de vérifier la commune ({type(e).__name__}). Réessayez avec internet."}
+        if isinstance(n, str):
+            return {"ok": False, "why": n}
+    elif not d.get("prenom"):
         raise HTTPException(400, "Prénom manquant")
-    perso.FILE.parent.mkdir(exist_ok=True)
-    if perso.FILE.exists():
-        perso.FILE.with_suffix(".avant.json").write_bytes(perso.FILE.read_bytes())
-    perso.FILE.write_text(json.dumps({**perso.D, **d}, ensure_ascii=False, indent=1), encoding="utf-8")
+    else:
+        n = {**perso._lire(), **d}
+    if n == perso._lire():
+        return {"ok": True, "change": False}
+    perso.ecrire(n)
     threading.Timer(2, updater._restart).start()
-    return {"ok": True, "champs": len({**perso.D, **d})}
+    return {"ok": True, "change": True}
 
 
 @app.get("/micro")
