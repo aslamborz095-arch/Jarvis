@@ -11,5 +11,6 @@ window.cadre = (ou, c, jeton) => {
     fetch("/api/memo/" + chemin, { method: "POST", headers: { "X-Jarvis-Token": jeton || "", "Content-Type": "application/json" }, body: e.data.memo, keepalive: e.data.memo.length < 6e4 }).catch(() => {});
   });
   ou.replaceChildren(f);
+  fetch(f.src, { headers: { "X-Jarvis-Token": jeton || "" } }).then((r) => { r.body?.cancel(); if (r.status !== 404) return; const p = document.createElement("p"); p.className = "absent"; p.style.cssText = "padding:28px 24px;line-height:1.5"; p.textContent = "Cette page n'existe plus sur le PC. Redemandez-la à Jarvis : elle sera recréée."; ou.replaceChildren(p); }).catch(() => {});      // avant : {"detail":"introuvable"}
   return f;
 };

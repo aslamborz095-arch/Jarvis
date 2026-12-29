@@ -2068,6 +2068,30 @@ def test_ecriture():
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
 
 
+def test_clients():
+    import brain, clients as c, creator, instant, journal, server, studio, verif
+    f = c._fichier(); assert f == server._memo("Applis", c.NOM); avant = f.read_bytes() if f.is_file() else None
+    try:
+        f.unlink(missing_ok=True)
+        r = instant.answer("Fais-moi un suivi de mes clients de coaching avec les paiements"); assert "ouvert" in r and "Aucun client" in r, r
+        creator.CONNU.t = "Séance faite avec Paul, 40 euros"
+        assert "Refusé" in c.client_log("Marie", "session") and "Refusé" in c.client_log("Paul", "session", 55)
+        assert "Paul doit 40 €" in c.client_log("Paul", "session", 40)
+        creator.CONNU.t = "Paul m'a payé 100 euros"; assert "Paul a 60 € d'avance" in c.client_log("paul", "payment", 100)
+        creator.CONNU.t = "Séance avec Paul"; assert "20 € d'avance" in c.client_log("Paul", "session") and len(c.lire()) == 1
+        assert "100 € reçus" in instant.answer("Qui me doit de l'argent ?") and "Clients : 1 client" in instant.answer("Fais le point sur mes carnets")
+    finally:
+        creator.CONNU.t = ""
+        f.unlink(missing_ok=True)
+        if avant:
+            f.write_bytes(avant)
+    assert not studio.essai(studio.avec_kit(c.PAGE))
+    assert "client_log" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Paul m'a payé 80 euros pour le coaching"}])]
+    assert "Aucune ligne d'exemple" in verif.memo("Fais-moi un tableau pour suivre mes plantes")
+    for q, m in (("Une femme accouche dans une voiture devant les urgences, je fais quoi ?", "cordon"), ("Quels papiers pour vendre une voiture sans contrôle technique ?", "VHU"), ("Quels papiers pour vendre ma voiture ?", "non-gage"), ("Comment protéger mon roman contre le plagiat ?", "e-Soleau"), ("Comment dire non à un collègue qui veut toujours échanger ses gardes ?", "je garde ma nuit")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])
