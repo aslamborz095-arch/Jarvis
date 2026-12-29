@@ -72,6 +72,13 @@ def _eur(x):
     return f"{x:.2f}".replace(".", ",").replace(",00", "") + " €"
 
 
+def _prix(q, hab, p):
+    """2 kg quand le prix vaut pour 1 kg : le double."""
+    lu = lambda s: (lambda m: (float(m[1].replace(",", ".")) * {"g": .001, "cl": .01}.get(m[2] or "", 1), {"g": "kg", "cl": "l"}.get(m[2] or "", m[2] or "")) if m else None)(re.match(r"\s*(\d+(?:[.,]\d+)?)\s*(kg|g|cl|l)?\b", str(s or "")))
+    a, b = lu(q), lu(hab)
+    return round(p * a[0] / b[0], 2) if a and b and a[1] and a[1] == b[1] and b[0] else p
+
+
 def shopping_add(items: list):
     """Ajoute des articles à la liste."""
     if isinstance(items, str):
@@ -90,8 +97,9 @@ def shopping_add(items: list):
         if a:
             a["c"] = False
             a["q"] = q or a["q"]
+            a["p"] = _prix(q, hab, v["p"].get(n, p)) if q else a["p"]
         else:
-            v["l"].append({"n": n, "q": q.strip()[:20] or hab, "r": r, "p": v["p"].get(n, p), "c": False})
+            v["l"].append({"n": n, "q": q.strip()[:20] or hab, "r": r, "p": _prix(q, hab, v["p"].get(n, p)), "c": False})
         mis.append(n.lower())
     if not mis:
         return "Quels articles ajouter ?"

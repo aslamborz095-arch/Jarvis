@@ -2015,6 +2015,33 @@ def test_courses():
     assert "cinq scènes" in verif.memo("Donne-moi le plan d'un chapitre où mon héroïne découvre un mensonge")
 
 
+def test_heures():
+    import brain, courses, creator, heures as c, instant, server, studio, verif
+    f = c._fichier(); assert f == server._memo("Applis", c.NOM); avant = f.read_bytes() if f.is_file() else None
+    hier, av = datetime.date.today() - datetime.timedelta(1), datetime.date.today() - datetime.timedelta(2)
+    try:
+        f.unlink(missing_ok=True)
+        r = instant.answer("Fais-moi un suivi de mes heures de travail de nuit"); assert "ouvert" in r and "Aucun poste" in r, r
+        creator.CONNU.t = "J'ai travaillé cette nuit"; assert "Refusé" in c.hours_log("19:00", "07:00")
+        creator.CONNU.t = "J'ai travaillé de 19h à 7h avant-hier, puis de 13h à 21h hier"
+        r = c.hours_log("19:00", "07:00", str(av)); assert "12 h, dont 9 h de nuit" in r, r
+        assert "déjà noté" in c.hours_log("19h", "7h", str(av))
+        r = c.hours_log("13:00", "21:00", str(hier)); assert "6 h de repos seulement" in r, r
+        assert "pas encore commencé" in c.hours_log("19:00", "07:00", "2099-01-01")
+        assert c.calcule({"d": "2026-12-02", "a": "22:30", "b": "06:15", "p": 15}, c.lire()["r"]) | {"deb": 0, "fin": 0} == {"tot": 450, "nuit": 450, "deb": 0, "fin": 0}
+    finally:
+        creator.CONNU.t = ""
+        f.unlink(missing_ok=True)
+        if avant:
+            f.write_bytes(avant)
+    assert not studio.essai(studio.avec_kit(c.PAGE))
+    assert "hours_log" in [n[0] for n in brain.select_tools([{"role": "user", "content": "J'ai travaillé de 19h à 7h"}])]
+    assert courses._prix("2 kg", "1 kg", 2) == 4 and courses._prix("500 g", "1 kg", 2) == 1 and courses._prix("3", "12", 3.2) == 3.2
+    for q, m in (("Comment faire sécher mes gants de moto mouillés ?", "journal"), ("Quels sont mes droits si mon planning change la veille ?", "48 heures"), ("Une dame âgée perdue cherche son mari hospitalisé, comment je l'aide ?", "admissions"), ("Comment progresser en boxe quand on vient de la lutte ?", "pommettes")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+    assert "Meilleures salutations" in verif.memo("Écris une réponse polie à un recruteur suisse qui me propose un entretien mardi")
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])
