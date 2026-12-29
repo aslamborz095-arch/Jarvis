@@ -3107,11 +3107,15 @@ def test_publications():
 
 
 def test_noms():
-    import noms, instant, brain, verif
+    import noms, instant, brain, verif, creator
+    creator.CONNU.q = ""
     g = noms._etat; noms._etat = lambda a, e: "pris" if a == "noctua" or e == "com" and a == "lunaire" else "libre"
     try:
         r = noms.name_ideas([{"name": "Noctua", "why": "la chouette"}, {"name": "Lunaire"}, {"name": "Veille & Co", "why": "a|b"}, {"name": "veilleco"}], "votre boutique")
         L = [x for x in r.split("\n") if x.startswith("| ")][2:]; assert [x.split(" | ")[0] for x in L] == ["| Veille & Co", "| Lunaire", "| Noctua"] and "Mon choix : Veille & Co" in r and "a b" in r, r
+        import creator
+        creator.CONNU.q = "Trouve-moi des noms pour ma boutique"; assert noms.name_ideas([{"name": "Nyctea"}]).startswith("Refusé") and noms.name_ideas(["Ab1, Cd2x, Ef3x", "Gh4x", "Ij5x", "Kl6x"]).startswith("Noms")
+        creator.CONNU.q = "Est-ce que le nom Nyctéa est libre ?"; assert "| Nyctea | libre |" in noms.name_ideas(["Nyctea"]); creator.CONNU.q = ""
         assert "au moins un" in noms.name_ideas([]) and noms._adresse("L'Étoile du Nord") == "letoiledunord"
     finally:
         noms._etat = g

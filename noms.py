@@ -32,13 +32,17 @@ def name_ideas(names: list, subject: str = ""):
         names = [x for x in re.split(r"[,;\n]", names) if x.strip()]
     t = lambda x, n: re.sub(r"[|*_`\n]+", " ", str(x or "")).strip(" .")[:n]
     L, vus = [], set()
-    for x in (names or [])[:16]:
+    for x in [y for x in names or [] for y in ([x] if isinstance(x, dict) or "," not in str(x) else str(x).split(","))][:16]:
         n, w = (t(x.get("name"), 40), t(x.get("why"), 70)) if isinstance(x, dict) else (t(x, 40), "")
         a = _adresse(n)
         if len(a) > 2 and a not in vus:
             vus.add(a); L.append((n, w, a))
     if not L:
         return "Donne au moins un nom."
+    import creator
+    dit = _adresse(getattr(creator.CONNU, "q", "") or "")
+    if len(L) < 6 and dit and not any(a in dit for _, _, a in L):      # un seul nom proposé (29/12) ; vérifier un nom donné par l'utilisateur reste permis
+        return f"Refusé : {len(L)} nom seulement. Rappelle name_ideas avec 12 noms différents dans la même liste, chacun avec son idée (why)."
     with ThreadPoolExecutor(8) as ex:
         E = list(ex.map(lambda p: _etat(*p), [(a, e) for _, _, a in L for e in ("fr", "com")]))
     R = sorted(((*l, E[2 * i], E[2 * i + 1]) for i, l in enumerate(L)), key=lambda r: -(2 * (r[3] == "libre") + 2 * (r[4] == "libre") - (r[3] == "?") - (r[4] == "?")))
