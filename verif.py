@@ -4,6 +4,8 @@
 Maintenant : recherche faite AVANT de demander à l'IA, sites officiels lus en premier, extraits joints, source affichée.
 """
 import re, time
+
+import perso
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from urllib.parse import urlparse
 
@@ -15,10 +17,10 @@ SUJET = re.compile(
     r"droits? (?:au|aux|a la|du)|controle technique|micro-entreprise|auto-?entrepreneur|urssaf|tva|visa|passeport|carte d'identite|naturalisation|retraite|succession|"
     r"casier judiciaire|autorisation d'exercer|homologu\w+|bail|preavis de logement|caution|"
     # entretien d'un véhicule, numéro de téléphone d'un service : l'IA inventait (« vidange tous les 5 000 km, jamais d'huile moteur »)
-    r"controle routier|exces de vitesse|radars?|points? (?:de|du|sur le|sur mon) permis|permis probatoire|sans (?:mon |le )?permis|drones?|pneus? (?:pour|de|sur) (?:ma|mon|la)|dimensions? (?:de|des) (?:mes |les )?pneus?|vidange|pressions? (?:de |des |pour )?(?:mes |les )?pneus?|revision (?:de|pour) (?:ma|la) (?:moto|voiture|polo)|liquide de (?:frein|refroidissement)|couple de serrage|jeu (?:aux|des) soupapes|"
-    r"(?:papiers|documents|demarches|autorisation|contrat).{0,40}travailler|travailler en suisse|salaires? (?:d'|de |des |du |moyen|median)|combien gagne (?:un|une)|bougies? (?:d'allumage|de (?:ma|mon)|sur (?:ma|mon))|(?:changer|remplacer|demonter|purger|regler) .{3,40}(?:ma moto|mon coupe|ma polo|ma voiture|ma hyundai|hyundai coupe)|quelle huile|(?:graisser|tendre|lubrifier|nettoyer|degraisser|entretenir) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
+    r"controle routier|exces de vitesse|radars?|points? (?:de|du|sur le|sur mon) permis|permis probatoire|sans (?:mon |le )?permis|drones?|pneus? (?:pour|de|sur) (?:ma|mon|la)|dimensions? (?:de|des) (?:mes |les )?pneus?|vidange|pressions? (?:de |des |pour )?(?:mes |les )?pneus?|revision (?:de|pour) (?:ma|la) (?:moto|voiture)|liquide de (?:frein|refroidissement)|couple de serrage|jeu (?:aux|des) soupapes|"
+    r"(?:papiers|documents|demarches|autorisation|contrat).{0,40}travailler|travailler en suisse|salaires? (?:d'|de |des |du |moyen|median)|combien gagne (?:un|une)|bougies? (?:d'allumage|de (?:ma|mon)|sur (?:ma|mon))|(?:changer|remplacer|demonter|purger|regler) .{3,40}(?:ma moto|ma voiture|(?:mon |ma )?(?:" + perso.rx("§A") + r"|" + perso.rx("§M") + r"))|quelle huile|(?:graisser|tendre|lubrifier|nettoyer|degraisser|entretenir) (?:ma |la )?chaine|courroie de distribution|numero (?:de telephone )?(?:du|de l'|de la|des)(?! ?(?:serie|commande|suivi|colis|contact)))\b")
 MECA = re.compile(r"bougie|(?:changer|remplacer|demonter|purger|regler) |vidange|pneus?|revision|liquide de|couple de serrage|soupapes|quelle huile|chaine|courroie")
-VEHICULES = ((r"\bma moto\b|\bla moto\b", "CFMOTO 450SR"), (r"\bmon (?:hyundai |coupe)|\bma hyundai\b|\bhyundai coupe\b", "Hyundai Coupé GK 2.7 V6 2004"), (r"\bma (?:vw |volkswagen )?polo\b", "Volkswagen Polo 1.4 2007"))
+VEHICULES = perso.get("recherche", [])      # [motif, modèle exact] ajouté à la recherche
 QUESTION = re.compile(r"\?|^(?:quel|quelle|quels|quelles|combien|comment|est-ce|faut-il|dois-je|puis-je|peut-on|ai-je|a-t-on|qu'est-ce|c'est quoi|quand|pourquoi|explique|qui)\b")
 ACTION = re.compile(r"^(?:ajoute|supprime|mets|envoie|ecris|redige|cree|note|rappelle|ouvre|lance|cherche dans mes|trouve le fichier|corrige|traduis|resume)\b")
 MIEN = re.compile(r"\b(?:mes|mon|ma) (?:mails?|agenda|taches?|rappels?|fichiers?|documents?|echeances?|colis)\b")
@@ -73,12 +75,10 @@ FICHES = [
     (r"(?=.*(?:exces de vitesse|trop vite|flashe))(?!.*(?:suisse|geneve|vaud))", "https://www.securite-routiere.gouv.fr/reglementation-liee-aux-risques/reglementation-de-la-vitesse-au-volant",
      "Règle relue le 27/12/2026. France, excès de vitesse : moins de 20 km/h au-dessus : 135 € en ville, 68 € hors agglomération, 1 point (aucun point si moins de 5 km/h) ; de 20 à moins de 30 : 135 €, 2 points ; de 30 à moins de 40 : 135 €, 3 points ; "
      "de 40 à moins de 50 : 135 €, 4 points, rétention possible du permis ; 50 et plus : délit, 6 points. « 20 km/h » tout juste : 2 points."),
-    (r"(?=.*chaine)(?=.*(?:nettoy|degraiss|graiss|lubrifi|entreten|entretien))(?=.*(?:moto|450 ?sr))", "https://www.lerepairedesmotards.com/technique/pratique/entretenir-transmission.php",
+    (r"(?=.*chaine)(?=.*(?:nettoy|degraiss|graiss|lubrifi|entreten|entretien))(?=.*moto)", "https://www.lerepairedesmotards.com/technique/pratique/entretenir-transmission.php",
      "Règle relue le 26/12/2026. SÉCURITÉ D'ABORD, à dire en premier : moteur ÉTEINT, clé retirée, point mort ; la roue se tourne À LA MAIN. Jamais moteur en marche : la chaîne arrache les doigts. "
      "Ensuite : moto stable, roue arrière levée sur béquille d'atelier ; carton dessous, gants ; nettoyant compatible joints toriques et brosse souple, sans démonter ni immerger la chaîne ; ni essence ni nettoyeur haute pression ; essuyer ; "
      "graisse spéciale chaîne sur la face intérieure ; laisser poser, essuyer l'excédent ; rien sur le pneu ni le disque. Tous les 600 km et après la pluie."),
-    (r"(?=.*(?:450 ?sr|\bma moto\b))(?=.*(?:puissan|chevaux|\bch\b|kw|permis|a2|cylindree|couple|poids|fiche technique|vitesse max))", "https://www.lerepairedesmotards.com/technique/fiches/tech-cfmoto-450-sr.php",
-     "Règle relue le 25/12/2026. CFMOTO 450SR vendue en France : 47,6 ch (35 kW), 39 Nm, 449,5 cm3, accessible au permis A2. Ignore les chiffres d'autres marchés (38 kW)."),
     (r"(?=.*ssiap)(?=.*(?:valable|validite|recycl|expir|perime|renouvel|combien de temps|remise))", "https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf",
      "Règle relue le 25/12/2026. SSIAP 1 : recyclage de 14 heures tous les 3 ans. Délai dépassé, ou pas 1 607 heures d'activité sur 36 mois : remise à niveau de 21 heures. La formation initiale n'est pas à refaire. Ne parle de ces règles que si la question porte sur la validité ou le recyclage."),
     (r"(?=.*conges?)(?=.*(?:pay|annuel|combien|jours|droit))(?!.*(?:parental|paternite|maternite))", "https://www.service-public.gouv.fr/particuliers/vosdroits/F488",
@@ -91,13 +91,8 @@ FICHES = [
      "CITOYEN UE/AELE : pas de visa. Moins de 3 mois par an : pas de permis, l'employeur suisse fait l'annonce en ligne. Au-delà : pièce d'identité ou passeport valable, contrat de travail ou déclaration d'engagement signée, "
      "photo passeport selon le canton ; déclarer son arrivée à la commune ou au canton dans les 14 jours et avant de commencer. Permis L si contrat de moins d'un an, B au-delà, G pour un frontalier. "
      "AUTRE NATIONALITÉ, même en vivant en France : l'employeur doit d'abord obtenir une autorisation de travail, réservée en principe aux personnes très qualifiées, avec des quotas ; un visa peut s'ajouter."),
-    (r"(?=.*(?:vidange|pneu|revision|liquide de|soupape|huile|chaine))(?=.*(?:cfmoto|cf moto|450 ?sr|\bmoto\b))", "https://www.cf-moto.fr/moto/conseils-entretien/",
-     "CFMOTO 450SR, relu le 25/12/2026. CFMOTO France : première révision à 1 000 km, puis tous les 5 000 km ou une fois par an. Vidange avec filtre à huile : tous les 5 000 km ; en temps, le programme américain du manuel dit 6 mois, CFMOTO France dit un an : donne les deux si on demande quand. "
-     "Huile moteur 10W-40, norme JASO MA2. Chaîne : nettoyer et graisser tous les 600 km, et après la pluie ou un lavage ; tension à contrôler tous les 1 000 km. "
-     "Pression des pneus à froid : avant 2,25 bar, arrière 2,45 bar. Liquide de frein DOT 4 et liquide de refroidissement : tous les 2 ans. Jeu aux soupapes : tous les 40 000 km. "
-     "Pneus : 110/70 R17 à l'avant, 150/60 R17 à l'arrière, d'origine CST Adreno ; aucune autre dimension. "
-     "Ne donne que ce qui est demandé ; le carnet d'entretien de la moto fait foi."),
 ]
+FICHES += [tuple(x) for x in perso.get("fiches", [])]
 
 
 # Sujets où l'IA inventait des noms : repères relus, joints à la demande
@@ -113,7 +108,7 @@ def divague(t):
 
 MEMOS = [(re.compile(r"(?=.*\b(?:exercices?|seance|entrainement|echauffement|programme)\b)(?=.*\b(?:lutte|lutteurs?|grappling)\b)(?!.*\b(?:prises?|poignes?|grip|avant-bras|kumi|enfants?|petits|jeunes|ados?|eveil|legende|photo|instagram|post|publication|titre|tarifs?)\b)"),
           "Repères sûrs, sans matériel : lutte à vide (shadow), déplacements en garde, pénétrations à vide (simple et double jambe), sprawls, relevés techniques, sorties de hanche, "
-          "pont de lutteur (cou échauffé, progressif), pompes, squats, fentes, gainage. N'invente aucun nom d'exercice. L'utilisateur est un lutteur confirmé : donne séries, durées et récupération. Donne exactement le nombre d'exercices demandé.")]
+          "pont de lutteur (cou échauffé, progressif), pompes, squats, fentes, gainage. N'invente aucun nom d'exercice. L'utilisateur est un sportif confirmé : donne séries, durées et récupération. Donne exactement le nombre d'exercices demandé.")]
 
 
 MEMOS += [
@@ -127,7 +122,7 @@ MEMOS += [
      "page auteur Amazon, exemplaires aux chroniqueurs contre un avis libre (jamais d'avis acheté ni échangé), couverture et résumé du genre, avertissement de contenu pour une dark romance, newsletter avec un chapitre bonus."),
     (re.compile(r"(?=.*\bidees?\b)(?=.*\b(?:videos?|tiktok|reels?|shorts?)\b)"),
      "Pour chaque idée : la première phrase dite à l'écran (10 mots au plus), puis ce qu'on montre en trois plans, puis la phrase de fin. Un geste ou une erreur précise de l'activité, pas de « secret » ni de « vérité ». Aucun résultat promis, aucune affirmation médicale."),
-    (re.compile(r"(?=.*\b(?:vendre|vente|vends)\b)(?=.*\b(?:voiture|polo|coupe|moto|vehicule)\b)"),
+    (re.compile(r"(?=.*\b(?:vendre|vente|vends)\b)(?=.*\b(?:voiture|" + perso.rx("§A") + r"|moto|vehicule)\b)"),
      "Prix : cherche avec web_search des annonces du même modèle, année et moteur ; donne une fourchette et dis d'où elle vient. Rien trouvé : dis-le et explique comment la fixer (cinq annonces proches, moins 10 %). Rappelle ce qui bloque la vente : carte grise à jour, contrôle technique de moins de six mois. Kilométrage inconnu : demande-le à la fin."),
     (re.compile(r"(?=.*\b(?:description|resume|quatrieme|4e de couverture|accroche)\b)(?=.*\b(?:roman|livre)\b)(?=.*\b(?:amazon|kdp|kindle|couverture|vente)\b)"),
      "Appelle d'abord book_read (livre = le titre, question = « qui sont les deux personnages principaux, ce qui les oppose, l'enjeu et le ton ; sans révéler la fin »). Puis écris 130 à 180 mots tirés du texte : une phrase d'accroche, l'héroïne et ce qu'elle risque, le héros et ce qu'il cache, un dilemme, une dernière question. Prénoms réels du livre. Pas de cliché vague (« ténèbres d'une passion interdite »). Ajoute une ligne d'avertissement de contenu et le public adulte. Ne révèle pas la fin."),
@@ -163,11 +158,11 @@ MEMOS += [
      "Repères sûrs pour un séjour en Suisse depuis la France : carte d'identité ou passeport valide ; carte européenne d'assurance maladie (demande gratuite sur ameli, à l'avance) ; vignette autoroute 40 francs, électronique ou autocollante, à acheter avant l'autoroute ; "
      "adaptateur de prise suisse (type J) ; forfait mobile à vérifier, la Suisse n'est pas toujours comprise dans l'itinérance ; francs suisses, carte acceptée presque partout ; l'hiver, pneus adaptés et chaînes en montagne ; carte grise, permis, attestation d'assurance ; phares allumés de jour ; alcool 0,5 g/l. Pas de péage, sauf tunnels particuliers."),
     (re.compile(r"(?=.*\btitres?\b)(?=.*\b(?:roman|livre|tome|suite|histoire|nouvelle)\b)(?=.*\b(?:idees?|propose|trouve|donne|suggere|cherche)\b)"),
-     "Titres de roman : respecte le genre du livre (dark romance s'il s'agit de ses romans), le ton et la forme du premier titre. 1 à 4 mots, une tension ou une image précise, jamais de mots passe-partout (éternité, infini, destin, silence, reflets). Ajoute pour chacun une courte phrase : ce qu'il promet au lecteur. Donne exactement le nombre demandé."),
+     "Titres de roman : respecte le genre du livre (ses notes disent lequel s'il s'agit de ses romans), le ton et la forme du premier titre. 1 à 4 mots, une tension ou une image précise, jamais de mots passe-partout (éternité, infini, destin, silence, reflets). Ajoute pour chacun une courte phrase : ce qu'il promet au lecteur. Donne exactement le nombre demandé."),
     (re.compile(r"\b(?:checklist|check-list|check list|liste a cocher|cases a cocher|liste de (?:controle|verification))\b(?!.*\b(?:excel|word|pdf|ajoute|modifie)\b)"),
      "Appelle l'outil create_checklist (cases à cocher), jamais une liste écrite dans la réponse. Complète : 3 à 5 parties, 12 à 25 points précis en tout."),
     (re.compile(r"(?=.*\b(?:patients?|demence|alzheimer|desoriente\w*|confus\w*|visiteurs?|famille|fugue\w*|urgences|hopital)\b)(?=.*\b(?:reagir|gerer|calmer|faire|parler|sortir|agite\w*|crise|perdu\w*|refuse\w*|inquiet\w*)\b)(?!.*\b(?:roman|scene|chapitre|livre|suisse)\b)"),
-     "L'utilisateur est agent de sûreté, pas soignant : il ne décide ni d'un soin, ni d'une contention, ni d'une sortie. Première action après la mise en sécurité : prévenir l'infirmier ou le cadre. Donne une ou deux phrases exactes à dire. Réponds à la situation posée, sans y mêler une autre."),
+     "L'utilisateur n'est pas soignant : il ne décide ni d'un soin, ni d'une contention, ni d'une sortie. Première action après la mise en sécurité : prévenir l'infirmier ou le cadre. Donne une ou deux phrases exactes à dire. Réponds à la situation posée, sans y mêler une autre."),
     (re.compile(r"\b(?:demence|alzheimer|desoriente\w*|confus|confuse|fugue\w*)\b"),
      "Personne désorientée qui veut sortir : l'accompagner en marchant à côté d'elle, ne pas la laisser seule, ne jamais la retenir de force sans demande d'un soignant, sauf danger immédiat ; si elle a disparu : lieu, heure, tenue, alerte au cadre puis au 17. Termine par la trace écrite."),
     (re.compile(r"\bcompar\w+\b.*\btableau\b(?!.*\b(?:excel|word|pdf|fichier|document|imprim\w*)\b)|\btableau comparatif\b(?!.*\b(?:excel|word|pdf|fichier|document|imprim\w*)\b)"),
@@ -205,24 +200,24 @@ MEMOS += [
     (re.compile(r"(?=.*ssiap)(?=.*(?:recycl|revis|programme|plan|prepar))"),
      "Contenu réel du recyclage SSIAP 1 (14 h, arrêté du 2 mai 2005) : prévention et évolution de la réglementation, accessibilité du public (5 h) ; moyens de secours, extincteurs, SSI (3 h) ; "
      "mises en situation : début d'incendie, fumées, évacuation, prise en charge d'une victime (6 h). Il faut aussi un secourisme à jour et 1 607 heures d'activité sur 36 mois. N'ajoute ni code du travail ni épreuve inventée."),
-    (re.compile(r"\b(?:vols?|avion)\b.{0,60}\b(?:paris|geneve|tours|lyon|pour|vers)\b|\bbillets? d'avion\b"),
+    (re.compile(r"\b(?:vols?|avion)\b.{0,60}\b(?:paris|geneve|lyon|pour|vers)\b|\bbillets? d'avion\b"),
      "Tu n'as aucun outil d'horaires d'avion : ne dis jamais qu'un vol n'existe pas et ne donne ni horaire ni prix de mémoire. Donne le lien https://www.google.com/travel/flights et compte 2 h de plus pour l'aéroport. "
      "Pour comparer au train, appelle train_search avec la vraie ville de départ et la vraie ville d'arrivée."),
     (re.compile(r"(?=.*questions?)(?=.*(?:entretien (?:chez|avec|d'embauche|pour)|recruteur))(?!.*(?:repondre|reponse))"),
      "Donne six questions précises à poser au recruteur, numérotées, une ligne chacune : planning et nuits, contrat et taux, salaire et majorations, autorisation cantonale et formation, équipe et consignes, évolution. "
      "Pas d'options à choisir, pas d'exemple entre guillemets isolé."),
-    (re.compile(r"\b(?:appartements?|logements?|studio)\b.{0,60}\b(?:louer|location|francs?|euros?|loyer|suisse|lausanne|geneve|tours)\b"),
+    (re.compile(r"\b(?:appartements?|logements?|studio)\b.{0,60}\b(?:louer|location|francs?|euros?|loyer|suisse|lausanne|geneve|" + perso.rx("§V") + r")\b"),
      "En Suisse, appelle rent_search. Ne donne jamais un nombre d'annonces ni une annonce que tu n'as pas lue : sinon, donne seulement les sites où chercher."),
     (re.compile(r"\b(?:seance|entrainement|circuit|renforcement|echauffement)\b"),
      "Termine à la fin de la séance : ne propose ni rappel ni pause écran. Durées et séries doivent remplir la durée demandée ; compte-les."),
     (re.compile(r"\b(?:postuler|candidature|lettre de motivation)\b"),
      "Candidature : 110 à 150 mots, trois paragraphes courts. Aucune durée d'expérience inventée : jamais « plusieurs années », écris [depuis quand] si la date n'est pas connue. Ne parle ni de CDI, ni d'annonce précise, ni de projet d'installation s'il ne l'a pas demandé. Un fait concret de terrain plutôt que des qualités. Termine par une disponibilité pour un entretien. Suisse : ajoute [nationalité ou permis de séjour]."),
     (re.compile(r"(?=.*\b(?:ecris|redige|prepare|fais)\b)(?=.*\b(?:e-?mail|mail|sms|message)\b)"),
-     "Écris le texte complet directement dans ta réponse, prêt à copier (objet compris pour un mail), sans créer de document et sans l'envoyer. Signature : Aslambek Khankarov. Repères entre crochets pour ce que tu ignores ; aucun fait inventé."),
+     "Écris le texte complet directement dans ta réponse, prêt à copier (objet compris pour un mail), sans créer de document et sans l'envoyer. Signature : " + perso.COMPLET + ". Repères entre crochets pour ce que tu ignores ; aucun fait inventé."),
     (re.compile(r"(?=.*\bquestions?\b)(?=.*\bentretien\b)(?=.*\b(?:poser\w*|pose|posent|attendre|preparer)\b)"),
      "Donne une liste numérotée de 7 ou 8 questions précises pour ce poste, chacune suivie d'un conseil de réponse en une phrase courte. Sécurité : conflit, intrusion, refus d'obéir, ronde, incendie, travail de nuit, rapport écrit, départ de l'ancien poste."),
     (re.compile(r"\b(?:lettre|courrier|attestation|contrat|resiliation|reclamation)\b"),
-     "N'invente rien dans un courrier : ni ville (il habite Tours), ni date de départ, durée, montant, numéro, adresse ou clause de contrat. Mets un repère entre crochets, comme [date de départ], et liste dans ta réponse, pas dans le courrier, ce qu'il doit compléter. Expéditeur : Aslambek Khankarov. Mets la date du jour en toutes lettres. Utilise create_document (docx), jamais write_file."),
+     "N'invente rien dans un courrier : ni ville (" + ("il habite " + perso.VILLE if perso.VILLE else "sa ville n'est pas connue") + "), ni date de départ, durée, montant, numéro, adresse ou clause de contrat. Mets un repère entre crochets, comme [date de départ], et liste dans ta réponse, pas dans le courrier, ce qu'il doit compléter. Expéditeur : " + perso.COMPLET + ". Mets la date du jour en toutes lettres. Utilise create_document (docx), jamais write_file."),
     (re.compile(r"(?=.*\b(?:progression|programme|planning|tableau)\b)(?=.*\b(?:pompes|tractions|squats|musculation|renforcement|sport|entrainement)\b)"),
      "Prévois des jours de repos : au plus 3 à 4 séances par semaine pour un même muscle, jamais 7 jours sur 7. Progression douce d'une semaine à l'autre."),
     (re.compile(r"\b(?:en liste|sous forme de liste|en (?:deux|trois|quatre|cinq|six|sept|huit|dix|\d{1,2}) (?:points?|etapes?|lignes?)|(?:deux|trois|quatre|cinq|six|sept|huit|dix|\d{1,2}) (?:idees?|conseils?|exemples?|exercices?|astuces?|raisons?))\b"),
@@ -370,7 +365,7 @@ def factuel(message):
     """Question de culture ou de fait précis : l'IA se trompait de mémoire (« 100 km/h sur autoroute en Suisse »)."""
     from toolbox import plain
     q = plain(re.sub(r"^\s*\[[^\]]*\]\s*", "", message or "")).strip()
-    if re.match(r"(?:peut-on|faut-il|est-ce qu(?:e|'on)) .*(?:450 ?sr|permis)", q):
+    if re.match(r"(?:peut-on|faut-il|est-ce qu(?:e|'on)) .*(?:" + perso.rx("§M") + r"|permis)", q):
         return True
     if _suite(q) or re.search(r"\b(?:gros|lourds?|volumineux) (?:fichiers?|dossiers?)|prennent? de la place|espace disque|mon disque\b", q):
         return False
@@ -384,7 +379,7 @@ def factuel(message):
 def _wiki(q):
     """Débuts des deux articles Wikipédia les plus proches."""
     import httpx
-    q = re.sub(r"(?i)^(?:combien (?:y a-t-il |de temps |co[uû]tent? )?(?:de |d')?|quel(?:le|s|les)? (?:est|sont|[ée]tait) (?:le |la |les |l')?|qui (?:est|a|sont|[ée]tait) |o[uù] (?:se trouve|est|sont) )", "", q).strip() or q      # « combien d'habitants à Tours » ne trouvait rien
+    q = re.sub(r"(?i)^(?:combien (?:y a-t-il |de temps |co[uû]tent? )?(?:de |d')?|quel(?:le|s|les)? (?:est|sont|[ée]tait) (?:le |la |les |l')?|qui (?:est|a|sont|[ée]tait) |o[uù] (?:se trouve|est|sont) )", "", q).strip() or q      # « combien d'habitants à Lyon » ne trouvait rien
     r = httpx.get("https://fr.wikipedia.org/w/api.php", timeout=6, headers={"User-Agent": "Jarvis-assistant-personnel/1.0"},
                   params={"action": "query", "generator": "search", "gsrsearch": q, "gsrlimit": 2, "prop": "extracts|info", "inprop": "url", "explaintext": 1, "exintro": 1, "exchars": 900, "format": "json"})
     ps = sorted((r.json().get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 9))

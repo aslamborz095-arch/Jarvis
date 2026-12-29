@@ -1,0 +1,133 @@
+{
+ "prenom": "Camille",
+ "nom": "Exemple",
+ "metier": "",
+ "poste": "agent d'accueil",
+ "ville": "Dijon",
+ "lat": 47.32,
+ "lon": 5.04,
+ "actu_ville": "Dijon Côte-d'Or",
+ "mots_moto": "mt ?07|yamaha",
+ "mots_auto": "megane|clio|coupe|v6",
+ "vehicules": [
+  {
+   "rx": "clio",
+   "nom": "Clio",
+   "reservoir": 45,
+   "conso": 6.5
+  },
+  {
+   "rx": "\\b(?:moto|mt ?07|yamaha)",
+   "nom": "MT07",
+   "reservoir": 14,
+   "conso": 4
+  },
+  {
+   "rx": "\\b(?:coupe|megane)",
+   "nom": "Mégane Coupé",
+   "reservoir": 55,
+   "conso": 10.5
+  }
+ ],
+ "recherche": [
+  [
+   "\\bma moto\\b|\\bla moto\\b",
+   "Yamaha MT07"
+  ],
+  [
+   "\\bmon coupe|\\bma megane\\b",
+   "Renault Mégane Coupé"
+  ]
+ ],
+ "entretien": [
+  [
+   "Moto MT07",
+   [
+    [
+     "Vidange et filtre à huile",
+     5000,
+     12
+    ],
+    [
+     "Chaîne : nettoyage et graissage",
+     500,
+     0
+    ]
+   ]
+  ],
+  [
+   "Coupé 2.0",
+   [
+    [
+     "Vidange et filtre à huile",
+     15000,
+     12
+    ],
+    [
+     "Contrôle technique",
+     0,
+     24
+    ]
+   ]
+  ],
+  [
+   "Clio 1.2",
+   [
+    [
+     "Vidange et filtre à huile",
+     15000,
+     12
+    ],
+    [
+     "Contrôle technique",
+     0,
+     24
+    ]
+   ]
+  ]
+ ],
+ "fiches": [
+  [
+   "(?=.*(?:mt ?07|\\bma moto\\b))(?=.*(?:puissan|permis|a2))",
+   "https://exemple.fr/fiche",
+   "Règle d'essai. Yamaha MT07 : 35 kW."
+  ],
+  [
+   "(?=.*(?:vidange|chaine|pneu))(?=.*(?:mt ?07|yamaha|\\bmoto\\b))",
+   "https://exemple.fr/entretien",
+   "Entretien d'essai : première révision à 1 000 km."
+  ]
+ ],
+ "relu": {
+  "vidange": "Mégane Coupé : vidange tous les 15 000 km.",
+  "pneus": "MT07 : 120/70 R17 à l'avant, 180/55 R17 à l'arrière.",
+  "roues_auto": "Roues du Mégane Coupé : 110 newtons-mètres.",
+  "phare_moto": "Votre MT07 a un phare à LED : pas d'ampoule à changer.",
+  "sortie_deux": "Sorties à deux à Dijon :\n- Musée, puis un verre."
+ },
+ "cinemas": [
+  [
+   "Grand Ciné",
+   "https://www.allocine.fr/seance/salle_gen_csalle=P0000.html",
+   "allocine"
+  ],
+  [
+   "Studio",
+   "https://cine.exemple.fr/seances-en-cours.html",
+   "accueil"
+  ]
+ ],
+ "bailleurs": {
+  "Exemple Habitat": [
+   "exemple-habitat"
+  ],
+  "Démo Habitat": [
+   "demo-habitat"
+  ]
+ },
+ "antipoison": "Centre antipoison d'exemple : 01 00 00 00 00, 24 h/24. Malaise : appelez le 15.",
+ "projet_supabase": "demo",
+ "projet_a_part": "vega",
+ "conseil_mails": "",
+ "mots_telephone": "pixel"
+}

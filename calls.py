@@ -1,8 +1,8 @@
 """Appels téléphoniques depuis le PC via « Lien avec Windows » (Phone Link) relié au téléphone principal en Bluetooth.
 
-call_phone : appelle un numéro ou un contact enregistré (ouvre tel: → Lien avec Windows compose avec le Xiaomi ; le son passe par le PC).
+call_phone : appelle un numéro ou un contact enregistré (ouvre tel: → Lien avec Windows compose avec le téléphone ; le son passe par le PC).
 contact_save / contacts_list : petit carnet local (data/contacts.json).
-Repli : Redmi par ADB si l'appli Lien avec Windows n'est pas configurée (le Redmi n'a pas de carte SIM : appels WhatsApp seulement).
+Repli : téléphone Android par ADB si l'appli Lien avec Windows n'est pas configurée.
 """
 import json, os, pathlib, re
 
@@ -70,7 +70,7 @@ def call_phone(target: str, app: str = "telephone"):
         try:
             os.startfile(uri)
         except OSError:
-            return ("Aucune appli d'appel sur le PC. Installe/ouvre « Lien avec Windows » (Phone Link), relie le Xiaomi "
+            return ("Aucune appli d'appel sur le PC. Installe/ouvre « Lien avec Windows » (Phone Link), relie le téléphone "
                     "et active « Appels » (Bluetooth). Ensuite je pourrai appeler.")
     return f"Appel vers {who} ({num}) lancé. {how}."
 

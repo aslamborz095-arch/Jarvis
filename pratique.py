@@ -1,10 +1,11 @@
-"""Vie pratique sans IA ni clé : prix des carburants (données officielles), cinéma du jour à Tours, jours fériés, compte à rebours."""
+"""Vie pratique sans IA ni clé : prix des carburants (données officielles), cinéma du jour en ville, jours fériés, compte à rebours."""
 import datetime, html, re
+
+import perso
 
 API = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records"
 CARB = {"sp98": "SP98", "e10": "SP95-E10", "sp95": "SP95", "gazole": "gazole", "e85": "E85", "gplc": "GPL"}
-CGR = "https://www.allocine.fr/seance/salle_gen_csalle=P5756.html"
-STUDIO = "https://www.studiocine.com/seances-en-cours.html"
+CINEMAS = perso.get("cinemas", [])      # [nom, adresse, "allocine" ou "accueil"]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 
@@ -54,15 +55,20 @@ def fuel_prices(carburant_voulu: str = "sp98", ville: str = ""):
     return f"{CARB[k]} le moins cher à moins de 10 km de {nom} :\n" + "\n".join(ls) + "\nSource : prix-carburants.gouv.fr"
 
 
-RESERVOIR = {"coupe": ("Hyundai Coupé", 55, 10.5), "polo": ("Polo", 45, 6.5), "moto": ("450SR", 14, 4)}
+VEHICULES = perso.get("vehicules", [])      # rx, nom, reservoir (l), conso (l/100)
+
+
+def vehicule(q):
+    v = next((x for x in VEHICULES if re.search(x["rx"], q)), None)
+    return v and (v["nom"], v["reservoir"], v["conso"])
 
 
 def plein(q):
     """Réservoir × prix relevé le jour même autour de chez lui ; l'IA mettait 17 s et prenait un prix national."""
-    k = "polo" if "polo" in q else "moto" if re.search(r"moto|450|cfmoto", q) else "coupe" if re.search(r"coupe|hyundai", q) else ""
+    k = vehicule(q)
     if not k:
         return None
-    nom, l, conso = RESERVOIR[k]
+    nom, l, conso = k
     r = fuel_prices("e10")
     p = [float(x.replace(",", ".")) for x in re.findall(r"- (\d,\d{3}) €", r)]
     if not p:
@@ -73,19 +79,19 @@ def plein(q):
 
 
 def cout_trajet(q):
-    """« Combien coûte un aller-retour Tours Lausanne avec le Coupé ? » : distance réelle × consommation × prix du jour (l'IA citait la SNCF, 29/12)."""
+    """« Combien coûte un aller-retour Paris Lausanne avec ma voiture ? » : distance réelle × consommation × prix du jour (l'IA citait la SNCF, 29/12)."""
     import proactive, routes
     from toolbox import plain as _plain
-    k = "polo" if "polo" in q else "moto" if re.search(r"\b(?:moto|450|cfmoto)", q) else "coupe" if re.search(r"\b(?:coupe|hyundai)", q) else ""
+    k = vehicule(q)
     m = re.search(r"\b(?:trajet|aller[ -]retour|aller|route|voyage|deplacement)\b[ :]*(?:(?:en|avec) [a-z0-9 ]{2,20}? )?(?:de |d'|entre |depuis )?(?:(?P<a>[a-z][a-z'-]{2,}(?:[ -](?:sur|en|le|la|les|saint|de)[ -][a-z-]+)?)(?: a | et |[ -]+|, ?))??(?:a |au |pour |vers |jusqu'a )?(?P<b>[a-z][a-z'-]{2,}(?:[ -](?:sur|en|les)[ -][a-z-]+)?)(?=,| avec| en |[ -]aller| a moto|$)", re.sub(r"\s*[?!.]+$", "", q))
-    if not k or not m or m["b"] in ("retour", "coupe", "moto", "polo", "voiture"):
+    if not k or not m or m["b"] in ("retour", "coupe", "moto", "voiture", *perso.get("mots_auto", "").split("|")):
         return None
     r = routes.route_plan((m["a"] or proactive.CITY).title(), m["b"].title(), "voiture")
     d = re.search(r"^(.+?) → (.+?) en .*?: (\d+) km, environ ([^(\n]+)", r)
     p = [float(x.replace(",", ".")) for x in re.findall(r"- (\d,\d{3}) €", fuel_prices("e10"))]
     if not d or not p:
         return None
-    nom, res, conso = RESERVOIR[k]
+    nom, res, conso = k
     ar = bool(re.search(r"aller[ -]retour|\ba/?r\b", q))
     km = int(d[3]) * (2 if ar else 1)
     l = km * conso / 100
@@ -122,11 +128,14 @@ def lire_studio(page, jour):
 
 
 def cinema_today(soir: bool = False):
-    """Séances restantes du jour, lues sur les pages des deux cinémas du centre."""
+    """Séances restantes du jour, lues sur les pages des cinémas enregistrés."""
     now = datetime.datetime.now()
+    if not CINEMAS:
+        return "Aucun cinéma enregistré. Séances près de vous : https://www.allocine.fr/salle/"
     des = max(f"{now:%H:%M}", "18:00" if soir else "00:00")
     out = []
-    for nom, url, lire in (("CGR Tours Centre", CGR, lambda p: lire_allocine(p, now.date().isoformat())), ("Studio", STUDIO, lambda p: lire_studio(p, now.date()))):
+    for nom, url, genre in CINEMAS:
+        lire = (lambda p: lire_studio(p, now.date())) if genre == "accueil" else (lambda p: lire_allocine(p, now.date().isoformat()))
         try:
             films = lire(_get(url).text)
         except Exception as e:
@@ -138,7 +147,7 @@ def cinema_today(soir: bool = False):
             if r:
                 ls.append((r[0][0], f"- {f} : " + ", ".join(h.replace(":", " h ") + (f" {v}" if v == "VOST" else "") for h, v in r)))
         out.append(f"{nom} :\n" + "\n".join(x for _, x in sorted(ls)) if ls else f"{nom} : aucune séance trouvée. {url}")
-    return ("Ce soir" if soir else "Séances restantes aujourd'hui") + " à Tours.\n" + "\n".join(out)
+    return ("Ce soir" if soir else "Séances restantes aujourd'hui") + f" à {perso.VILLE}.\n" + "\n".join(out)
 
 
 # ---------- Dates ----------
@@ -239,16 +248,13 @@ def cinema_semaine():
 RELU = {
     "passerelle": "Passer du permis A2 au permis A en France :\n- Condition : 2 ans de permis A2.\n- Formation de 7 heures en moto-école, sur une journée : théorie, plateau, circulation.\n- Aucun examen, pas de code à repasser.\n"
                   "- Prix courant : 250 à 400 €, jusqu'à 500 € à Paris.\n- Ensuite : demande en ligne du nouveau permis (ANTS), avec l'attestation.\n- La formation peut se faire dans les 3 mois avant la date des 2 ans.\nSource : https://www.service-public.gouv.fr/particuliers/vosdroits/F31119",
-    "froid": "Moto qui ne démarre pas par temps froid (450SR, injection) :\n1. Point mort, coupe-circuit sur marche, béquille relevée. Contact mis : attendez 3 secondes la pompe à essence.\n"
+    "froid": "Moto à injection qui ne démarre pas par temps froid :\n1. Point mort, coupe-circuit sur marche, béquille relevée. Contact mis : attendez 3 secondes la pompe à essence.\n"
              "2. Écoutez le démarreur. Lent ou claquement : batterie faible, cause la plus fréquente. Rechargez-la avec un chargeur moto.\n3. Démarreur vif, moteur muet : essence, fusible ou voyant moteur allumé.\n"
              "4. Essais de 5 secondes au plus, 30 secondes de repos entre deux. Ne touchez pas à l'accélérateur.\n5. Toujours rien après cinq essais : arrêtez, sinon la batterie se vide. Atelier, surtout si la moto est sous garantie.\n"
              "N'essayez pas de démarrer moteur ou batterie chauffés à la flamme ou au décapeur.",
     "prise": "Renforcer la prise (grip) pour la lutte, 2 à 3 fois par semaine, en fin de séance :\n- Suspension à la barre : 4 × 30 à 45 s, repos 60 s.\n- Tractions avec une serviette ou un kimono sur la barre : 4 × 5 à 8, repos 90 s.\n"
              "- Marche du fermier, haltères lourds : 4 × 30 m, repos 90 s.\n- Pincement de disques, bouts des doigts : 3 × 20 s par main.\n- Combat de mains avec partenaire (poignet, nuque) : 4 × 1 min.\n"
              "- Extension des doigts avec un élastique : 2 × 20, pour protéger les coudes.\nDouleur au coude ou au poignet : réduisez de moitié. Laissez 48 h entre deux séances lourdes.",
-    "sortie_tours": "Sorties à deux à Tours :\n- À l'abri : musée des Beaux-Arts dans l'ancien palais des archevêques (fermé le mardi), puis un verre place Plumereau.\n- Plus original : musée du Compagnonnage et ses chefs-d'œuvre d'artisans.\n"
-             "- Dehors : jardin des Prébendes en fin de journée, ou bords de Loire.\n- En voiture : château de Villandry et ses jardins, à 14 km. Vérifiez l'ouverture en hiver.\n- Le soir : concert au Petit Faucheux, spectacle au Grand Théâtre, ou film aux Studio.\n"
-             "Mon choix : Beaux-Arts l'après-midi, place Plumereau, puis film aux Studio.\nDites « météo ce week-end » ou « cinéma ce soir » pour caler le programme.",
     "arme": "Patient avec un couteau :\n1. Reculez. Mettez de la distance et un obstacle entre vous : lit, chariot, porte.\n2. Gardez une sortie derrière vous. Ne le coincez jamais.\n3. Alertez : bouton d'alarme ou collègue, puis police au 17 (112, ou 114 par SMS). Dites où, combien, quelle arme.\n"
             "4. Éloignez patients, visiteurs et soignants. Fermez les portes.\n5. Parlez peu, calmement, mains visibles. Une seule personne parle.\n6. N'essayez pas de le désarmer. Se défendre reste le dernier recours, si vous ne pouvez plus fuir ni protéger quelqu'un.\n"
             "Blessé : appuyez fort sur la plaie, appelez les soignants.\nAprès : compte rendu écrit, certificat médical, déclaration d'accident, plainte. Votre établissement déclare les faits à l'ONVS.\nLa consigne écrite de votre service passe avant cette liste.",
@@ -280,7 +286,7 @@ RELU = {
               "2. Seul, au sol : tirez-la, ne la portez pas. Saisissez les chevilles ou les poignets, bras tendus, reculez en poussant sur vos jambes.\n3. Sur un drap ou une couverture : glissez-la dessous, tirez côté tête. C'est le plus facile à l'hôpital.\n"
               "4. Votre dos : pieds écartés, genoux pliés, dos droit, charge près de vous. Jamais de torsion.\n5. À plusieurs : un seul commande, tête, cou et tronc restent alignés.\n6. Chute ou choc violent : cou peut-être touché. Ne déplacez que si sa vie est en jeu.\n"
               "Ensuite : elle respire, mettez-la sur le côté ; elle ne respire pas, 15 et massage cardiaque.\nÀ l'hôpital, sans danger immédiat : soignants, brancard, planche de transfert.",
-    "vol_moto": "Protéger votre 450SR du vol :\n1. Attachez-la toujours à un point fixe, avec un U ou une chaîne classés SRA. Passez l'antivol dans le cadre ou le bras oscillant, pas seulement dans la roue avant.\n"
+    "vol_moto": "Protéger votre moto du vol :\n1. Attachez-la toujours à un point fixe, avec un U ou une chaîne classés SRA. Passez l'antivol dans le cadre ou le bras oscillant, pas seulement dans la roue avant.\n"
                 "2. Ajoutez un bloque-disque avec alarme : utile en arrêt court, insuffisant seul.\n3. Bloquez la direction à chaque arrêt, même cinq minutes.\n4. La nuit : garage fermé avec ancrage au sol ou au mur, housse sans marque.\n"
                 "5. Cachez un traceur GPS dans la moto. En cas de vol, donnez la position à la police, n'y allez pas seul.\n6. Faites graver la moto, gardez photos, numéro de série et factures des antivols.\n\n"
                 "Avant tout : lisez votre contrat. Beaucoup d'assureurs refusent de payer sans antivol SRA, parfois sans point fixe.\nEn cas de vol : plainte tout de suite, assurance prévenue sous 2 jours ouvrés.\nSource : https://www.matmut.fr/assurance/moto/conseils/protection-contre-vol",
@@ -305,16 +311,16 @@ RELU = {
               "1. Notez l'heure, le lieu exact et les témoins.\n2. Prévenez tout de suite votre responsable : la vidéosurveillance s'efface après quelques jours ou semaines, un mois au plus en général. Demandez par écrit la conservation des images.\n"
               "3. Rédigez votre rapport avant la fin du poste, propos exacts entre guillemets.\n4. En cas de coups : certificat médical, déclaration d'accident du travail, plainte.\nSource : https://affairesjuridiques.aphp.fr/textes/le-droit-a-limage-a-lap-hp/",
     "tarif_coaching": "Fixer votre tarif de coaching à domicile :\n1. Partez du revenu voulu par heure réelle, pas par séance. Une séance d'1 h prend souvent 2 h avec le trajet et la préparation.\n"
-                      "2. Exemple : 15 € nets par heure réelle × 2 h = 30 €. Avec environ 26 % de cotisations et 4 € de carburant : (30 + 4) ÷ 0,74 = 46 € la séance.\n3. Comparez avec 5 coachs diplômés autour de Tours, puis placez-vous selon votre force : la lutte, rare à domicile.\n"
+                      "2. Exemple : 15 € nets par heure réelle × 2 h = 30 €. Avec environ 26 % de cotisations et 4 € de carburant : (30 + 4) ÷ 0,74 = 46 € la séance.\n3. Comparez avec 5 coachs diplômés autour de chez vous, puis placez-vous selon votre force : la lutte, rare à domicile.\n"
                       "4. Trois prix suffisent : séance seule, carnet de 10 (environ 10 % de moins), séance à deux (environ 1,5 fois le prix, partagé).\n5. Zone incluse jusqu'à 10 km, supplément fixe au-delà.\n6. Annulation moins de 24 h avant : séance due. À écrire dès le départ.\n\n"
                       "Atout à étudier : la déclaration « services à la personne » (gratuite, sur NOVA). Vos clients récupèrent 50 % en crédit d'impôt : une séance à 46 € leur revient à 23 €. Conditions sur la part de vos autres activités.\nÀ avoir avant de facturer : diplôme reconnu, carte professionnelle d'éducateur sportif, assurance.\n\n"
                       "Donnez-moi votre temps de trajet moyen et le revenu voulu : je calcule votre prix.\nSource : https://www.servicesalapersonne.gouv.fr",
     "buee_phare": "Buée dans un phare :\n- Voile léger qui part après 20 à 30 minutes feux allumés : normal, le phare respire. Ne rien faire.\n- Gouttes ou eau au fond : fuite, à traiter.\n\nSécher :\n1. Contact coupé, phare froid. Retirez le cache arrière. Ne touchez pas le verre des ampoules halogènes.\n"
                   "2. Laissez ouvert quelques heures dans un endroit sec, ou sèche-cheveux à air tiède, à 20 cm, sans insister : le plastique se déforme.\n3. Glissez un sachet de gel de silice une nuit, puis retirez-le avant d'allumer.\n\nTrouver la cause :\n4. Joint du cache arrière mal remis ou craquelé : le plus courant, à remplacer.\n"
                   "5. Petits tuyaux d'aération bouchés : nettoyez-les, ne les bouchez jamais.\n6. Fissure ou collage de la vitre décollé : séchez d'abord, puis mastic pour optique. Trop abîmé : phare d'occasion.\n\nAu contrôle technique, un phare avec de l'eau ou un faisceau faible peut être refusé.",
-    "mail_augmentation": "Objet : Demande d'entretien sur ma rémunération\n\nBonjour [Madame / Monsieur, nom],\n\nAgent de sûreté aux urgences depuis janvier 2026, je souhaite faire le point avec vous sur ma rémunération.\n\n"
+    "mail_augmentation": "Objet : Demande d'entretien sur ma rémunération\n\nBonjour [Madame / Monsieur, nom],\n\n[Votre poste] depuis [date d'embauche], je souhaite faire le point avec vous sur ma rémunération.\n\n"
               "Depuis mon arrivée :\n- [une responsabilité ajoutée, avec la date]\n- [un résultat précis : incident évité, collègue formé]\n- [un diplôme utile au poste : SSIAP 1, PSC1]\n\n"
-              "Je demande [montant ou échelon visé]. Pourrions-nous en parler lors d'un entretien, [deux dates possibles] ?\n\nJe vous remercie de votre attention.\n\nBien cordialement,\nAslambek Khankarov\n\n"
+              "Je demande [montant ou échelon visé]. Pourrions-nous en parler lors d'un entretien, [deux dates possibles] ?\n\nJe vous remercie de votre attention.\n\nBien cordialement,\n[Prénom et nom]\n\n"
               "À compléter : les passages entre crochets, avec des faits réels.\nConseil : à l'hôpital public, le cadre transmet mais ne décide pas. Mettez la direction des ressources humaines en copie. Société de sécurité privée : demandez votre coefficient.",
     "cou": "Renforcer le cou pour la lutte, 2 à 3 fois par semaine, échauffement d'abord (rotations lentes, 2 min) :\n1. Isométrie : main contre le front, puis l'arrière, puis chaque côté. 3 × 15 s par direction, sans bouger la tête.\n2. Élastique autour de la tête : 3 × 15 vers l'avant, l'arrière et les côtés.\n"
            "3. Pont avant, mains au sol pour doser l'appui : 3 × 20 s.\n4. Pont arrière, seulement si le pont avant ne gêne pas : 3 × 15 s.\n5. Haussements d'épaules avec haltères : 3 × 12. Les trapèzes protègent le cou.\n"
@@ -350,7 +356,7 @@ RELU = {
                "En parallèle : accident du travail déclaré sous 24 heures, soutien de l'employeur. Adresse professionnelle possible à la place de la vôtre : demandez-le. Aide gratuite aux victimes : 116 006.\nSource : https://www.service-public.gouv.fr/particuliers/vosdroits/F1435",
     "permis_g": "Permis G, travailler en Suisse en habitant en France :\nAvantages :\n- Salaire suisse, logement et vie en France.\n- Pas de déménagement, famille sur place.\n- Choix de l'assurance maladie : suisse (LAMal) ou française (CMU frontalier), dans les trois mois. Choix en principe définitif.\n"
                 "- Permis valable 5 ans si le contrat dure au moins un an, sinon la durée du contrat.\nLimites :\n- Retour au domicile au moins une fois par semaine.\n- Trajets quotidiens, vignette, risque de change.\n- Impôts selon le canton : à la source en Suisse ou en France.\n- Chômage versé par la France.\n"
-                "- Pas de droit d'établissement, contrairement au permis B.\nDepuis Tours, seulement si vous vous rapprochez de la frontière.\nSource : https://www.sem.admin.ch/fr/faq-libre-circulation-des-personnes",
+                "- Pas de droit d'établissement, contrairement au permis B.\nDe loin, seulement si vous vous rapprochez de la frontière.\nSource : https://www.sem.admin.ch/fr/faq-libre-circulation-des-personnes",
     "moto_tombee": "Moto tombée à l'arrêt :\n1. Coupe-circuit, contact coupé. Éloignez-vous de la circulation, vérifiez que personne n'est blessé.\n2. Première vitesse enclenchée si possible, sinon frein avant serré : elle ne roulera pas.\n3. Tombée à droite : dépliez la béquille avant de relever.\n"
                    "4. Dos contre la selle, fesses au bord. Une main sur la poignée basse, guidon tourné vers le sol, l'autre sur une partie solide du cadre. Dos droit, poussez avec les jambes, à petits pas en arrière.\n5. À deux si vous pouvez. Trop lourde : attendez de l'aide.\n"
                    "6. Avant de repartir : fuite d'essence ou d'huile, leviers, sélecteur, guidon droit, commandes, feux. Attendez cinq minutes, puis démarrez. Fumée brève possible.\n7. Levier cassé ou guidon tordu : ne roulez pas.\n\nPhotos avant de relever si quelqu'un l'a fait tomber : utile pour l'assurance.",
@@ -376,7 +382,6 @@ RELU = {
     "restes": "Trois jours au plus, dans une boîte fermée, à 4 °C (repère de l'Anses pour les plats faits maison).\n- Mettez au frigo dans les deux heures après la cuisson.\n- Œuf cru, viande hachée, poisson ou crème : plutôt le lendemain.\n- Réchauffez bien chaud, une seule fois.\n- Au-delà : congelez dès le premier jour, en portions.",
     "zone_medecin": "Quelqu'un se dit médecin et veut entrer :\n1. Restez poli et devant la porte : « Bonsoir docteur, je vérifie et je vous ouvre tout de suite. »\n2. Demandez le badge de l'établissement ou la carte professionnelle, le nom et le service.\n3. Pas de badge : appelez l'infirmier d'accueil, le service ou le standard. C'est le service qui confirme, pas la personne.\n"
                     "4. Confirmé : faites accompagner, notez le nom et l'heure.\n5. Non confirmé : refus calme, proposez la salle d'attente. Il insiste ou force : renfort, cadre, puis 17.\n6. Urgence vitale annoncée : appelez le soignant en même temps que vous vérifiez, sans quitter la porte.\n\nNe gardez jamais sa carte et ne le retenez pas. Une blouse n'est pas une preuve.",
-    "phare_450": "Votre 450SR a un phare à LED : pas d'ampoule à changer, le bloc est d'une seule pièce.\n1. Contact coupé puis remis : testez feu de croisement, plein phare et veilleuse.\n2. Tout est éteint : vérifiez le fusible d'éclairage (emplacement dans le manuel, même ampérage).\n3. Une seule fonction éteinte : connecteur derrière le bloc, corrosion ou fil pincé.\n4. Sinon, bloc à remplacer : passez d'abord par le concessionnaire, la garantie peut le couvrir.\n\nSans feu de croisement, ne roulez pas : il est obligatoire de jour comme de nuit.",
     "assurance_auto": "| | Tiers | Tiers étendu | Tous risques |\n|---|---|---|---|\n| Dégâts causés aux autres | Oui | Oui | Oui |\n| Vol, incendie, bris de glace | Non | Oui | Oui |\n| Votre voiture, accident responsable | Non | Non | Oui |\n| Vos blessures | Option « conducteur » | Option « conducteur » | Souvent incluse |\n| Pour qui | Voiture de faible valeur | Voiture moyenne, garée dehors | Voiture récente ou à crédit |\n\n"
                       "Repère : si la prime annuelle de plus dépasse 10 % de la valeur de la voiture, le tous risques vaut rarement le coup. Voiture de plus de 15 ans : tiers ou tiers étendu, avec une bonne garantie du conducteur.\nComparez toujours les franchises et le plafond « conducteur ».",
     "cession": "Je ne le crée pas moi-même : seul le formulaire officiel est accepté, Cerfa 15776*02, gratuit, à remplir en ligne.\nhttps://www.service-public.gouv.fr/particuliers/vosdroits/R20300\n\nDans l'ordre :\n1. Carte grise à votre nom, en votre possession. Sans elle, pas de vente : refaites-la d'abord.\n2. Contrôle technique de moins de 6 mois (voiture de plus de 4 ans).\n3. Certificat de situation administrative, gratuit.\n"
@@ -390,7 +395,7 @@ RELU = {
                  "Total : environ 150 g de protéines. Repère : 1,6 à 2 g par kilo de poids et par jour.\nEau toute la nuit, dernier café avant 1 h. Pesez-vous une fois par semaine : 250 à 500 g de plus par mois suffisent. Rien ne bouge en deux semaines : ajoutez 50 g de riz.",
     "visio_suisse": "Entretien en visio avec une société suisse :\n\nAvant\n- Testez le lien, le son et la caméra la veille. Téléphone chargé en secours, numéro du recruteur noté.\n- Caméra à hauteur des yeux, lumière en face, fond neutre. Tenue comme en vrai.\n- Lisez leur site : clients, villes, type de sites gardés.\n- Sous la main : CV, diplômes, dates exactes, préavis, date d'arrivée possible.\n\nPendant\n- Connecté 5 minutes avant. Regardez la caméra quand vous parlez.\n- Présentation en une minute : métier actuel, un incident bien géré, pourquoi la Suisse.\n"
                     "- Salaire : donnez un montant brut par an en francs, pas un net en euros.\n- Attendus : ponctualité, réponses concrètes, jamais de critique de l'employeur actuel.\n\nQuestions à poser\n1. L'entreprise demande-t-elle l'autorisation cantonale pour moi ?\n2. Horaires, nuits, taux et secteur ?\n3. Formation interne et suite du recrutement ?\n\nAprès : un mail de remerciement le jour même. Dites « prépare ma présentation pour l'entretien » pour vous entraîner.",
-    "moto_arret": "Moto arrêtée trois semaines :\n1. Batterie : le démarreur peine ou le tableau faiblit ? Chargeur, pas de démarrages répétés.\n2. Pneus à froid : 2,25 bar devant, 2,45 derrière pour la 450SR. Ils perdent un peu chaque semaine.\n3. Freins : pressez les leviers, faites rouler et freinez à 10 km/h. Un voile de rouille sur les disques part en quelques freinages.\n4. Chaîne : graissée, sans rouille, 25 à 35 mm de jeu environ (la valeur exacte est dans le manuel).\n5. Niveau d'huile, traces sous la moto, liquide de frein.\n6. Feux, clignotants, klaxon.\n\n"
+    "moto_arret": "Moto arrêtée trois semaines :\n1. Batterie : le démarreur peine ou le tableau faiblit ? Chargeur, pas de démarrages répétés.\n2. Pneus à froid : la pression exacte est dans le manuel. Ils perdent un peu chaque semaine.\n3. Freins : pressez les leviers, faites rouler et freinez à 10 km/h. Un voile de rouille sur les disques part en quelques freinages.\n4. Chaîne : graissée, sans rouille, 25 à 35 mm de jeu environ (la valeur exacte est dans le manuel).\n5. Niveau d'huile, traces sous la moto, liquide de frein.\n6. Feux, clignotants, klaxon.\n\n"
                   "Premiers kilomètres doux : pneus froids et disques à nettoyer. Levier mou, fuite ou témoin allumé : ne partez pas. Arrêts fréquents l'hiver : chargeur d'entretien et réservoir plein.",
     "triangle_feu": "Le triangle du feu : trois éléments, il en manque un, pas de feu.\n- Combustible : ce qui brûle (bois, essence, gaz).\n- Comburant : l'oxygène de l'air.\n- Énergie d'activation : la chaleur, une étincelle, une flamme.\n\nÉteindre, c'est retirer un côté :\n- Refroidir (eau) : on enlève la chaleur.\n- Étouffer (couverture, CO2, couvercle) : on enlève l'oxygène.\n- Isoler ou couper (vanne de gaz, déblayer) : on enlève le combustible.\n\n"
                     "Classes de feu : A solides, B liquides, C gaz, D métaux, F huiles de cuisson.\nÀ retenir : jamais d'eau sur une huile en feu ; CO2 près d'un appareil électrique ; feu de gaz, fermez la vanne avant tout.\nPiège d'examen : on parle aussi de tétraèdre du feu, avec la réaction en chaîne (radicaux libres) comme quatrième élément.\n\nDites « fiches de révision SSIAP » pour vous tester.",
@@ -421,7 +426,7 @@ RELU = {
                     "Un numéro collé sur le distributeur peut être faux : prenez celui de l'application ou du dos d'un relevé. Votre banque ne vous demandera jamais votre code.",
     "sms_anniv": "À copier :\n\n« Joyeux anniversaire ! Merci pour tout ce que tu fais, je ne le dis pas assez. J'espère que cette année t'apportera du repos, de la santé et plein de bons moments ensemble. Je t'embrasse très fort. »\n\nPlus court : « Joyeux anniversaire ! Je pense fort à toi, je t'aime. À très vite. »\n\nAjoutez un souvenir précis à vous deux : c'est ce qu'on relit. Pour une image à envoyer avec, dites « fais une carte d'anniversaire pour ma mère ».",
     "chaton": "Un chaton arrive à la maison :\nAvant\n- Une pièce calme : litière d'un côté, eau et nourriture de l'autre, cachette, griffoir.\n- La même nourriture et la même litière que chez l'éleveur, au moins deux semaines.\n- Fenêtres fermées, fils, élastiques et plantes hors de portée. Le lys est mortel pour les chats.\n\nPremier jour\n1. Posez la caisse ouverte dans la pièce, laissez-le sortir seul.\n2. Montrez la litière. Asseyez-vous par terre, il viendra.\n3. Une ou deux personnes à la fois, pas de bruit fort.\n4. Première nuit : laissez un tissu qui sent l'éleveur.\n\n"
-              "Autre chat à la maison : pièces séparées une semaine, échange de couvertures, puis rencontres courtes.\nMaine Coon : grande litière et arbre à chat solide, il pèsera 5 à 9 kilos ou plus.\nPapiers : 12 semaines au moins pour un chat de race LOOF, puce, vaccins, certificat vétérinaire. Rendez-vous chez le vétérinaire dans la semaine.\nIl ne mange pas pendant 24 heures : appelez-le.",
+              "Autre chat à la maison : pièces séparées une semaine, échange de couvertures, puis rencontres courtes.\nGrande race : grande litière et arbre à chat solide, il pèsera 5 à 9 kilos ou plus.\nPapiers : 12 semaines au moins pour un chat de race LOOF, puce, vaccins, certificat vétérinaire. Rendez-vous chez le vétérinaire dans la semaine.\nIl ne mange pas pendant 24 heures : appelez-le.",
     "sac_abandonne": "Sac abandonné, dans l'ordre :\n1. N'y touchez pas, ne le déplacez pas, ne l'ouvrez pas.\n2. Demandez à voix haute à qui il est. Regardez autour et, si possible, la vidéo : qui l'a posé, quand ?\n3. Propriétaire introuvable en quelques minutes, ou signe inquiétant (fils, odeur, bruit, dépôt volontaire) : reculez et faites reculer tout le monde.\n4. Appelez le 17 à distance du sac, puis votre responsable. Dites le lieu exact, la taille, la couleur, l'heure de découverte.\n5. Périmètre : personne ne passe, personne ne se place derrière une vitre.\n"
                      "6. Entrée des ambulances : prévenez aussitôt la régulation et l'accueil, pour dévier les véhicules vers un autre accès.\n7. Gardez les témoins. Guidez la police. Levée du périmètre sur son ordre seulement.\n\nÉvacuer ou non : c'est la direction ou la police qui décide, selon votre procédure. Notez les heures.\nDites « schéma colis suspect » pour la version à afficher.",
     "defense_jambes": "On vous prend toujours en double jambe : trois causes, dans l'ordre.\n1. Trop haut. Pliez les genoux, hanches en arrière, tête plus haute que la sienne. Vos coudes restent devant les côtes.\n2. Trop loin des mains. Contrôlez un poignet ou la nuque : il ne peut pas entrer sans passer vos mains.\n3. Réaction en retard. Regardez ses hanches, pas ses épaules : elles baissent avant l'attaque.\n\nQuand il entre, trois barrières :\n- Mains sur sa tête et ses épaules, poussez vers le bas.\n- Avant-bras contre ses clavicules.\n- Sprawl : jambes jetées loin derrière, hanches lourdes sur son dos, un côté plus que l'autre.\n"
@@ -446,7 +451,6 @@ RELU = {
                       "Ce qui change pour vous :\n- Permis : contrat d'un an ou plus, en principe permis B ; moins d'un an, permis L.\n- Logement : un CDI rassure les régies.\n- Un CDI suisse protège moins qu'un CDI français.\n\nÀ lire avant de signer : heures garanties par mois, taux, nuits, convention collective de la sécurité (ses délais peuvent différer).\nSource : Code des obligations, articles 334 à 335c.",
     "journaliste": "Journaliste devant les urgences :\nSur le trottoir, la voie publique : il peut filmer. Vous ne pouvez ni l'arrêter, ni prendre sa caméra, ni faire effacer.\nDans l'enceinte ou les locaux : autorisation de la direction obligatoire.\n\n1. « Bonsoir, sûreté de l'hôpital. Pour quel média travaillez-vous ? Avez-vous l'accord de la direction ? »\n2. Pas d'accord écrit : prévenez l'administrateur de garde et le service communication. Eux seuls autorisent.\n3. En attendant, invitez-le à rester hors de l'enceinte, entrée des ambulances libre.\n"
                    "4. Protégez les patients : écran, autre entrée, brancard tourné. Un patient reconnaissable filmé sans accord, c'est sa vie privée. Notez l'heure et le média.\n5. Il insiste à l'intérieur : responsable, puis police. Aucun geste sur lui ni sur son matériel.\n\nMicro tendu : « Je ne suis pas habilité à répondre, voyez la direction. » Rien d'autre, même hors caméra.\nVotre règlement intérieur fait foi.",
-    "roues_coupe": "Roues du Hyundai Coupé (2002 à 2009) : 90 à 110 newtons-mètres, jantes tôle ou alliage. Visez 100.\n1. Filetages propres et secs, sans graisse.\n2. Vissez à la main, puis serrez en croix, voiture encore levée.\n3. Voiture au sol : clé dynamométrique, en croix, en deux passes.\n4. Contrôlez après 50 km.\nJantes d'une autre marque : suivez leur notice et vérifiez la forme des écrous.\nSource : manuel Hyundai Tiburon, le nom américain du Coupé (65 à 80 livres-pieds).",
     "client_annule": "Client qui annule une heure avant. Message prêt :\n« Bonjour [prénom], bien noté, j'espère que tout va bien. Je peux te proposer [jour] à [heure] ou [jour] à [heure]. Pour rappel, une séance annulée moins de 24 h avant est due ; pour cette fois, je te l'offre. À bientôt ! »\n\nPremière fois : offrez, mais rappelez la règle.\nDeuxième fois : « Comme convenu, la séance d'aujourd'hui est due. On cale la suivante ? »\nMaladie ou urgence : ne facturez pas.\n\n"
                      "Attention : sans règle acceptée avant, vous ne pouvez rien réclamer. Mettez-la dans le contrat, et faites payer la séance ou le forfait à l'avance.\nDites « fais un contrat de coaching » : je le prépare.",
     "questions_bailleur": "Avant de louer un studio en Suisse, demandez :\nArgent :\n1. Loyer net, charges, et ce qu'elles couvrent (chauffage, eau chaude) ? Décompte en fin d'année ou forfait ?\n2. Garantie : combien de mois ? Trois au maximum, sur un compte bloqué à votre nom.\n3. Loyer du locataire précédent ? Il doit vous être donné si vous le demandez.\nLogement :\n4. Buanderie : quels jours ? Utile quand on travaille de nuit.\n5. Bruit de jour, stores, cave, place de parc ?\n6. Ce qui sera réparé avant l'entrée, par écrit.\n"
@@ -518,7 +522,7 @@ RELU = {
              "- Réduisez un peu les quantités, gardez les protéines à chaque repas et les légumes. Gardez assez de glucides autour des entraînements.\n- Buvez normalement jusqu'au bout. Ni sauna, ni combinaison de sudation, ni diurétique, ni privation d'eau.\n"
              "- Une perte rapide fait surtout perdre de l'eau et du muscle, donc de la force. Des lutteurs en sont morts.\n- Trop loin du poids à une semaine de la pesée : combattez dans la catégorie au-dessus.\n"
              "Arrêtez et consultez en cas de vertiges, crampes, palpitations ou confusion. Un médecin du sport ou un diététicien fixe l'objectif.\nSource : https://books.openedition.org/insep/1232",
-    "vente_auto": "Vendre une voiture à un particulier, papiers à remettre :\n1. Carte grise à votre nom, barrée, avec « vendu le », date, heure et signature.\n2. Contrôle technique de moins de 6 mois, si la voiture a plus de 4 ans. C'est le cas de votre Polo de 2007 et de votre Coupé de 2004.\n"
+    "vente_auto": "Vendre une voiture à un particulier, papiers à remettre :\n1. Carte grise à votre nom, barrée, avec « vendu le », date, heure et signature.\n2. Contrôle technique de moins de 6 mois, si la voiture a plus de 4 ans.\n"
              "3. Certificat de situation administrative (non-gage) de moins de 15 jours, gratuit.\n4. Certificat de cession, cerfa 15776, signé à deux.\n"
              "Ensuite : déclarez la vente en ligne sous 15 jours, puis donnez le code de cession à l'acheteur. Il est valable 15 jours. Prévenez votre assurance.\n"
              "Carte grise perdue ou pas à votre nom : à régler avant la vente.\nVirement ou chèque de banque vérifié avant de donner les clés.\nSource : https://www.service-public.gouv.fr/particuliers/vosdroits/F1707",
@@ -549,8 +553,6 @@ RELU = {
            "5. Le moteur tousse encore : réservoir, pompe et injecteur à nettoyer en atelier.\nL'essence usagée va en déchetterie, jamais à l'égout. Vérifiez le joint du bouchon : cause fréquente.",
     "graisse": "Estimation de la masse grasse, adulte (formule de Deurenberg) :\n- IMC = poids en kg ÷ taille en m, deux fois.\n- Homme : 1,2 × IMC + 0,23 × âge − 16,2.\n- Femme : 1,2 × IMC + 0,23 × âge − 5,4.\n"
                "Le résultat est en %. Il est trop élevé chez les sportifs musclés : pour un lutteur, préférez la pince à plis ou une balance à impédance, toujours dans les mêmes conditions.",
-    "pneus": "CFMOTO 450SR : 110/70 R17 à l'avant, 150/60 R17 à l'arrière. D'origine, des CST Adreno. Pression à froid : 2,25 bar devant, 2,45 bar derrière. "
-             "Comparez avec le flanc de vos pneus avant d'acheter.\nSource : https://www.lerepairedesmotards.com/technique/fiches/tech-cfmoto-450-sr.php",
     "drone": "Drone de moins de 250 g, loisir, en France :\n- Avec caméra : enregistrement gratuit obligatoire sur AlphaTango, numéro d'exploitant collé sur le drone (750 € d'amende sinon).\n"
              "- Formation : pas obligatoire, conseillée. Âge : 14 ans, ou accompagné.\n- 120 m de haut au plus, moins près des aérodromes. Toujours à vue. Jamais la nuit.\n"
              "- Pas au-dessus de l'espace public en ville, ni d'un rassemblement.\n- Vérifiez la carte Géoportail avant chaque vol, et ne filmez personne sans accord.\n"
@@ -581,11 +583,7 @@ RELU = {
              "4. Pendant le bruit : police ou gendarmerie, qui peuvent mettre une amende.\n5. Conciliateur de justice, gratuit, à passer avant le tribunal.\nSource : https://www.service-public.gouv.fr/particuliers/vosdroits/F612",
     "batterie": "Batterie de moto en hiver :\n- Le mieux : un chargeur de maintien pour moto, laissé branché, dans un endroit sec et aéré. Jamais un chargeur de voiture : trop puissant.\n"
                 "- Intensité : un dixième de la capacité, soit environ 1 A pour 8 à 10 Ah.\n- Démontage : borne moins d'abord, puis plus. Au remontage : plus d'abord, puis moins.\n"
-                "- Batterie sans entretien : ne l'ouvrez pas, aucun niveau à faire. Batterie au lithium : chargeur compatible lithium seulement. Le type est écrit dessus.\n"
-                "Source : https://manualslib.fr/manual/700558/Cf-Moto-450Ss-2023.html?page=124",
-    "vidange": "Hyundai Coupé 2.7 V6 : vidange tous les 15 000 km ou une fois par an, au premier des deux, avec le filtre.\n- Huile : 5W-30 ou 5W-40, environ 4,5 litres. Vérifiez à la jauge, ne dépassez pas le repère haut.\n"
-               "- À surveiller aussi : courroie de distribution, conseillée tous les 60 000 km ; si elle casse, le moteur peut être détruit.\nLe carnet d'entretien fait foi.\n"
-               "Source : https://cararac.com/engine_oil/hyundai/coupe.html\nSource : https://www.auto-abc.eu/Hyundai-Coupe/v4799-2001/service",
+                "- Batterie sans entretien : ne l'ouvrez pas, aucun niveau à faire. Batterie au lithium : chargeur compatible lithium seulement. Le type est écrit dessus.",
     "tiktok": "Compte Entreprise TikTok :\n1. Créez un compte normal, ou ouvrez le vôtre.\n2. Profil, menu en haut à droite, « Paramètres et confidentialité ».\n3. « Compte » (ou « Gérer le compte »), puis « Passer en compte Entreprise ».\n4. Choisissez la catégorie.\n"
               "Attention : un compte Entreprise n'a que la musique commerciale, pas les sons à la mode. Pour percer avec des vidéos, restez d'abord en compte personnel ; changez quand vous vendez.\n"
               "Source : https://ads.tiktok.com/business/fr/solutions/business-account",
@@ -607,6 +605,7 @@ RELU = {
     "ssiap": "SSIAP 1 : agent de sécurité incendie, 67 heures de formation au moins. SSIAP 2 : chef d'équipe, 70 heures au moins ; il dirige les agents et gère le poste de sécurité. "
              "Pour passer le SSIAP 2 : avoir le SSIAP 1, 1 607 heures d'activité comme agent sur les 24 derniers mois, un secourisme à jour et un certificat médical. "
              "Recyclage tous les 3 ans dans les deux cas.\nSource : https://www.val-doise.gouv.fr/contenu/telechargement/22755/143763/file/Arrete_du_2_mai_2005_consolide.pdf"}
+RELU.update(perso.get("relu", {}))      # réponses propres à la personne et à ses véhicules, gardées sur son PC
 
 
 # Gestes de premiers secours, relus le 26/12/2026 (mémento PSC1, fiches brûlures 2021-2024). L'IA conseillait 5 minutes d'eau sur une brûlure et le massage « après la PLS ».
@@ -659,11 +658,13 @@ def lettre_demission():
     import datetime, docmaker, proactive
     M = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
     j = datetime.date.today()
+    poste = perso.get("poste", "")
+    poste = ("d'" if poste[:1].lower() in "aeiouéh" else "de ") + poste if poste else "de [poste]"
     try:
-        ville = proactive.CITY
+        ville = proactive.CITY or "[ville]"
     except Exception:
         ville = "[ville]"
-    r = docmaker.create_document("Lettre de démission", f"""Aslambek Khankarov
+    r = docmaker.create_document("Lettre de démission", f"""{perso.COMPLET}
 [adresse]
 [téléphone]
 
@@ -678,7 +679,7 @@ Lettre recommandée avec avis de réception
 
 Madame, Monsieur,
 
-Je vous informe de ma décision de démissionner de mon poste d'agent de sûreté, que j'occupe depuis [date d'embauche].
+Je vous informe de ma décision de démissionner de mon poste {poste}, que j'occupe depuis [date d'embauche].
 
 Mon préavis étant de [durée du préavis], je quitterai mes fonctions le [date de départ].
 
@@ -687,7 +688,7 @@ Je vous remercie de me confirmer cette date et de me remettre, à mon départ, m
 Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.
 
 [signature]
-Aslambek Khankarov""", "docx")
+{perso.COMPLET}""", "docx")
     if "créé" not in r:
         return r
     return ("C'est fait, monsieur : « Lettre de démission.docx », dans « Fichiers de Jarvis ». À compléter : adresses, date d'embauche, préavis, date de départ. "
@@ -783,7 +784,8 @@ def convertir(n, de, vers=""):
 
 # ---------- Numéros d'urgence ----------
 # Relus le 25/12/2026 : service-public.gouv.fr, HAS (centres antipoison), Tox Info Suisse. Jamais de mémoire par une IA : elle avait donné un faux numéro antipoison.
-SECOURS = [(r"anti-?poison|intoxication|empoisonn", "Centre antipoison d'Angers, compétent pour Tours : 02 41 48 21 21, 24 h/24. Malaise, perte de connaissance, gêne pour respirer : appelez le 15."),
+ANTIPOISON = perso.get("antipoison", "Appelez le 15, 24 h/24 : il vous met en relation avec le centre antipoison de votre région. Numéros directs : https://centres-antipoison.net")
+SECOURS = [(r"anti-?poison|intoxication|empoisonn", ANTIPOISON),
            (r"samu social", "Samu social : le 115."), (r"samu|urgences? medicale|ambulance", "Samu : le 15."), (r"pompier", "Pompiers : le 18."), (r"police|gendarmerie", "Police ou gendarmerie : le 17."),
            (r"violences?|femmes? battue", "Violences conjugales : le 3919. Danger immédiat : le 17, ou le 114 par SMS."), (r"enfance|enfants? en danger", "Enfance en danger : le 119."),
            (r"suicid", "Prévention du suicide : le 3114, 24 h/24. Danger immédiat : le 15."), (r"sourd|par sms", "Urgence par SMS : le 114.")]
@@ -798,7 +800,7 @@ def secours(texte):
     for rx, r in SUISSE if ch else SECOURS:
         if re.search(rx, t):
             return r
-    return "Urgences : Samu 15, police 17, pompiers 18, numéro européen 112, par SMS 114. Antipoison (Angers) : 02 41 48 21 21."
+    return "Urgences : Samu 15, police 17, pompiers 18, numéro européen 112, par SMS 114. " + ANTIPOISON
 
 
 # ---------- Micro-entreprise ----------
@@ -842,7 +844,7 @@ S = {"type": "string"}
 SPECS = [("fuel_prices", "Prix des carburants autour d'une ville française (données officielles du jour) : sp98, e10, sp95, gazole, e85, gpl.", {"type": "object", "properties": {"carburant_voulu": S, "ville": S}}),
          ("numero_urgence", "Numéros de secours vérifiés (Samu, police, pompiers, antipoison, violences…), France ou Suisse. Toujours l'utiliser, ne jamais donner un tel numéro de mémoire.", {"type": "object", "properties": {"texte": S}, "required": ["texte"]}),
          ("salaire_suisse", "Salaire net suisse à partir du brut mensuel en francs (taux 2026).", {"type": "object", "properties": {"brut": {"type": "number"}, "age": {"type": "integer"}, "canton": S}, "required": ["brut"]}),
-         ("cinema_today", "Films et horaires du jour dans les cinémas de Tours (CGR Centre et Studio). soir=true : à partir de 18 h.", {"type": "object", "properties": {"soir": {"type": "boolean"}}})]
+         ("cinema_today", "Films et horaires du jour dans les cinémas de sa ville. soir=true : à partir de 18 h.", {"type": "object", "properties": {"soir": {"type": "boolean"}}})]
 FUNCS = {"salaire_suisse": salaire_suisse, "fuel_prices": fuel_prices, "numero_urgence": secours, "cinema_today": cinema_today}
 DANGEROUS = set()
 

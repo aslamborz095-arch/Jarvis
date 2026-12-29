@@ -63,7 +63,7 @@ async function sync() {
     line("Mémoire synchronisée avec le PC.", "log");
   }
   const d = await api("/api/sync");
-  LS.set("jarvis_notes", d.notes || []); LS.set("jarvis_hist", d.history || []); LS.set("jarvis_brains", d.brains || []);
+  LS.set("jarvis_notes", d.notes || []); if (d.de) LS.set("jarvis_de", d.de); LS.set("jarvis_hist", d.history || []); LS.set("jarvis_brains", d.brains || []);
   if (d.groq_key) store.set("jarvis_groq", d.groq_key);
 }
 function setSolo(on) {
@@ -92,7 +92,7 @@ function localAsk(text, notes, hist) {
       LS.set("jarvis_hist", [...hist, ...add].slice(-30));
       const pend = LS.get("jarvis_pending", { notes: [], history: [] }); pend.history.push(...add); LS.set("jarvis_pending", pend);
       ok({ reply: r, log: ["cerveau hors ligne (téléphone)"] }); };
-    JarvisAndroid.localAsk(id, "Tu es JARVIS, l'assistant personnel d'Aslambek, en mode hors ligne sur son téléphone. Réponds en français, en 1 à 3 phrases, ton vif et légèrement britannique, sans markdown.\nCe que tu sais de lui :\n" +
+    JarvisAndroid.localAsk(id, "Tu es JARVIS, l'assistant personnel " + LS.get("jarvis_de", "de l'utilisateur") + ", en mode hors ligne sur son téléphone. Réponds en français, en 1 à 3 phrases, ton vif et légèrement britannique, sans markdown.\nCe que tu sais de lui :\n" +
       (notes.slice(-25).map((n) => "- " + n.note).join("\n") || "(rien)"), JSON.stringify(hist.slice(-8)), text);
   });
 }
@@ -105,7 +105,7 @@ async function soloAsk(text) {
   let bi = 0;
   const notes = LS.get("jarvis_notes", []), hist = LS.get("jarvis_hist", []);
   const d = new Date(), stamp = d.toLocaleString("fr-FR", { weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  const msgs = [{ role: "system", content: "Tu es JARVIS, l'assistant personnel d'Aslambek. Le PC est éteint : tu réponds depuis son téléphone, sans accès au PC. Français, court, ton calme et légèrement britannique, pas de markdown (réponse lue à voix haute). Utilise remember pour retenir une info durable.\nCe que tu sais de lui :\n" + (notes.slice(-50).map((n) => "- " + n.note).join("\n") || "(rien)") },
+  const msgs = [{ role: "system", content: "Tu es JARVIS, l'assistant personnel " + LS.get("jarvis_de", "de l'utilisateur") + ". Le PC est éteint : tu réponds depuis son téléphone, sans accès au PC. Français, court, ton calme et légèrement britannique, pas de markdown (réponse lue à voix haute). Utilise remember pour retenir une info durable.\nCe que tu sais de lui :\n" + (notes.slice(-50).map((n) => "- " + n.note).join("\n") || "(rien)") },
     ...hist.slice(-12), { role: "user", content: `[${stamp}] ${text}` }];
   const tools = [{ type: "function", function: { name: "remember", description: "Mémorise durablement une info sur l'utilisateur.", parameters: { type: "object", properties: { note: { type: "string" } }, required: ["note"] } } }];
   const pend = LS.get("jarvis_pending", { notes: [], history: [] }), log = [];

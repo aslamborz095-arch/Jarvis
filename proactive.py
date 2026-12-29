@@ -1,12 +1,13 @@
 """Jarvis proactif : briefing du jour et rappels à heure fixe."""
 import json, os, re, time, threading, pathlib, datetime, unicodedata
+import perso
 
 import httpx
 
 BASE = pathlib.Path(__file__).parent
 REM = BASE / "data" / "reminders.json"
-LAT, LON, CITY = 47.3941, 0.6848, "Tours"
-try:   # autre ville : JARVIS_VILLE=47.39,0.68,Tours dans .env
+LAT, LON, CITY = float(perso.get("lat", 48.8566)), float(perso.get("lon", 2.3522)), perso.VILLE or "Paris"
+try:   # autre ville : JARVIS_VILLE=48.86,2.35,Paris dans .env
     _v = os.getenv("JARVIS_VILLE", "").split(",")
     LAT, LON, CITY = float(_v[0]), float(_v[1]), _v[2].strip()
 except (ValueError, IndexError):
@@ -489,7 +490,7 @@ def dashboard():
     items = []
     try:
         import learning, re as _re
-        out = learning._llm("Classe chaque élément par urgence pour Aslambek (aujourd'hui : " + datetime.datetime.now().strftime("%A %d/%m %H:%M") +
+        out = learning._llm("Classe chaque élément par urgence pour " + perso.QUI + " (aujourd'hui : " + datetime.datetime.now().strftime("%A %d/%m %H:%M") +
                             "). Ignore pubs et newsletters sauf si action requise. Réponds UNIQUEMENT en JSON : "
                             '[{"type":"mail|agenda|tache|rappel","titre":"…","detail":"… (court)","urgence":1|2|3,"pourquoi":"… (5 mots)"}]\n'
                             + json.dumps(raw, ensure_ascii=False)[:9000], max_tokens=3000)

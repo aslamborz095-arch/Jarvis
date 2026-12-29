@@ -10,7 +10,7 @@ brain.save_history = lambda: None
 brain.chain = lambda *a, **k: ["ollama"]
 brain.CONFIRM = False
 FAUX = {"web_search": "Hors ligne : recherche impossible.", "tasks_list": "- acheter du pain", "reminders_list": "Aucun rappel.",
-        "find_files": "1 trouvé : C:\\Users\\tumso\\Documents\\contrat.pdf", "budget_report": "Décembre : 312 € dépensés, dont essence 80 €.",
+        "find_files": "1 trouvé : C:\\Users\\moi\\Documents\\contrat.pdf", "budget_report": "Décembre : 312 € dépensés, dont essence 80 €.",
         "habits_report": "sport : série 3", "system_status": '{"cpu_pct": 12, "ram_pct": 71}', "parcels_status": "Un colis livré demain."}
 appels = []
 def execute(n, a):
@@ -21,7 +21,7 @@ CAS = [("Baisse la luminosité à 30 et verrouille le PC", {"pc_settings"}), ("A
        ("Rappelle-moi lundi à 9h de payer le loyer", {"remind"}), ("Trouve le fichier contrat dans mes documents", {"find_files", "search_in_files"}), ("Ouvre le bloc-notes", {"open_target"}),
        ("Génère un mot de passe de 20 caractères", {"password_generate"}), ("Mets la musique suivante sur mon téléphone", {"media_control"}), ("Lance une séance de concentration de 25 minutes", {"focus_start"}),
        ("Prends une photo avec la webcam", {"camera_photo"}), ("Appelle maman", {"call_phone"}), ("Filme l'écran pendant 20 secondes", {"screen_record"}), ("Range mes téléchargements", {"organize_folder"}),
-       ("Crée un document Word avec ma liste de courses : pain, lait, œufs", {"create_document"}), ("Tous les matins à 7h fais-moi le briefing", {"routine_add"}), ("Retiens que ma moto est une CFMOTO 450SR", {"remember"}),
+       ("Crée un document Word avec ma liste de courses : pain, lait, œufs", {"create_document"}), ("Tous les matins à 7h fais-moi le briefing", {"routine_add"}), ("Retiens que ma moto est une Yamaha MT07", {"remember"}),
        ("Comment va le processeur ?", {"system_status", "health_check"}), ("Montre-moi l'atelier holographique", {"hologram_show"}),
        # aucune action attendue
        ("Raconte-moi une blague", set()), ("Quelle est la capitale de la Suisse ?", set()), ("Explique-moi ce qu'est un SSIAP en une phrase", set())]

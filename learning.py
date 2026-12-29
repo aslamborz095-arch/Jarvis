@@ -242,7 +242,7 @@ def delete_skill(name: str):
 
 
 def _outil(name, **args):
-    """Accès des compétences aux outils natifs de Jarvis : outil("phone_status"), outil("weather", city="Tours")… Jamais aux actions sensibles."""
+    """Accès des compétences aux outils natifs de Jarvis : outil("phone_status"), outil("weather", city="Lyon")… Jamais aux actions sensibles."""
     import tools
     if name in tools.DANGEROUS or name.startswith(("skill_", "create_skill", "evolution_")) or name not in tools.FUNCS:
         return f"Erreur : outil {name} non autorisé dans une compétence."

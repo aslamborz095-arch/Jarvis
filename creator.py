@@ -6,6 +6,7 @@
   rangée dans Documents\\Jarvis\\Sites ; visible aussi depuis le téléphone via /api/doc/<nom>.
 """
 import re, time, random, pathlib, urllib.parse
+import perso
 
 ROOT = pathlib.Path.home() / "Documents" / "Jarvis"
 SIZES = {"carre": (1024, 1024), "portrait": (832, 1216), "paysage": (1216, 832), "story": (768, 1344), "banniere": (1536, 640)}
@@ -206,8 +207,8 @@ def _faits(demande=""):
     n = [p for x in tools.load_notes() for p in re.split(r"(?<=[.!?])\s+", x["note"]) if not re.search(r"agent de s|urgences|h[ôo]pital|infirmier|de nuit|m[èe]re|copine", p, re.I)]
     if not re.search(r"s[ée]curit|s[ûu]ret|ssiap|incendie", demande, re.I):      # diplôme de sécurité incendie : hors sujet ailleurs
         n = [re.sub(r"\s*,?\s*SSIAP(?:\s*\d)?(?:\s*\([^)]*\))?", "", x) for x in n]
-    if not re.search(r"atlas", demande, re.I):      # Coach Atlas : son influenceur virtuel, pas son activité à domicile
-        n = [x for x in n if not re.search(r"atlas", x, re.I)]
+    if not re.search(perso.get("projet_a_part", perso.RIEN), demande, re.I):      # un projet à part, sans rapport avec son activité
+        n = [x for x in n if not re.search(perso.get("projet_a_part", perso.RIEN), x, re.I)]
     return "\n".join("- " + x for x in n if re.search(r"coach|lutte|dipl[ôo]m|licence|arbitre|vit [àa]" + livre, x, re.I)
                      and (livre or not re.search(r"roman", x, re.I))) or "- (aucun)"
 
@@ -221,11 +222,11 @@ def _sans_prix(html, brief):
 
 def _ville(html, demande):
     """« [ville] » remplacé par la sienne, seulement pour sa propre activité (l'IA reformule la demande : « mon » disparaît souvent)."""
-    if not re.search(r"\b(mon|ma|mes)\b|coach|lutte|aslambek", demande, re.I):
+    if not re.search(r"\b(mon|ma|mes)\b|coach|lutte|" + (perso.PRENOM or perso.RIEN), demande, re.I):
         return html
-    html = re.sub(r"\s*\[[^\]<>]{2,30} / [^\]<>]{2,30}\]", "", html)      # « TOURS [France / Suisse] » : hésitation de l'IA, pas un repère
+    html = re.sub(r"\s*\[[^\]<>]{2,30} / [^\]<>]{2,30}\]", "", html)      # « LYON [France / Suisse] » : hésitation de l'IA, pas un repère
     from proactive import _v
-    v = _v[2].strip() if len(_v) == 3 and _v[2].strip() else "Tours"
+    v = _v[2].strip() if len(_v) == 3 and _v[2].strip() else perso.VILLE or "[ville]"
     return re.sub(r"\[(?:votre |ma )?ville\]", lambda m: v, html, flags=re.I)
 
 

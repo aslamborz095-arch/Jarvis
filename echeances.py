@@ -317,8 +317,8 @@ if __name__ == "__main__":   # auto-test : python echeances.py
     assert r == {"type": "domaine", "service": "Canva", "objet": "exemple.com", "echeance": "2027-01-03", "datee": True}, r
     r = extract(C, "Your domain is about to expire", "", date=T)
     assert r["type"] == "domaine" and not r["datee"] and r["echeance"] == "2026-12-20", r
-    r = extract("Ant Wilson <ant.wilson@supabase.com>", "Your Supabase Project Tablo has been paused.", "", date=T)
-    assert r and (r["type"], r["service"], r["objet"]) == ("suspendu", "Supabase", "Tablo"), r
+    r = extract("Ant Wilson <ant.wilson@supabase.com>", "Your Supabase Project Demo has been paused.", "", date=T)
+    assert r and (r["type"], r["service"], r["objet"]) == ("suspendu", "Supabase", "Demo"), r
     S = "Spotify <no-reply@spotify.com>"
     assert extract(S, "Dernière chance : offrez 3 mois de Premium à un proche pour 0€", "Votre période d'essai se termine.", date=T) is None
     assert extract(S, "Votre essai se termine bientôt", "", date=T, labels=["CATEGORY_PROMOTIONS"]) is None

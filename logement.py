@@ -5,6 +5,7 @@
 - Vérification toutes les 15 min. Gmail non connecté : module inactif.
 """
 import re, json, time, pathlib, datetime, threading
+import perso
 
 BASE = pathlib.Path(__file__).parent
 FILE = BASE / "data" / "logement.json"
@@ -14,11 +15,9 @@ _lock = threading.Lock()
 # Expéditeurs de logement : nom affiché -> fragments de domaine / d'adresse (modifiable)
 BAILLEURS = {
     "CDC Habitat": ("cdc-habitat.fr", "cdc-habitat"),
-    "Tours Habitat": ("tours-habitat", "tourshabitat"),
-    "Val Touraine Habitat": ("valtouraine-habitat", "val-touraine-habitat", "valtourainehabitat"),
+    **{k: tuple(v) for k, v in perso.get("bailleurs", {}).items()},      # bailleurs de sa région
     "Action Logement": ("actionlogement.fr", "action-logement", "loca-pass"),
     "Demande de logement social": ("demande-logement-social.gouv.fr", "logement-social.gouv.fr"),
-    "Atlantic Aménagement": ("atlantic-amenagement", "immobiliere-atlantic", "atlantic-amenagement.fr"),
     "3F": ("groupe3f.fr", "immobiliere3f", "3f.fr"),
     "ICF Habitat": ("icfhabitat", "icf-habitat"),
     "Vilogia": ("vilogia",),
@@ -33,7 +32,7 @@ IGNORE = re.compile(r"bienvenue|welcome|activez? votre compte|activation|confirm
 ALERTE_SUJET = re.compile(r"location|louer|[àa] louer|appartement|maison|studio|\bT[1-5]\b|alerte|nouvelles? annonces?|annonces? (pour|[àa])|nouveau(x)? bien", re.I)
 VENTE_LBC = re.compile(r"vente|vendre|achat|acheter|offre re[çc]ue|message|paiement|votre annonce", re.I)   # ex. sujets leboncoin hors recherche de logement
 QUERY_DOMAINS = ("cdc-habitat.fr", "demande-logement-social.gouv.fr", "actionlogement.fr", "vilogia.fr", "groupe3f.fr", "icfhabitat.fr", "seloger.com", "pap.fr", "bienici.com", "leboncoin.fr")
-QUERY_WORDS = ("tours-habitat", "val-touraine-habitat", "valtouraine-habitat", "atlantic-amenagement", "habitat", "logement")
+QUERY_WORDS = (*(m for v in perso.get("bailleurs", {}).values() for m in v), "habitat", "logement")
 QUERY = "(" + " OR ".join([f"from:{d}" for d in QUERY_DOMAINS] + [f"from:{w}" for w in QUERY_WORDS]) + ")"
 LABEL = {"urgent": "URGENT", "important": "important", "info": "alerte location"}
 
@@ -208,19 +207,19 @@ DANGEROUS = set()
 if __name__ == "__main__":   # auto-test : python logement.py
     cases = [
         ("CDC Habitat <noreply@cdc-habitat.fr>", "Proposition de logement pour votre demande", "CDC Habitat", "urgent"),
-        ("Tours Habitat <contact@tours-habitat.fr>", "Convocation à la commission d'attribution", "Tours Habitat", "urgent"),
-        ("Val Touraine Habitat <info@valtouraine-habitat.fr>", "Visite de votre futur logement", "Val Touraine Habitat", "urgent"),
+        ("Exemple Habitat <contact@exemple-habitat.fr>", "Convocation à la commission d'attribution", "Bailleur social", "urgent"),
+        ("Démo Habitat <info@demo-habitat.fr>", "Visite de votre futur logement", "Bailleur social", "urgent"),
         ("Action Logement <no-reply@actionlogement.fr>", "Votre dossier : pièces manquantes à compléter", "Action Logement", "important"),
         ("Demande logement <noreply@demande-logement-social.gouv.fr>", "Renouvellement de votre demande de logement social", "Demande de logement social", "important"),
         ("Vilogia <contact@vilogia.fr>", "Offre de logement disponible", "Vilogia", "urgent"),
-        ("SeLoger <alerte@seloger.com>", "Nouvelles annonces : appartement à louer à Tours", "SeLoger", "info"),
-        ("leboncoin <no-reply@leboncoin.fr>", "Alerte location : 3 nouvelles annonces à Tours", "leboncoin", "info"),
+        ("SeLoger <alerte@seloger.com>", "Nouvelles annonces : appartement à louer à Lyon", "SeLoger", "info"),
+        ("leboncoin <no-reply@leboncoin.fr>", "Alerte location : 3 nouvelles annonces à Lyon", "leboncoin", "info"),
     ]
     for s, sub, src, niv in cases:
         r = classify(s, sub)
         assert r and (r["source"], r["niveau"]) == (src, niv), (sub, r)
     assert classify("CDC Habitat <noreply@cdc-habitat.fr>", "Bienvenue : activez votre compte") is None
-    assert classify("Tours Habitat <n@tours-habitat.fr>", "Newsletter de décembre : proposition de logement à venir") is None
+    assert classify("Exemple Habitat <n@exemple-habitat.fr>", "Newsletter de décembre : proposition de logement à venir") is None
     assert classify("leboncoin <no-reply@leboncoin.fr>", "Nouveau message pour votre annonce Apple Watch") is None
     assert classify("promo@autre.fr", "Proposition de logement") is None
     print("logement : auto-test OK")

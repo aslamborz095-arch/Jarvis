@@ -1,4 +1,4 @@
-"""Contrôle du téléphone Android (Redmi) par ADB sans fil.
+"""Contrôle du téléphone Android par ADB sans fil.
 
 Association une seule fois : Options pour les développeurs → Débogage sans fil →
 « Associer l'appareil avec un code » → saisir l'adresse et le code dans le panneau 📱 de Jarvis.

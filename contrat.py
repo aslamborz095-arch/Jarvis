@@ -1,11 +1,10 @@
 """Contrat de séances de coaching : texte fixe relu, repères à compléter. L'IA oubliait la rétractation et affirmait une assurance que personne n'avait mentionnée (28/12)."""
 import re
+import perso
 
 
 def signataire():
-    import verif
-    m = re.search(r"Signature : (\w+ \w+)", " ".join(x[1] for x in verif.MEMOS if isinstance(x[1], str)))
-    return m.group(1) if m else "[Prénom et nom]"
+    return perso.COMPLET
 
 
 def coaching(prix="", duree="", nombre=""):

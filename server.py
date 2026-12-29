@@ -553,6 +553,21 @@ def update_now(request: Request, x_jarvis_token: str = Header("")):
     return {"changed": changed, "status": updater.STATE["status"]}
 
 
+@app.post("/api/perso")
+def perso_set(d: dict, request: Request, x_jarvis_token: str = Header("")):
+    """Ce qui concerne la personne (nom, ville, véhicules…), écrit dans data/perso.json, sur ce PC seulement ; relu au redémarrage."""
+    auth(x_jarvis_token, request)
+    import threading, perso
+    if not d.get("prenom"):
+        raise HTTPException(400, "Prénom manquant")
+    perso.FILE.parent.mkdir(exist_ok=True)
+    if perso.FILE.exists():
+        perso.FILE.with_suffix(".avant.json").write_bytes(perso.FILE.read_bytes())
+    perso.FILE.write_text(json.dumps({**perso.D, **d}, ensure_ascii=False, indent=1), encoding="utf-8")
+    threading.Timer(2, updater._restart).start()
+    return {"ok": True, "champs": len({**perso.D, **d})}
+
+
 @app.get("/micro")
 def mic_page():
     return FileResponse(BASE / "static" / "micro.html")
@@ -961,7 +976,7 @@ def sync_get(request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)
     import providers
     g = next((p for p in providers.load() if p["id"] == "groq"), None)
-    return {"notes": tools.load_notes(), "history": brain.HISTORY[-30:], "groq_key": g["key"] if g else os.getenv("GROQ_API_KEY", ""),
+    return {"de": __import__("perso").DE, "notes": tools.load_notes(), "history": brain.HISTORY[-30:], "groq_key": g["key"] if g else os.getenv("GROQ_API_KEY", ""),
             "brains": [{k: p[k] for k in ("id", "base", "model", "key")} for p in providers.load()]}
 
 

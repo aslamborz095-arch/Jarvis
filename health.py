@@ -147,7 +147,7 @@ def check(repair=True):
     except Exception:
         pass
     try:
-        import phone   # liaison ADB Wi-Fi du téléphone : reconnexion silencieuse (Xiaomi la coupe souvent)
+        import phone   # liaison ADB Wi-Fi du téléphone : reconnexion silencieuse (souvent coupée par le téléphone)
         if phone.SAVED.exists() and repair:
             before = bool(phone._devices())
             ok = before or bool(phone.device())

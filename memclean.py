@@ -4,11 +4,12 @@ Constat du 23/12 : des phrases inventées par la reconnaissance vocale, et les p
 sur l'utilisateur, puis des idées de compétences. run_once() nettoie l'existant ; tout ce qui est écarté est gardé dans data/sauvegardes/.
 """
 import datetime, json, pathlib, re
+import perso
 import stt, toolbox
 
 DATA = pathlib.Path(__file__).parent / "data"
-GEN = {w[:5] for w in """utilisateur aslambek monsieur jarvis souhaite voudrait veut possede dispose utilise travaille habite aime prefere demande indique mentionne
-actuellement egalement toujours souvent nom nomme appelle projet personne information concernant""".split()}
+GEN = {w[:5] for w in """utilisateur monsieur jarvis souhaite voudrait veut possede dispose utilise travaille habite aime prefere demande indique mentionne
+actuellement egalement toujours souvent nom nomme appelle projet personne information concernant""".split()} | {perso.plain(perso.PRENOM)[:5]}
 SHORT = re.compile(r"(souhaite|veut|voudrait|essaie de?|a tent[ée]|a tap[ée]|a demand[ée]|a indiqu[ée] qu'il (a|dispose|passe)) .{0,12}"
                    r"(envoyer|ouvrir|conna[iî]tre|recevoir|r[ée]diger|un rappel|connecter|d'ouvrir|du temps|d'un peu de temps|une bonne)|"
                    r"aujourd'hui|en retard|bonne journ[ée]e|en [ée]chec|non fourni|faute de frappe|^url ?\d|rappel a (d[ée]j[àa] )?[ée]t[ée] programm|"
@@ -155,7 +156,7 @@ def purge_inventions():
     return len(out)
 
 
-# ---------- « Oublie tout sur X » : noms mal entendus qui revenaient sans cesse (« Otto Blondert », 25/12) ----------
+# ---------- « Oublie tout sur X » : noms mal entendus qui revenaient sans cesse (25/12) ----------
 NOMS = DATA / "noms_oublies.json"
 _noms = {"m": -1, "l": []}
 
@@ -185,7 +186,7 @@ def oublier_nom(nom):
     """Retire partout (notes, leçons, projets, conversations, journal, index) ce qui cite `nom`, et l'ignore ensuite. Copie gardée."""
     import brain, tools
     n = " ".join(toolbox.plain(nom).split()).strip(" .\"'")
-    if len(n) < 4 or n in ("jarvis", "aslambek", "maman", "telephone", "moto", "suisse", "mail", "mails", "lutte", "travail", "papa", "livre"):
+    if len(n) < 4 or n in ("jarvis", perso.plain(perso.PRENOM), "maman", "telephone", "moto", "suisse", "mail", "mails", "lutte", "travail", "papa", "livre"):
         return "Trop court ou trop général pour tout effacer, monsieur. Donnez le nom complet."
     mot = re.compile(rf"\b{re.escape(n)}\b")
     cite = lambda x: bool(mot.search(toolbox.plain(x if isinstance(x, str) else json.dumps(x, ensure_ascii=False))))

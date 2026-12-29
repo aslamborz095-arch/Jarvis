@@ -241,7 +241,7 @@ def start():
 
 
 SPECS = [
-    ("supabase_status", "Anti-pause Supabase : état des projets (éveillé / en pause), alertes de mise en pause : « état de Supabase », « Tablo est en pause ? ».",
+    ("supabase_status", "Anti-pause Supabase : état des projets (éveillé / en pause), alertes de mise en pause : « état de Supabase », « Demo est en pause ? ».",
      {"type": "object", "properties": {"refresh": {"type": "boolean"}}, "required": []}),
     ("supabase_add", "Ajoute un projet Supabase à garder éveillé (adresse https://xxxx.supabase.co + clé anon).",
      {"type": "object", "properties": {"url": {"type": "string"}, "anon_key": {"type": "string"}, "name": {"type": "string"}}, "required": ["url", "anon_key"]}),
@@ -257,6 +257,6 @@ if __name__ == "__main__":   # auto-test : python supa.py
     assert _ref("http://exemple.com") == ""
     os.environ["SUPABASE_PROJECTS"] = "https://abcdefghijklmnop.supabase.co|k1;mauvais|k2"
     assert list(_env_projects()) == ["abcdefghijklmnop"]
-    m = re.search(r"project\s+(.+?)\s+(has been|will be|is going to be)\s+paused", "Your Supabase Project Tablo has been paused.", re.I)
-    assert m and m.group(1) == "Tablo"
+    m = re.search(r"project\s+(.+?)\s+(has been|will be|is going to be)\s+paused", "Your Supabase Project Demo has been paused.", re.I)
+    assert m and m.group(1) == "Demo"
     print("supa : auto-test OK")

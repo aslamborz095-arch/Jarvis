@@ -213,13 +213,13 @@ DANGEROUS = set()
 
 if __name__ == "__main__":   # auto-test : python emploi.py
     ok = [
-        ("Indeed <alert@indeed.com>", "Agent de sécurité SSIAP 1 - Tours", False),
+        ("Indeed <alert@indeed.com>", "Agent de sécurité SSIAP 1 - Lyon", False),
         ("Adecco <noreply@adecco.fr>", "Agent de sûreté aéroportuaire H/F", False),
         ("QAPA <no-reply@qapa.fr>", "Offre : Agent de surveillance", False),
         ("HelloWork <alerte@hellowork.com>", "Opérateur logistique à Genève", False),
         ("jobup.ch <alert@jobup.ch>", "Nouvelles offres pour vous", False),
         ("France Travail <noreply@francetravail.fr>", "Agent APS en milieu hospitalier", False),
-        ("Indeed <alert@indeed.com>", "Manutentionnaire - Chambray", True),
+        ("Indeed <alert@indeed.com>", "Manutentionnaire - Lyon", True),
         ("Adecco <noreply@adecco.fr>", "Cariste CACES 3 H/F", True),
     ]
     for s, sub, hp in ok:

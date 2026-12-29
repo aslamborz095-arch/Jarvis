@@ -1,10 +1,11 @@
-"""Bouclier anti-arnaque : repère les mails de phishing (contexte : fuite de données Xpollens / Bitstack, 13-14/12/2026) via Gmail (même mécanique que admin_mail.py / parcels.py).
+"""Bouclier anti-arnaque : repère les mails de phishing via Gmail (même mécanique que admin_mail.py / parcels.py).
 
 - Un mail est noté : marque connue dans le nom d'expéditeur mais domaine non officiel, liens trompeurs ou sur un domaine « sosie » (homoglyphes, mots ajoutés, punycode), mots d'urgence / de vol d'identifiants, pièces jointes dangereuses, SPF/DKIM/DMARC en échec.
 - Note >= SEUIL : « ARNAQUE PROBABLE » (section rouge « Bouclier anti-arnaque » tout en haut de /tableau + annonce vocale unique). Les mails officiels (domaine de la marque) ne sont jamais signalés sur la seule base de leur contenu.
 - Ne supprime ni ne déplace jamais aucun mail. Dédoublonné par id de mail, état dans data/phishing.json. Vérification toutes les 10 min. Gmail non connecté : surveillance inactive, mais phishing_check marche sur un texte/lien collé.
 """
 import re, json, time, pathlib, datetime, threading, unicodedata, html as _html_mod
+import perso
 from urllib.parse import urlparse
 
 BASE = pathlib.Path(__file__).parent
@@ -56,7 +57,7 @@ MOTS = [
     (re.compile(r"(compte|carte|acc[èe]s|colis|livraison)[^.]{0,40}(suspendu|bloqu[ée]|d[ée]sactiv[ée]|limit[ée]|restreint|en attente|expir)|(suspendu|bloqu[ée]|d[ée]sactiv[ée]|limit[ée]|restreint)[^.]{0,30}(compte|carte|acc[èe]s)|activit[ée] suspecte|connexion inhabituelle|tentative de connexion", re.I), 2, "compte soi-disant suspendu / bloqué / suspect"),
     (re.compile(r"sous (24|48|72) ?(h|heures)|dans les (24|48|72) ?(h|heures)|dernier (avertissement|rappel|avis)|imm[ée]diatement|sans d[ée]lai|action (imm[ée]diate )?requise|avant (le|la) [^.]{0,20}sinon|faute de quoi|poursuites", re.I), 1, "urgence / menace de délai"),
     (re.compile(r"remboursement (en attente|disponible|d[ée]bloqu[ée])|rembours[ée]e? de|trop[- ]per[çc]u|frais de (livraison|douane|port|r[ée]exp[ée]dition)|r[ée]gl(er|ez) (la somme|[0-9]+[,.][0-9]{2})|colis (en attente|bloqu[ée]|retenu)|vous avez gagn[ée]|f[ée]licitations|amende|ant[ -]?gouv|paiement refus[ée]", re.I), 2, "appât : remboursement / frais de livraison / gain / amende"),
-    (re.compile(r"fuite de donn[ée]es|incident de s[ée]curit[ée]|donn[ée]es (personnelles )?(ont [ée]t[ée] )?(expos|compromis|vol[ée])|violation de donn[ée]es", re.I), 1, "prétexte de fuite de données (arnaque courante après Xpollens)"),
+    (re.compile(r"fuite de donn[ée]es|incident de s[ée]curit[ée]|donn[ée]es (personnelles )?(ont [ée]t[ée] )?(expos|compromis|vol[ée])|violation de donn[ée]es", re.I), 1, "prétexte de fuite de données (arnaque courante)"),
 ]
 HOMO = str.maketrans({"0": "o", "1": "l", "3": "e", "5": "s", "4": "a", "7": "t", "8": "b", "i": "l", "$": "s"})
 
@@ -366,7 +367,7 @@ def listing(limit=15):
     return {"a_traiter": [e for e in ms if not e.get("done")][:limit], "traites": [e for e in ms if e.get("done")][:3], "active": enabled()}
 
 
-CONSEIL = ("Rappel fuite Xpollens : ne donnez jamais un code reçu par SMS ou mail, raccrochez si un appel prétend venir de la banque ou de Bitstack "
+CONSEIL = perso.get("conseil_mails") or ("Rappel : ne donnez jamais un code reçu par SMS ou mail, raccrochez si un appel prétend venir de la banque "
            "(rappelez vous-même le numéro officiel), et vérifiez vos prélèvements.")
 
 
@@ -455,7 +456,7 @@ def selftest():
         ("Revolut <no-reply@revolut.com>", "Votre code de vérification", "Votre code est 123456. Ne le partagez jamais.", "", [], ""),
         ("Amazon <order-update@amazon.fr>", "Votre colis est en livraison", "Livraison prévue demain.", '<a href="https://www.amazon.fr/gp/css/order">Suivre</a>', [], ""),
         ("Maman <maman@gmail.com>", "Dîner dimanche", "On mange à 12h, tu viens ?", "", [], ""),
-        ("Crédit Agricole <info@ca-tourainepoitou.fr>", "Votre agence", "Rendez-vous confirmé.", "", [], ""),
+        ("Crédit Agricole <info@ca-paris.fr>", "Votre agence", "Rendez-vous confirmé.", "", [], ""),
     ]
     scam = [
         ("Bitstack Sécurité <support@bitstack-securite.com>", "Votre compte est suspendu", "Vérifiez votre compte sous 24h, confirmez votre IBAN et votre code.", "", [], ""),

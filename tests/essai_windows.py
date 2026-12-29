@@ -1,5 +1,5 @@
 """Essai réel des outils sur Windows (serveur GitHub) : seules les réponses des IA sont remplacées.
-Ne pas lancer sur le PC d'Aslambek : écrit dans Documents\\Jarvis et change le presse-papiers."""
+Ne pas lancer sur un PC personnel : écrit dans Documents\\Jarvis et change le presse-papiers."""
 import json, os, pathlib, subprocess, sys, time, traceback, urllib.request
 if not os.getenv("GITHUB_ACTIONS"):
     sys.exit("Réservé au serveur d'essai GitHub.")
@@ -22,7 +22,7 @@ def video():
         Image.new("RGB", (720, 1280), ("navy", "maroon", "darkgreen")[n[0] % 3]).save(f)
         return f"Image créée : {f}\n"
     vrai, creator.generate_image = creator.generate_image, img
-    llm(json.dumps({"titre": "L'été à Tours", "scenes": [{"texte": f"Scène {i} : l'été, ça commence déjà !", "image": "x"} for i in range(1, 4)]}))
+    llm(json.dumps({"titre": "L'été à Lyon", "scenes": [{"texte": f"Scène {i} : l'été, ça commence déjà !", "image": "x"} for i in range(1, 4)]}))
     try:
         r = tools.execute("create_video", {"subject": "été", "seconds": 15, "style": "images"})
         g = tools.execute("create_video", {"subject": "été", "seconds": 15}); assert "3 scènes" in g and "sautée" not in g, g
@@ -200,7 +200,7 @@ def ecoute():
     verifie("youtube" in joue("après le carillon", sil(1), pcm("Hey Jarvis."), sil(4), pcm("Ouvre YouTube."), attendre=16).replace(" ", ""), "après le carillon")
     for v in ("fr-FR-DeniseNeural", "fr-FR-RemyMultilingualNeural", "fr-FR-VivienneMultilingualNeural"):   # autres voix, d'un trait
         # la voix de synthèse change d'un jour à l'autre : 2 essais ; deux échecs de suite restent un échec
-        verifie(any("temps" in joue(f"voix {v[6:12]}, essai {n}", sil(1), pcm("Hey Jarvis, quel temps fait-il à Tours ?", v)) for n in (1, 2)), v)
+        verifie(any("temps" in joue(f"voix {v[6:12]}, essai {n}", sil(1), pcm("Hey Jarvis, quel temps fait-il à Lyon ?", v)) for n in (1, 2)), v)
     for nom, k in (("micro faible", 0.12), ("voix forte", 2.4)):   # après 70 s de silence : le gain automatique est au maximum
         a = np.clip(pcm("Hey Jarvis, quelle heure est-il à Genève ?").astype(np.float32) * k, -32768, 32767).astype(np.int16)
         verifie("heure" in joue(nom + ", après un long silence", sil(70), a), nom)

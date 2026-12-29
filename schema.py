@@ -91,7 +91,7 @@ RELUS = {      # sécurité des personnes : étapes relues, jamais laissées à 
         _e("Donner l'alarme et faire prévenir le PC sécurité"), _q("Y a-t-il des personnes en danger immédiat ?", "Les éloigner d'abord, sans se mettre en danger", "suite", True),
         _q("Le feu est-il petit, avec une sortie derrière soi ?", "suite", "Fermer la porte, évacuer la zone, appeler le 18 ou le 112"), _e("Attaquer la base des flammes avec l'extincteur adapté"),
         _q("Le feu est-il éteint ?", "suite", "Sortir, fermer la porte, évacuer, appeler le 18"), _e("Surveiller la reprise et accueillir les secours"), _e("Rédiger le rapport")]),
-    "voiture": (r"(?=.*\b(?:reparer|garder|reparation)\b)(?=.*\bvendre\b)(?=.*\b(?:voiture|auto|vehicule|polo|coupe)\b)", "Réparer ou vendre ma voiture", [
+    "voiture": (r"(?=.*\b(?:reparer|garder|reparation)\b)(?=.*\bvendre\b)(?=.*\b(?:voiture|auto|vehicule|moto)\b)", "Réparer ou vendre ma voiture", [
         _e("Faire chiffrer les réparations par deux garages"), _q("Le devis dépasse-t-il la moitié de la valeur de la voiture ?", "suite", "La réparer et la garder"),
         _q("Roule-t-elle encore en sécurité ?", "suite", "La vendre en l'état à un professionnel, sans la conduire"), _q("D'autres grosses dépenses arrivent-elles (distribution, embrayage, pneus) ?", "suite", "Réparer, puis la garder un ou deux ans"),
         _e("Passer le contrôle technique, puis publier l'annonce"), _e("Vendre : carte grise barrée, certificat de cession, non-gage")]),

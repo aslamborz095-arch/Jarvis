@@ -1,12 +1,12 @@
 """Carnet d'entretien : une page unique dans Applis, échéances en kilomètres et en mois, historique et coût. L'IA rendait un Word figé, sans rien à cocher (29/12).
 Intervalles indicatifs, modifiables dans la page : le carnet du constructeur fait foi."""
 import datetime, hashlib, json, pathlib, re
+import perso
 
 NOM = "Mon-entretien.html"
 AUTO = [["Vidange et filtre à huile", 15000, 12], ["Filtre à air", 30000, 24], ["Liquide de frein", 0, 24], ["Liquide de refroidissement", 45000, 36], ["Contrôle technique", 0, 24]]
-PLAN = [["Moto 450SR", [["Vidange et filtre à huile", 5000, 12], ["Chaîne : nettoyage et graissage", 500, 0], ["Filtre à air : contrôle", 10000, 12], ["Liquide de frein", 0, 24], ["Liquide de refroidissement", 35000, 24], ["Jeu aux soupapes : contrôle", 40000, 0], ["Contrôle technique", 0, 36]]],
-        ["Coupé 2.7 V6", AUTO[:4] + [["Courroie de distribution", 60000, 72]] + AUTO[4:]],
-        ["Polo 1.4", AUTO[:4] + AUTO[4:]]]
+MOTO = [["Vidange et filtre à huile", 6000, 12], ["Chaîne : nettoyage et graissage", 500, 0], ["Filtre à air : contrôle", 10000, 12], ["Liquide de frein", 0, 24], ["Contrôle technique", 0, 36]]
+PLAN = perso.get("entretien") or [["Moto", MOTO], ["Voiture", AUTO]]
 PAGE = """<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mon entretien</title><style>
 body{padding:24px 20px 60px}main{max-width:860px}h1{font-size:clamp(24px,4vw,30px);margin-bottom:14px}.gros{font:600 clamp(28px,6vw,42px)/1.12 var(--titre);letter-spacing:-.02em}.dit{color:var(--doux);margin:6px 0 18px}
 .km{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:8px}.km input{width:150px;text-align:right;font-variant-numeric:tabular-nums;font-size:19px}.km span{color:var(--doux);font-size:15px}
@@ -61,7 +61,7 @@ def maintenance_page():
 def _vehicule(v, nom):
     from toolbox import plain
     q = plain(nom or "")
-    q += " 450sr" if "moto" in q else " coupe" if "hyundai" in q else ""
+    q += "".join(" " + plain(x["nom"]) for x in perso.get("vehicules", []) if re.search(x["rx"], q))
     return next((x for x in v if any(m in re.findall(r"[a-z0-9]{4,}", q) for m in re.findall(r"[a-z0-9]{4,}", plain(x["n"])))), None)
 
 
@@ -143,7 +143,7 @@ def direct(m):
 
 S = {"type": "string"}
 SPECS = [("maintenance_page", "Ouvre le carnet d'entretien des véhicules de l'utilisateur (moto, voitures) : échéances, historique, coûts.", {"type": "object", "properties": {}, "required": []}),
-         ("maintenance_log", "Note un entretien que l'utilisateur dit avoir fait sur un véhicule, ou son kilométrage : « j'ai fait la vidange de la moto », « la Polo a 180000 km ». Uniquement ce qu'il dit.",
+         ("maintenance_log", "Note un entretien que l'utilisateur dit avoir fait sur un véhicule, ou son kilométrage : « j'ai fait la vidange de la moto », « la voiture a 180000 km ». Uniquement ce qu'il dit.",
           {"type": "object", "properties": {"vehicle": S, "operation": {"type": "string", "description": "vide si seul le kilométrage est donné"}, "km": {"type": "integer"}, "date": {"type": "string", "description": "AAAA-MM-JJ"}, "cost": {"type": "number"}}, "required": ["vehicle"]})]
 FUNCS = {"maintenance_page": maintenance_page, "maintenance_log": maintenance_log}
 DANGEROUS = set()

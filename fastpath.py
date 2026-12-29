@@ -1,6 +1,7 @@
 """Réponses instantanées (0 IA, < 50 ms) pour les demandes triviales et sans ambiguïté.
 Tout ce qui n'est pas reconnu avec certitude part vers les IA."""
 import re, datetime, unicodedata
+import perso
 
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
@@ -54,7 +55,7 @@ RULES = [
      lambda: __import__("vinted").summary()),
     (re.compile(r"^(et )?(ou|o) en (sont|est) (mes|mon|le|les) (ventes?|annonces?)|^(mes|les) (ventes?|annonces?)( leboncoin| le bon coin)?$|^(suivi|etat) (de |des )?(mes |les )?(ventes|annonces)|^(mes )?annonces (leboncoin|le bon coin)$|^(ai je|j ai|est ce que j ai) (des |un )?(nouveau )?(messages?|offres?) (leboncoin|le bon coin)"),
      lambda: _ventes()),
-    (re.compile(r"^(etat|statut) (de |du )?(supabase|tablo)$|^(supabase|tablo)( est)? en pause$|^(est ce que )?(supabase|tablo) (est )?(en pause|eveille|en ligne)$"),
+    (re.compile((r"^(etat|statut) (de |du )?(supabase|§P)$|^(supabase|§P)( est)? en pause$|^(est ce que )?(supabase|§P) (est )?(en pause|eveille|en ligne)$").replace("§P", perso.get("projet_supabase", perso.RIEN))),
      lambda: __import__("supa").supabase_status(True)),
     (re.compile(r"^(combien (est ce que )?(j['’ ]?ai|j['’ ]?ai deja|on a|nous avons) (gagne|encaisse|fait)( aujourd['’ ]?hui| cette semaine| ce mois( ci)?| en tout)?|combien j['’ ]?ai gagne|(mes|les) (revenus|gains|rentrees d['’ ]?argent)( du (jour|mois)| de (la semaine|ce mois))?|(gains?|revenus?|ventes?) (du|de la|de ce|d['’ ]?aujourd['’ ]?hui)( jour| mois| semaine)?( d['’ ]?aujourd['’ ]?hui)?|(etat|suivi) (de |des )?(mes |les )?(revenus|gains)|(ou|o) en (sont|est) (mes|mon|le|les) (revenus|gains)|(mon )?chiffre d['’ ]?affaires)$"),
      lambda: __import__("revenus").summary()),

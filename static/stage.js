@@ -71,7 +71,7 @@
       return true;
     }
     const txt = (res.riche || res.reply || "").trim(), ls = txt.split("\n").map((l) => l.replace(/^#+\s*/, "").trimEnd()).filter((l) => l.trim());
-    const dit = ls.length === 1 && ls[0].match(/^(.{5,140}?\.) (?=[A-ZÉ][^,:.]{1,30}, [^:.]{3,30} : )/);      // « Plutôt non : pluie probable. Tours, dimanche… »
+    const dit = ls.length === 1 && ls[0].match(/^(.{5,140}?\.) (?=[A-ZÉ][^,:.]{1,30}, [^:.]{3,30} : )/);      // « Plutôt non : pluie probable. Lyon, dimanche… »
     if (dit) ls.splice(0, 1, dit[1], ls[0].slice(dit[0].length));
     const met = ls.map((l) => l.match(METEO)).filter(Boolean);
     if (met.length && met.length >= ls.length - 1) {

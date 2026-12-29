@@ -1,5 +1,6 @@
 """Cerveau de Jarvis : cascade d'IA en ligne (Claude puis gratuites), Ollama en local en dernier recours."""
 import json, os, re, socket, uuid, datetime
+import perso
 import bouclier
 
 import httpx
@@ -264,7 +265,7 @@ def pick_backend():
 REGLES = [
     ({"find_files", "search_in_files", "summarize_file"}, "Pour trouver un fichier : find_files (sans validation), pas run_command ; pour chercher un mot DANS des fichiers : search_in_files ; pour résumer un document : summarize_file. "),
     ({"run_command"}, "Pour run_command, écris du PowerShell valide (guillemets simples de préférence) ; si une commande échoue, corrige-la au lieu de la relancer à l'identique. "),
-    ({"phone_open", "phone_tap"}, "Son téléphone Android Redmi se pilote avec phone_* : phone_open, puis phone_screen pour voir l'écran, puis phone_tap / phone_type. "),
+    ({"phone_open", "phone_tap"}, "Son téléphone Android se pilote avec phone_* : phone_open, puis phone_screen pour voir l'écran, puis phone_tap / phone_type. "),
     ({"call_phone"}, "Tu peux téléphoner : call_phone avec le nom ou le numéro (numéro inconnu : demande-le). "),
     ({"task_add"}, "Pour une tâche à faire, utilise task_add / task_done / task_remove ; la page des urgences est /tableau. "),
     ({"remind"}, "Pour « rappelle-moi » ponctuel, utilise remind ; pour une pause écran selon le temps passé devant le PC, pause_set. "),
@@ -301,11 +302,11 @@ def system_prompt(specs=None, question=None):
     la = None if specs is None else {x[0] for x in specs}
     regles = "".join(t for noms, t in REGLES if la is None or noms & la)
     outils = "" if la is not None and not la else (
-        "Si une demande dépasse les outils visibles, ne refuse pas : appelle plus_d_outils avec le besoin (PC, téléphone Redmi, mails, agenda, musique, images, documents, création de compétence). "
+        "Si une demande dépasse les outils visibles, ne refuse pas : appelle plus_d_outils avec le besoin (PC, téléphone, mails, agenda, musique, images, documents, création de compétence). "
         "Tu exécutes réellement les tâches avec tes outils ; enchaîne autant d'étapes que nécessaire, vérifie le résultat, puis rends compte en une ou deux phrases. ")
     notes = "\n".join(f"- {x}" for x in notes_utiles(question)) or "(aucune)"
     return (
-        "Tu es JARVIS, l'assistant personnel d'Aslambek, sur son PC Windows. "
+        f"Tu es JARVIS, l'assistant personnel {perso.DE}, sur son PC Windows. "
         f"Dossier personnel réel : {__import__('pathlib').Path.home()} (n'invente jamais un autre nom d'utilisateur) ; Téléchargements = Downloads, Bureau = Desktop. "
         "Réponds en français, le plus court possible : l'essentiel seulement, une à trois phrases (sauf consigne de points numérotés), ton calme et élégant de majordome britannique, mais uniquement en français (aucun mot d'une autre langue). "
         "Tes réponses sont lues à voix haute et à l'écran : pas de markdown, pas de listes longues ; écris les nombres en chiffres (« 1999 », « 12,51 € », « 7 h 30 »). "
@@ -364,7 +365,7 @@ GROUPS = {
     "appareils": (("appareil", "bluetooth", "wifi", "wi-fi", "reseau", "tv", "tele", "chromecast", "enceinte", "montre", "bracelet",
                    "ampoule", "prise", "lampe", "imprimante", "console", "ecouteur", "casque", "connecte", "la box", "camera", "allume", "eteins"),
                   lambda n: n.startswith("device") or n in ("devices_scan", "bluetooth_settings")),
-    "phone": (("telephone", "mobile", "redmi", "portable", "phone", "sms", "notif", "appel", "whatsapp", "insta", "tiktok", "snap"),
+    "phone": (("telephone", "mobile", *[x for x in perso.get("mots_telephone", "").split("|") if x], "portable", "phone", "sms", "notif", "appel", "whatsapp", "insta", "tiktok", "snap"),
               lambda n: n.startswith("phone_")),
     "google": (("mail", "courrier", "agenda", "rendez", "rdv", "calendrier", "evenement", "reunion", "brouillon"),
                lambda n: n.startswith(("gmail_", "calendar_"))),
@@ -391,7 +392,7 @@ GROUPS = {
     "colis": (("colis", "livraison", "livre", "suivi", "transporteur", "tracking"), lambda n: n == "parcels_status"),
     "ventes": (("vente", "vends", "vendu", "annonce", "leboncoin", "le bon coin", "acheteur"), lambda n: n == "leboncoin_status"),
     "vinted": (("vinted",), lambda n: n == "vinted_status"),
-    "supabase": (("supabase", "tablo", "base de donnees en pause", "projet en pause"), lambda n: n.startswith("supabase_")),
+    "supabase": (("supabase", perso.get("projet_supabase", "supabase"), "base de donnees en pause", "projet en pause"), lambda n: n.startswith("supabase_")),
     "admin": (("courrier", "administratif", "administration", "impot", "urssaf", "ameli", "caf ", "france travail", "prefecture", "mails officiels"), lambda n: n in ("admin_mail_status", "admin_mail_done")),
     "finances": (("finance", "compte bancaire", "mes comptes", "banque", "credit", "sofinco", "revolut", "releve", "decouvert", "mensualite", "prelevement", "virement"), lambda n: n in ("finances_status", "finances_done")),
     "logement": (("logement", "hlm", "bailleur", "cdc habitat", "appartement", "location", "attribution"), lambda n: n in ("logement_status", "logement_done", "rent_search")),
@@ -689,7 +690,7 @@ def _local_body(messages, extra=(), stream=False):
 def local_prompt():
     """Consignes courtes pour le petit modèle local (hors ligne ou quotas épuisés)."""
     notes = "\n".join(f"- {n['note'][:160]}" for n in tools.load_notes()[-12:]) or "(aucune)"
-    return ("Tu es JARVIS, le majordome numérique d'Aslambek, sur son PC Windows. Réponds uniquement en français, en une à trois phrases, "
+    return (f"Tu es JARVIS, le majordome numérique {perso.DE}, sur son PC Windows. Réponds uniquement en français, en une à trois phrases, "
             "sans markdown : tes réponses sont lues à voix haute. Pour agir, appelle l'outil adapté ; s'il manque, appelle plus_d_outils "
             "avec le besoin. N'invente jamais un résultat : dis-le si tu ne sais pas ou si internet est nécessaire. "
             f"Ce que tu sais de lui :\n{notes}")
@@ -1365,7 +1366,7 @@ def _ask(message):
             if "Message personnel" in memo and res.get("reply"):      # on ne signe pas de son nom complet un mot à sa mère
                 for k in ("reply", "riche"):
                     if res.get(k):
-                        res[k] = re.sub(r"(?m)\A\W*Objet ?:.*\n+", "", re.sub(r"\b(Aslambek) Khankarov\b", r"\1", res[k]))
+                        res[k] = re.sub(r"(?m)\A\W*Objet ?:.*\n+", "", res[k].replace(perso.COMPLET, perso.PRENOM or perso.COMPLET))
             if src is not None and not res.get("confirm"):
                 res["reply"] = verif.signe(res.get("reply"), src)
             elif doux and not res.get("confirm"):

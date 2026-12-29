@@ -1,5 +1,7 @@
 """Tests de non-régression, sans IA ni internet : python tests/test_outils.py (rien n'est écrit dans data/)."""
 import re, datetime, json, pathlib, sys, tempfile, time, types
+import os
+os.environ["JARVIS_PERSO"] = str(pathlib.Path(__file__).with_name("perso_essai.json"))      # une personne inventée
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 sys.stdout.reconfigure(encoding="utf-8")
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-tests-"))
@@ -182,7 +184,7 @@ def test_instantane():
         vrai, notes = tools.remember, []
         tools.remember = notes.append
         try:
-            assert instant.answer("Retiens que ma moto préférée est une CFMOTO 450SR.") and notes == ["ma moto préférée est une CFMOTO 450SR"]
+            assert instant.answer("Retiens que ma moto préférée est une Yamaha MT07.") and notes == ["ma moto préférée est une Yamaha MT07"]
         finally:
             tools.remember = vrai
     finally:
@@ -269,11 +271,11 @@ def test_fichiers_proteges():
 def test_memoire_propre():
     import memclean as mc, brain, tools
     k = mc.keep_facts
-    assert k(["L'utilisateur a une moto CFMOTO 450SR."], "Au fait, ma moto c'est une CFMOTO 450SR", []) and k(["Sa sœur s'appelle Amina."], "ma sœur Amina arrive demain", [])
-    for f, dit in (("L'utilisateur a un proche nommé Otto Blondert.", "envoie un message pour les blessures"), ("L'utilisateur veut ouvrir le Bloc-notes à 15:32.", "ouvre le bloc-notes à 15:32"),
+    assert k(["L'utilisateur a une moto Yamaha MT07."], "Au fait, ma moto c'est une Yamaha MT07", []) and k(["Sa sœur s'appelle Amina."], "ma sœur Amina arrive demain", [])
+    for f, dit in (("L'utilisateur a un proche nommé Igor Valmont.", "envoie un message pour les blessures"), ("L'utilisateur veut ouvrir le Bloc-notes à 15:32.", "ouvre le bloc-notes à 15:32"),
                    ("L'utilisateur aime la musique relaxante.", "mets de la musique"), ("L'utilisateur possède un téléphone Android.", "ouvre whatsapp")):
         assert not k([f], dit, []), f
-    assert not k(["Il possède une moto CFMOTO 450SR"], "ma moto CFMOTO 450SR", ["L'utilisateur a une moto CFMOTO 450SR."])
+    assert not k(["Il possède une moto Yamaha MT07"], "ma moto Yamaha MT07", ["L'utilisateur a une moto Yamaha MT07."])
     assert not mc.teachable("Ouvre, lance, envoie, cherche, rappelle-moi, et je ne sais pas", "Précisez…", []) and not mc.teachable("fais le truc là", "Pouvez-vous préciser ?", [])
     assert mc.teachable("ouvre le dossier Jardin du bureau", "C'est ouvert.", ["open_target → ok"])
     garde = mc.DATA, tools.NOTES, brain.HISTORY[:], brain.save_history
@@ -285,15 +287,15 @@ def test_memoire_propre():
     try:
         junk = "Ouvre, lance, envoie, cherche, rappelle-moi, et je ne sais pas"
         (mc.DATA / "archive.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in ({"t": "2026-12-20", "user": "Ouvre le dossier Jardin sur le bureau", "reply": "ok"},
-            {"t": "2026-12-21", "user": junk, "reply": "envoyer à Otto Blondert ?"})), encoding="utf-8")
+            {"t": "2026-12-21", "user": junk, "reply": "envoyer à Igor Valmont ?"})), encoding="utf-8")
         memindex.sync()
         tools.NOTES.write_text(json.dumps([{"date": "d", "note": n} for n in ("Travaille de nuit aux urgences.", "Il possède un dossier « Jardin » sur le bureau", "L'utilisateur possède un dossier Jardin sur le bureau de son PC",
-            "L'utilisateur a un proche nommé Otto Blondert.", "L'utilisateur indique qu'il passe une bonne journée.")]), encoding="utf-8")
+            "L'utilisateur a un proche nommé Igor Valmont.", "L'utilisateur indique qu'il passe une bonne journée.")]), encoding="utf-8")
         brain.HISTORY[:] = [{"role": "user", "content": "[mercredi] " + junk}, {"role": "assistant", "content": "?"}, {"role": "user", "content": "[mercredi] Merci"}, {"role": "assistant", "content": "De rien"}]
         r = mc.run_once()
         assert (r["echanges_ecartes"], r["echanges_gardes"], r["notes_gardees"], r["notes_ecartees"]) == (1, 1, 2, 3), r
         assert len(brain.HISTORY) == 2 and list((mc.DATA / "sauvegardes").glob("memoire-*.json")) and mc.run_once() is None
-        assert not memindex.search("Otto Blondert", 5) and memindex.search("Jardin", 5)
+        assert not memindex.search("Igor Valmont", 5) and memindex.search("Jardin", 5)
     finally:
         mc.DATA, tools.NOTES, brain.HISTORY[:], brain.save_history = garde
         memindex.DATA, memindex.DB = mi
@@ -540,7 +542,7 @@ def test_lectures_sans_ia():
     g.unread_summary = lambda d="": f"M{d}"; g.agenda_say = lambda a, b, q: f"A{(a - today).days},{q}"
     try:
         i = instant.answer
-        for q, att in (("Quel temps fera-t-il demain à Tours ?", ("demain", "tours")), ("Météo de samedi", ("samedi", "")), ("Quel temps fera-t-il à Genève demain ?", ("demain", "geneve")),
+        for q, att in (("Quel temps fera-t-il demain à Dijon ?", ("demain", "dijon")), ("Météo de samedi", ("samedi", "")), ("Quel temps fera-t-il à Genève demain ?", ("demain", "geneve")),
                        ("la météo de la semaine", ("la semaine", "")), ("Quelle est la météo à Lyon ?", ("", "lyon")), ("Quel temps fera-t-il ce week-end ?", ("ce week-end", ""))):
             vu.clear(); assert i(q) == "ok" and vu == [att], (q, vu)
         assert i("Quel temps fait-il ?") == "ici" and i("Quels sont mes rappels en cours ?") == "R" and "- T" in i("Mes tâches")
@@ -612,7 +614,7 @@ def test_briefing_vocal():
     import briefing as b, proactive, google_apps, phishing, echeances, admin_mail, parcels
     garde = (b.FILE, google_apps.TOKEN, proactive.TASKS, proactive.weather, phishing.listing, echeances.listing, admin_mail.listing, parcels.listing)
     b.FILE, google_apps.TOKEN, proactive.TASKS = TMP / "briefing.json", TMP / "pas_de_jeton.json", TMP / "taches_briefing.json"
-    proactive.weather = lambda: "Tours : 5 °C, couvert"
+    proactive.weather = lambda: "Dijon : 5 °C, couvert"
     vide = lambda *a, **k: {"a_traiter": [], "traites": [], "echeances": [], "en_cours": [], "active": False}
     phishing.listing = admin_mail.listing = parcels.listing = vide
     echeances.listing = lambda: {"echeances": [{"datee": True, "jours": 1, "type": "domaine", "libelle": "domaine / hébergement", "nom": "OVH (exemple.fr)", "quand": "demain"}]}
@@ -623,7 +625,7 @@ def test_briefing_vocal():
         matin = datetime.datetime.combine(today, datetime.time(8, 5))
         r = b.compose("", matin)
         assert r["moment"] == "matin" and r["manque"] == ["agenda", "mails"] and "Gmail n'est pas connecté" in r["texte"] and "agenda" in r["texte"], r
-        assert r["texte"].startswith("Bonjour, monsieur") and "Tours : 5 °C" in r["texte"]
+        assert r["texte"].startswith("Bonjour, monsieur") and "Dijon : 5 °C" in r["texte"]
         assert [p["texte"] for p in r["priorites"]] == ["domaine / hébergement chez OVH (exemple.fr), demain", "tâche en retard : payer le loyer", "tâche : appeler Paul"], r["priorites"]
         soir = b.compose("", datetime.datetime.combine(today, datetime.time(21, 0)))
         assert soir["moment"] == "soir" and soir["jour"] == (today + datetime.timedelta(days=1)).isoformat() and "Bonsoir" in soir["texte"] and not soir["meteo"]
@@ -768,8 +770,8 @@ def test_heure_trajet_actu():
     try:
         i = instant.answer
         assert "à Tokyo" in (i("Quelle heure est-il à Tokyo ?") or "") and i("Quelle heure est-il à Trifouillis ?") is None
-        for q, att in (("Combien de temps pour aller de Tours à Genève en voiture ?", ("Tours", "Geneve", "voiture")), ("Itinéraire de Tours à Lausanne", ("Tours", "Lausanne", "voiture")),
-                       ("Quelle distance entre Tours et Paris ?", ("Tours", "Paris", "voiture")), ("Combien de temps de Tours à Blois en moto ?", ("Tours", "Blois", "moto"))):
+        for q, att in (("Combien de temps pour aller de Dijon à Genève en voiture ?", ("Dijon", "Geneve", "voiture")), ("Itinéraire de Dijon à Lausanne", ("Dijon", "Lausanne", "voiture")),
+                       ("Quelle distance entre Dijon et Paris ?", ("Dijon", "Paris", "voiture")), ("Combien de temps de Dijon à Blois en moto ?", ("Dijon", "Blois", "moto"))):
             vu.clear(); assert i(q) == "R" and vu == [att], (q, vu)
         assert i("Résume l'actualité du jour en trois points") == "N3" and i("Les infos du jour") == "N5" and i("Donne-moi les actualités") == "N5"
         for q in ("Combien de temps dure une séance de lutte ?", "Les infos sur mon colis", "Combien de temps de cuisson pour un œuf ?"):
@@ -956,20 +958,20 @@ def test_trains():
             return [{"name": p["text"], "country": "FR", "modes": ["BUS"], "lat": 0, "lon": 0, "importance": 9},
                     {"name": p["text"], "country": "FR", "modes": ["HIGHSPEED_RAIL"], "lat": 47, "lon": 0, "importance": 1}]
         assert p["fromPlace"] == "47,0"
-        return {"itineraries": [{"legs": [leg("REGIONAL_RAIL", "Tours", "Saint-Pierre-des-Corps", z("07:15"), z("07:20"), "TER 1"), leg("WALK", "x", "y", z("07:20"), z("07:22")),
+        return {"itineraries": [{"legs": [leg("REGIONAL_RAIL", "Dijon", "Saint-Pierre-des-Corps", z("07:15"), z("07:20"), "TER 1"), leg("WALK", "x", "y", z("07:20"), z("07:22")),
                                           leg("HIGHSPEED_RAIL", "Saint-Pierre-des-Corps", "Paris Montparnasse", z("07:25"), z("08:30"), "TGV 8330"), leg("SUBWAY", "a", "b", z("08:35"), z("08:50"))]},
-                                {"legs": [leg("HIGHSPEED_RAIL", "Tours", "Paris Montparnasse", z("08:14"), z("09:37"), "TGV 8310")]},
-                                {"legs": [leg("HIGHSPEED_RAIL", "Tours", "Paris Montparnasse", z("09:14"), z("10:37"), "TGV 9", True)]},
-                                {"legs": [leg("HIGHSPEED_RAIL", "Tours", "Paris Montparnasse", z("14:14"), z("15:37"), "TGV 10")]}]}
+                                {"legs": [leg("HIGHSPEED_RAIL", "Dijon", "Paris Montparnasse", z("08:14"), z("09:37"), "TGV 8310")]},
+                                {"legs": [leg("HIGHSPEED_RAIL", "Dijon", "Paris Montparnasse", z("09:14"), z("10:37"), "TGV 9", True)]},
+                                {"legs": [leg("HIGHSPEED_RAIL", "Dijon", "Paris Montparnasse", z("14:14"), z("15:37"), "TGV 10")]}]}
     try:
         trains._get = get
-        for q in ("Quels sont les horaires de train Tours Paris demain matin ?", "horaires des trains de Tours à Paris demain matin", "Trains Tours - Paris demain matin"):
+        for q in ("Quels sont les horaires de train Dijon Paris demain matin ?", "horaires des trains de Dijon à Paris demain matin", "Trains Dijon - Paris demain matin"):
             r = instant.answer(q)
-            assert r and "07:15 Tours → 08:30 Paris Montparnasse, 1 h 15, 1 changement (Saint-Pierre-des-Corps)" in r and "08:14" in r and "direct" in r and "TGV 9" not in r and "14:14" not in r, (q, r)
+            assert r and "07:15 Dijon → 08:30 Paris Montparnasse, 1 h 15, 1 changement (Saint-Pierre-des-Corps)" in r and "08:14" in r and "direct" in r and "TGV 9" not in r and "14:14" not in r, (q, r)
         def panne(*a, **k):
             raise OSError
         trains._get = panne
-        assert "indisponibles" in trains.train_search("Tours", "Paris")
+        assert "indisponibles" in trains.train_search("Dijon", "Paris")
     finally:
         trains._get = vrai
     import tools, shopping
@@ -987,7 +989,7 @@ def test_trains():
         assert vu == ["iphone 17 256 go", "bambu lab a1 combo"], vu
     finally:
         shopping.price_compare = pc
-    assert "3237" in instant.answer("Quelles sont les pharmacies de garde à Tours ?")
+    assert "3237" in instant.answer("Quelles sont les pharmacies de garde à Dijon ?")
 
 
 def test_questions_du_quotidien_2():
@@ -1009,9 +1011,9 @@ def test_questions_du_quotidien_2():
     vus, garde = [], (proactive.sun, tools.recent_downloads, g.agenda_say, instant._google, proactive.tasks_list)
     proactive.sun = lambda j, v: vus.append((j, v)) or "ok"
     try:
-        for q in ("À quelle heure se lève le soleil demain à Tours ?", "À quelle heure se couche le soleil ?", "Quelle heure le soleil se lève demain ?"):
+        for q in ("À quelle heure se lève le soleil demain à Dijon ?", "À quelle heure se couche le soleil ?", "Quelle heure le soleil se lève demain ?"):
             assert instant.answer(q) == "ok", q
-        assert vus == [("demain", "Tours"), ("", ""), ("demain", "")], vus
+        assert vus == [("demain", "Dijon"), ("", ""), ("demain", "")], vus
         instant._google = lambda go: "Rien de prévu demain, monsieur."
         proactive.tasks_list = lambda: "- Réviser la moto"
         assert "Réviser la moto" in instant.answer("Qu'est-ce que j'ai à faire demain ?")
@@ -1019,7 +1021,7 @@ def test_questions_du_quotidien_2():
         assert instant.answer("Quels fichiers j'ai téléchargés récemment ?") == "liste" == instant.answer("Mes derniers téléchargements")
     finally:
         proactive.sun, tools.recent_downloads, g.agenda_say, instant._google, proactive.tasks_list = garde
-    r = instant.answer("Quel restaurant est ouvert ce soir à Tours ?"); assert "google.com/maps" in r and "a Tours" in r.replace("à", "a"), r
+    r = instant.answer("Quel restaurant est ouvert ce soir à Dijon ?"); assert "google.com/maps" in r and "a Dijon" in r.replace("à", "a"), r
     assert "sauvegarde" in instant.answer("Est-ce que tu as fait une sauvegarde aujourd'hui ?")
     assert tools.PUB.search("https://www.bing.com/aclick?ld=1") and not tools.PUB.search("https://www.fnac.com/a")
 
@@ -1109,11 +1111,11 @@ def test_demandes_legeres_et_en_francais():
     import brain, tools, json as j
     st = lambda q: {"messages": [{"role": "user", "content": q}]}
     vrai = tools.load_notes
-    tools.load_notes = lambda: [{"note": f"note numéro {i} sur un sujet quelconque"} for i in range(40)] + [{"note": "Sa moto est une CFMOTO 450SR"}] + [{"note": f"fait récent {i}"} for i in range(8)]
+    tools.load_notes = lambda: [{"note": f"note numéro {i} sur un sujet quelconque"} for i in range(40)] + [{"note": "Sa moto est une Yamaha MT07"}] + [{"note": f"fait récent {i}"} for i in range(8)]
     try:
         q = "Comment entretenir la chaîne de ma moto ?"
         sp = brain.select_tools([{"role": "user", "content": q}]); p = brain.system_prompt(sp, q)
-        assert "CFMOTO" in p and "note numéro 3 " not in p and "evolve_now" not in p and len(p) < 2800, len(p)
+        assert "Yamaha" in p and "note numéro 3 " not in p and "evolve_now" not in p and len(p) < 2800, len(p)
         assert "note numéro 3 " in brain.system_prompt([], "Que sais-tu de moi ?") and "plus_d_outils" not in brain.system_prompt([], "x")
         assert "create_document" in brain.system_prompt() and all(n in {s[0] for s in tools.SPECS} for noms, _ in brain.REGLES for n in noms)
     finally:
@@ -1135,7 +1137,7 @@ def test_appartements_et_relus():
         r = instant.answer("Trouve-moi un appartement à louer à Lausanne à moins de 1500 francs")
         assert r and r.startswith("2 appartements à Lausanne") and "2,5 pièces, 50 m², 1450 francs charges comprises" in r and "1600" not in r and "https://flatfox.ch/fr/flat/x/2/" in r, r
         assert vu[0][1]["max_price"] == 1500 and ("pk", 9) not in vu[1][1]
-        assert instant.answer("Je cherche un appartement de 3 pièces à Genève").startswith("Aucun appartement") and instant.answer("trouve un appartement à louer à Tours") is None
+        assert instant.answer("Je cherche un appartement de 3 pièces à Genève").startswith("Aucun appartement") and instant.answer("trouve un appartement à louer à Dijon") is None
         ap._get = lambda c, p: [{"pk": 1, "price_display": 300}, {"pk": 2, "price_display": 900}] if c == "/pin/" else [f(1, 300, number_of_rooms="1"), f(2, 900, number_of_rooms="3")]
         r = instant.answer("Je cherche un studio à Genève")
         assert r.startswith("1 appartement à Genève") and "méfiance" in r and "lieu-geneve" in r, r
@@ -1145,7 +1147,7 @@ def test_appartements_et_relus():
         assert "aucune annonce" in ap.rent_search("Sion", 1200)
     finally:
         ap._get = vrai
-    for q, mot in (("Quels pneus pour ma CFMOTO 450SR ?", "150/60 R17"), ("Quelles sont les règles pour faire voler un drone de moins de 250 g en France ?", "AlphaTango"),
+    for q, mot in (("Quels pneus pour ma Yamaha MT07 ?", "180/55 R17"), ("Quelles sont les règles pour faire voler un drone de moins de 250 g en France ?", "AlphaTango"),
                    ("Je travaille de nuit, comment organiser mon sommeil ?", "INRS".lower()), ("Explique-moi la différence entre SSIAP 1 et SSIAP 2", "70 heures"),
                    ("Comment déclarer mes revenus de coach sportif ?", "2042-C-PRO"), ("Comment négocier mon salaire lors d'un entretien en Suisse ?", "brut annuel")):
         assert mot in (instant.answer(q) or ""), q
@@ -1156,13 +1158,13 @@ def test_appartements_et_relus():
         assert r and r.startswith("Manteau chaud, gants et bonnet. Geneve"), r
     finally:
         proactive.weather_forecast = w
-    assert "parapluie" in pratique.manteau("pluie, entre 8 et 12 °C, 70 % de risque de pluie") and "parapluie" not in pratique.manteau("couvert, entre 8 et 12 °C, 5 % de risque de pluie") and pratique.manteau("Tours, ce soir : pas de pluie attendue (0 % de risque), couvert, entre 2 et 9 °C") == "Manteau chaud, gants et bonnet." and "srsltid" not in verif.signe("Tous les 30 000 km.", [("a.fr", "https://a.fr/p?srsltid=AY6", "30 000 km")])
+    assert "parapluie" in pratique.manteau("pluie, entre 8 et 12 °C, 70 % de risque de pluie") and "parapluie" not in pratique.manteau("couvert, entre 8 et 12 °C, 5 % de risque de pluie") and pratique.manteau("Dijon, ce soir : pas de pluie attendue (0 % de risque), couvert, entre 2 et 9 °C") == "Manteau chaud, gants et bonnet." and "srsltid" not in verif.signe("Tous les 30 000 km.", [("a.fr", "https://a.fr/p?srsltid=AY6", "30 000 km")])
 
 
 def test_premiers_secours():
     import instant, verif, time
     for q, mot in (("Mon collègue fait un malaise, que faire ?", "10 secondes au plus"), ("Que faire en cas de brûlure ?", "10 minutes au moins"), ("Il ne respire plus", "100 à 120"), ("Quelqu'un s'étouffe, que faire ?", "omoplates"),
-                   ("Il saigne beaucoup", "Appuyez fort"), ("Quelle assurance pour ma moto est obligatoire ?", "plus de vignette"), ("Quels papiers pour refaire la carte grise de ma Polo ?", "numéro de formule"), ("J'ai perdu le code de cession de ma Polo, comment faire ?", "numéro de formule")):
+                   ("Il saigne beaucoup", "Appuyez fort"), ("Quelle assurance pour ma moto est obligatoire ?", "plus de vignette"), ("Quels papiers pour refaire la carte grise de ma Clio ?", "numéro de formule"), ("J'ai perdu le code de cession de ma Clio, comment faire ?", "numéro de formule")):
         assert mot in (instant.answer(q) or ""), (q, instant.answer(q))
     for q in ("J'ai des brûlures d'estomac", "Écris une scène où il fait un malaise", "Mon PC fait un malaise"):
         assert "10 secondes" not in (instant.answer(q) or "") and "robinet" not in (instant.answer(q) or ""), q
@@ -1197,8 +1199,8 @@ def test_demission_voisin_batterie():
     try:
         r = instant.answer("Écris-moi une lettre de démission pour l'hôpital")
         assert "À compléter" in r and "[durée du préavis]" in vu[0] and "Paris" not in vu[0], r
-        r = instant.answer("Quelles sont les dernières nouvelles à Tours ?")
-        assert vu[-1].startswith("Tours Indre-et-Loire") and "L'actualité à Tours" in r, r
+        r = instant.answer("Quelles sont les dernières nouvelles à Dijon ?")
+        assert vu[-1].startswith("Dijon Côte-d'Or") and "L'actualité à Dijon" in r, r
         instant.answer("Donne-moi les infos du jour")
         assert vu[-1] == ""
     finally:
@@ -1206,8 +1208,8 @@ def test_demission_voisin_batterie():
     for q, mot in (("Quel préavis pour quitter mon poste à l'hôpital public ?", "2 mois à partir de 2 ans"), ("Mon voisin fait du bruit la nuit alors que je dors le jour, que faire ?", "Conciliateur"),
                    ("Comment recharger la batterie de ma moto en hiver ?", "borne moins d'abord")):
         assert mot in (instant.answer(q) or ""), q
-    assert [x[1] for x in docmaker.parse("Aslambek Khankarov\n[adresse]\n\nUne longue phrase coupée au milieu par un retour à la ligne automatique du texte\nqui continue ici.")] == \
-        ["Aslambek Khankarov", "[adresse]", "Une longue phrase coupée au milieu par un retour à la ligne automatique du texte qui continue ici."]
+    assert [x[1] for x in docmaker.parse("Camille Exemple\n[adresse]\n\nUne longue phrase coupée au milieu par un retour à la ligne automatique du texte\nqui continue ici.")] == \
+        ["Camille Exemple", "[adresse]", "Une longue phrase coupée au milieu par un retour à la ligne automatique du texte qui continue ici."]
     a = "En hiver, retire la batterie, place-la à l'abri du froid et branche un chargeur de maintien réglé sur 12 V pendant 8 à 10 heures avant de la remonter."
     b = "Déconnecte la batterie, mets-la à l'abri du gel et branche un chargeur de maintien 12 V ; laisse-la se charger 8 à 10 heures, puis remonte-la."
     assert brain._dedupe(a + b) == b and brain._dedupe(a + " " + b) == a + " " + b
@@ -1226,15 +1228,15 @@ def test_courrier_sans_validation():
 
 def test_moto_dimanche_vidange():
     import instant, pratique, proactive, verif, docmaker, brain
-    w = proactive.weather_forecast; proactive.weather_forecast = lambda j="", v="": f"Tours, {j} 27/12 : pluie faible, entre 6 et 11 °C, 35 % de risque de pluie"
+    w = proactive.weather_forecast; proactive.weather_forecast = lambda j="", v="": f"Dijon, {j} 27/12 : pluie faible, entre 6 et 11 °C, 35 % de risque de pluie"
     try:
         r = instant.answer("Quel temps pour faire de la moto demain ?")
-        assert r and r.startswith("Possible, avec un équipement de pluie") and "Tours, demain" in r, r
+        assert r and r.startswith("Possible, avec un équipement de pluie") and "Dijon, demain" in r, r
     finally:
         proactive.weather_forecast = w
     m = lambda p: pratique.moto_meteo(p)
-    assert "verglas" in m("Tours : clair, entre 1 et 8 °C, 0 % de risque de pluie") and m("Tours : clair, entre 12 et 22 °C, 0 % de risque de pluie") == "Oui, bonnes conditions." and "Plutôt non" in m("pluie, entre 9 et 12 °C, 80 % de risque de pluie")
-    for q, mot in (("Est-ce que les magasins sont ouverts demain dimanche à Tours ?", "13 h"), ("Quand faire la vidange de ma Hyundai Coupé V6 et quelle huile ?", "15 000 km"), ("Comment créer un compte TikTok professionnel ?", "Passer en compte Entreprise")):
+    assert "verglas" in m("Dijon : clair, entre 1 et 8 °C, 0 % de risque de pluie") and m("Dijon : clair, entre 12 et 22 °C, 0 % de risque de pluie") == "Oui, bonnes conditions." and "Plutôt non" in m("pluie, entre 9 et 12 °C, 80 % de risque de pluie")
+    for q, mot in (("Est-ce que les magasins sont ouverts demain dimanche à Dijon ?", "13 h"), ("Quand faire la vidange de ma Mégane Coupé V6 et quelle huile ?", "15 000 km"), ("Comment créer un compte TikTok professionnel ?", "Passer en compte Entreprise")):
         assert mot in (instant.answer(q) or ""), q
     assert "directement dans ta réponse" in verif.memo("Rédige un mail pour postuler comme agent de sécurité à Lausanne")
     assert "7 ou 8 questions" in verif.memo("Quelles questions on me posera à un entretien d'agent de sécurité ?")
@@ -1307,11 +1309,11 @@ def test_soir_du_26():
     lu = []; b = livre.book_read; livre.book_read = lambda l, c="", q="": lu.append((l, c, q)) or "Chapitre 1 :\n1. a"
     try:
         assert instant.answer("Résume en trois points le chapitre 1 de mon livre") and lu[-1][:2] == ("mon livre", "chapitre 1") and "exactement 3 points" in lu[-1][2], lu
-        assert instant.answer("Résume le chapitre 2 de mon roman Obsession Noire") and lu[-1][0].lower() == "obsession noire" and lu[-1][2] == "", lu
+        assert instant.answer("Résume le chapitre 2 de mon roman Lune Rouge") and lu[-1][0].lower() == "lune rouge" and lu[-1][2] == "", lu
     finally:
         livre.book_read = b
     vu = []; o = routes.route_plan
-    routes.route_plan = lambda a, b, m="voiture", *x: vu.append((a, b, m)) or "Tours → Lausanne : 700 km"
+    routes.route_plan = lambda a, b, m="voiture", *x: vu.append((a, b, m)) or "Dijon → Lausanne : 700 km"
     try:
         assert "700" in instant.answer("Combien de temps faut-il pour aller à Lausanne en voiture ?") and vu[0][0] == proactive.CITY and vu[0][1] == "Lausanne", vu
     finally:
@@ -1366,10 +1368,10 @@ def test_dates_meteo_et_suites():
 
 def test_fiches_28():
     import instant
-    for q, m in (("Comment perdre du poids avant une compétition de lutte ?", "Buvez normalement"), ("Quels papiers faut-il pour vendre la Polo ?", "moins de 6 mois"),
+    for q, m in (("Comment perdre du poids avant une compétition de lutte ?", "Buvez normalement"), ("Quels papiers faut-il pour vendre la Clio ?", "moins de 6 mois"),
                  ("À partir de quand un auto-entrepreneur doit facturer la TVA ?", "41 250"), ("Combien coûte le loyer d'un studio à Lausanne ?", "896")):
         assert m in str(instant.answer(q)), (q, instant.answer(q))
-    for q in ("Combien vendre la Polo ?", "Trouve-moi un studio à Lausanne", "Comment perdre du poids ?"):
+    for q in ("Combien vendre la Clio ?", "Trouve-moi un studio à Lausanne", "Comment perdre du poids ?"):
         assert not any(m in str(instant.answer(q) or "") for m in ("Buvez normalement", "cerfa 15776", "896 francs")), q
 
 
@@ -1442,7 +1444,7 @@ def test_frise_et_applis():
     d = studio.essai("<!DOCTYPE html><html><head><title>x</title></head><body><p>Bonjour tout le monde, voici un essai de page assez longue.</p><script>\nfoo(a) { }\n</script></body></html>")
     assert d is None or any("SyntaxError" in x and "foo(a)" in x for x in d), d
     assert "tirez-la" in instant.answer("Comment porter une personne inconsciente sans se faire mal au dos ?") and "massage cardiaque" in instant.answer("Il est inconscient, que faire ?")
-    assert "25 jours ouvrés" in instant.answer("Combien de jours de congé ai-je droit à l'hôpital ?") and "janvier 2026" in instant.answer("Écris un mail pour demander une augmentation à mon cadre")
+    assert "25 jours ouvrés" in instant.answer("Combien de jours de congé ai-je droit à l'hôpital ?") and "[Prénom et nom]" in instant.answer("Écris un mail pour demander une augmentation à mon cadre")
     assert verif.signe("Extrait relu : buse à 240 °C. le site officiel.", [("a.fr", "https://a.fr/x", "buse 240")]).startswith("Buse à 240 °C.\nSource")
 
 
@@ -1634,12 +1636,12 @@ def test_grand_modele_presse():
 def test_cv_et_essais():
     import cv, creator, brain, verif, instant, learning, tools
     vrai = tools.load_notes
-    tools.load_notes = lambda: [{"note": "Vit à Tours. SSIAP 1 en 2026. Agent de sûreté depuis janvier 2026."}]
+    tools.load_notes = lambda: [{"note": "Vit à Dijon. SSIAP 1 en 2026. Agent de sûreté depuis février 2026."}]
     creator.CONNU.t = "Fais-moi un CV pour la Suisse, mon mail est jean@exemple.fr"
     try:
-        v = cv.controle({"nom": "Jean <b>", "poste": "Agent de sécurité", "ville": "Tours", "telephone": "06 00 00 00 00", "email": "jean@exemple.fr", "nationalite": "Française", "langues": ["Français", "Allemand B2"],
+        v = cv.controle({"nom": "Jean <b>", "poste": "Agent de sécurité", "ville": "Dijon", "telephone": "06 00 00 00 00", "email": "jean@exemple.fr", "nationalite": "Française", "langues": ["Français", "Allemand B2"],
                          "experiences": [{"periode": "2019 - 2026", "poste": "Agent de sûreté", "points": ["Rondes"]}], "formations": [{"annee": "2026", "titre": "SSIAP 1"}]})
-        assert v["tel"] == "[Téléphone]" and v["mail"] == "jean@exemple.fr" and v["etat"].startswith("[Nat") and v["lg"] == ["Français"] and v["ex"][0]["p"] == "[dates]" and v["fo"][0]["p"] == "2026" and cv._date("Depuis janvier 2026", cv._connu(), "Agent de sûreté") and v["nom"].startswith("[Pr") and v["ville"] == "Tours", v
+        assert v["tel"] == "[Téléphone]" and v["mail"] == "jean@exemple.fr" and v["etat"].startswith("[Nat") and v["lg"] == ["Français"] and v["ex"][0]["p"] == "[dates]" and v["fo"][0]["p"] == "2026" and cv._date("Depuis février 2026", cv._connu(), "Agent de sûreté") and v["nom"].startswith("[Pr") and v["ville"] == "Dijon", v
         h = cv.page(v); assert "<b>," not in h and "&lt;b&gt;" in cv.page({**v, "nom": "Jean <b>"}) and "<mark>[Téléphone]</mark>" in h
         assert creator.sans_contact("Appelez le 06 00 00 00 00 ou x@y.fr, jean@exemple.fr, 15") == "Appelez le [téléphone] ou [e-mail], jean@exemple.fr, 15"
         tools.load_notes = lambda: [{"note": "Brevet fédéral d'animateur en 2019"}, {"note": "Est devenu coach en 2020"}]
@@ -1668,9 +1670,9 @@ def test_contraste_visuel():
         h = visuel._cadre("<html><head></head><body><div style='position:absolute;right:0;top:0;width:425px;height:550px;background:#d32f2f'></div><p style='position:absolute;left:60px;top:400px;font-size:30px;color:#ef5350'>Un texte rouge qui passe sur une zone rouge, illisible à droite</p></body></html>", "carte")
         n = visuel.lisible(h, "carte"); assert n[1] == 1 and 'id="lisible"' in n[0], n[1]
         assert visuel.lisible(n[0], "carte")[1] == 1
-    vrai = tools.load_notes; tools.load_notes = lambda: [{"note": "Il vit à Tours ou dans les environs."}]
+    vrai = tools.load_notes; tools.load_notes = lambda: [{"note": "Il vit à Dijon ou dans les environs."}]
     try:
-        assert instant.answer("Quelle est ma ville ?").startswith("Tours,")
+        assert instant.answer("Quelle est ma ville ?").startswith("Dijon,")
     finally:
         tools.load_notes = vrai
 
@@ -1715,7 +1717,7 @@ def test_cartes_et_invitations():
 
 def test_missions_cv_coupure():
     import brain, cv, creator, instant, tools, pathlib
-    assert brain.coupee("Pour") and brain.coupee("Vous pouvez vendre la") and not brain.coupee("Oui") and not brain.coupee("Tours") and not brain.coupee("C'est fait.")
+    assert brain.coupee("Pour") and brain.coupee("Vous pouvez vendre la") and not brain.coupee("Oui") and not brain.coupee("Dijon") and not brain.coupee("C'est fait.")
     vrai = tools.load_notes
     tools.load_notes = lambda: [{"note": "Lutte : plusieurs fois champion de France, coach et arbitre national."}, {"note": "propose des cours de lutte à domicile"}, {"note": "Est coach sportif à domicile."}, {"note": "Est devenu coach en 2020"}]
     try:
@@ -1739,10 +1741,10 @@ def test_page_du_jour_et_reponses():
     a = phishing.analyse("Darty <darty@info.darty.com>", "Sécurité", "", h, auth="spf=pass dkim=pass dmarc=pass"); b = phishing.analyse("Darty <darty@info.darty.com>", "Sécurité", "", h, auth="")
     assert b["score"] - a["score"] == 4, (a, b)
     for q, m in (("Quelqu'un veut entrer dans une zone interdite aux urgences en disant qu'il est médecin, je fais quoi ?", "badge"), ("Comment changer l'ampoule de phare de ma moto ?", "LED"), ("Quelle est la différence entre une assurance au tiers et tous risques ?", "|---|"),
-                 ("Résume-moi ce qu'il me reste à faire pour partir en Suisse", "CV complet"), ("Fais-moi un certificat de cession pour ma Polo", "15776"), ("Combien de protéines dans 200 g de poulet ?", "46 g"), ("Combien de protéines dans 3 œufs ?", "20 g"), ("Combien de protéines dans 150 g de skyr ?", "15 g")):
+                 ("Résume-moi ce qu'il me reste à faire pour partir en Suisse", "CV complet"), ("Fais-moi un certificat de cession pour ma Clio", "15776"), ("Combien de protéines dans 200 g de poulet ?", "46 g"), ("Combien de protéines dans 3 œufs ?", "20 g"), ("Combien de protéines dans 150 g de skyr ?", "15 g")):
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
     assert instant.answer("Combien de protéines par jour pour prendre du muscle ?") is None or "PROT" not in str(instant.answer("Combien de protéines par jour pour prendre du muscle ?"))
-    assert "book_read" in verif.memo("Écris une description Amazon pour mon roman dark romance Obsession Noire")
+    assert "book_read" in verif.memo("Écris une description Amazon pour mon roman dark romance Lune Rouge")
     d = pathlib.Path(instant.__file__).parent / "static"; assert "lignes.css" in (d / "missions.html").read_text(encoding="utf-8") and (d / "lignes.css").is_file()
 
 
@@ -1796,9 +1798,9 @@ def test_papiers():
         assert instant.answer("Fais-moi un rapport d'incident")
     finally:
         docmaker.create_document = vrai; creator.CONNU.t = ""
-    vrai = pratique.fuel_prices; pratique.fuel_prices = lambda *a: "SP95-E10 le moins cher :\n- 1,800 € : 1 Rue X, Tours (relevé du 28/12)\n- 1,900 € : 2 Rue Y, Tours (relevé du 28/12)\nSource"
+    vrai = pratique.fuel_prices; pratique.fuel_prices = lambda *a: "SP95-E10 le moins cher :\n- 1,800 € : 1 Rue X, Dijon (relevé du 28/12)\n- 1,900 € : 2 Rue Y, Dijon (relevé du 28/12)\nSource"
     try:
-        r = instant.answer("Combien coûte un plein pour ma Hyundai Coupé ?")
+        r = instant.answer("Combien coûte un plein pour ma Mégane Coupé ?")
     finally:
         pratique.fuel_prices = vrai
     assert "99 à 104 €" in r and "1,800 à 1,900 €" in r and "1 Rue X" in r, r
@@ -1814,7 +1816,7 @@ def test_reglages_etiquette():
     assert not manque, manque
     bloc = h[h.index('id="cfg"'):]; assert bloc.count("<section data-nom=") == 6 and h.count("<section") == h.count("</section>") and h.count("<div") == h.count("</div>"), (h.count("<div"), h.count("</div>"))
     if studio.navigateur():
-        r = papiers.create_label("Zoé Martin", "12 rue des Lilas, 37000 Tours", mention="fragile"); assert "À compléter : votre adresse" in r and studio.cartes(r)[0]["titre"] == "Étiquette de colis, Zoé Martin", r
+        r = papiers.create_label("Zoé Martin", "12 rue des Lilas, 21000 Dijon", mention="fragile"); assert "À compléter : votre adresse" in r and studio.cartes(r)[0]["titre"] == "Étiquette de colis, Zoé Martin", r
     for q, m in (("Combien de temps charger une batterie de moto avec un chargeur 1 ampère ?", "10 à 12 heures à 1 A"), ("Combien de temps pour charger une batterie de voiture de 60 Ah avec un chargeur de 4 ampères ?", "18 heures à 4 A"), ("Comment entretenir la batterie de ma moto en hiver ?", "maintien"),
                  ("Que dire à un proche qui s'énerve parce que l'attente est trop longue aux urgences ?", "gravité"), ("Comment faire un double nelson légalement en lutte ?", "U15"), ("Explique-moi le quotient familial de la CAF", "2 parts")):
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
@@ -1842,7 +1844,7 @@ def test_budget_et_dates():
     finally:
         docmaker.create_document = vrai; creator.CONNU.t = creator.CONNU.q = ""
     for q, m in (("Un sans-abri dort dans le hall des urgences la nuit, je fais quoi ?", "115"), ("Quels sont mes droits si on me demande de rester après ma nuit de travail ?", "12 heures"), ("Que faire si ma carte bancaire est avalée par un distributeur ?", "opposition"),
-                 ("Souhaite un joyeux anniversaire à ma mère avec un petit message", "À copier"), ("Comment accueillir un chaton Maine Coon le premier jour ?", "litière")):
+                 ("Souhaite un joyeux anniversaire à ma mère avec un petit message", "À copier"), ("Comment accueillir un chaton de grande race le premier jour ?", "litière")):
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
 
 
@@ -1869,7 +1871,7 @@ def test_programme_et_heures():
     assert "Il m'a insulté" in doc[0][1] and doc[0][1].count("filmé") == 1 and "['" not in doc[0][1], doc[0][1]
     assert "01:24" not in doc[0][1] and "Rédige" not in doc[0][1] and "Retiré" in brain.fichier_cree(r)
     assert "l est parti à 23h30" in doc[0][1] and doc[0][1].count("23") == 2 and "police municipale" not in doc[0][1] and "Retiré" in r and "police municipale" in r, (r, doc[0][1])
-    for q, m in (("J'ai trouvé un sac abandonné devant l'entrée des ambulances, je fais quoi ?", "régulation"), ("Comment corriger ma garde si je me fais toujours prendre en double jambe ?", "Sprawl"), ("Quel jour poster mes vidéos Coach Atlas cette semaine ?", "statistiques"), ("Comment résilier mon assurance auto facilement ?", "à tout moment"), ("Explique-moi la double jambe étape par étape", "Pénétration")):
+    for q, m in (("J'ai trouvé un sac abandonné devant l'entrée des ambulances, je fais quoi ?", "régulation"), ("Comment corriger ma garde si je me fais toujours prendre en double jambe ?", "Sprawl"), ("Quel jour poster mes vidéos Coach Vega cette semaine ?", "statistiques"), ("Comment résilier mon assurance auto facilement ?", "à tout moment"), ("Explique-moi la double jambe étape par étape", "Pénétration")):
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
     assert "uniquement ce qu'il a vécu" in verif.memo("Écris un avis Google positif pour mon garage")
 
@@ -1878,9 +1880,9 @@ def test_panneau_et_trajet():
     import brain, creator, instant, panneau, pratique, routes, studio, tools, visuel
     vus = []; vrai = visuel.photo; visuel.photo = lambda h, g, png, pdf: (vus.append(h), png.parent.mkdir(parents=True, exist_ok=True), png.write_bytes(b"x"), pdf.write_bytes(b"x"))
     notes = tools.load_notes; tools.load_notes = lambda: []
-    creator.CONNU.t = creator.CONNU.q = "Fais-moi une étiquette de prix pour vendre ma Polo : 1 800 euros, 2007, essence"
+    creator.CONNU.t = creator.CONNU.q = "Fais-moi une étiquette de prix pour vendre ma Clio : 1 800 euros, 2007, essence"
     try:
-        r = panneau.create_sign("À vendre : Volkswagen Polo", ["2007", "Essence", "150 000 km", "Contrôle technique ok"], "vente", "1800 euros", "0612345678")
+        r = panneau.create_sign("À vendre : Volkswagen Clio", ["2007", "Essence", "150 000 km", "Contrôle technique ok"], "vente", "1800 euros", "0612345678")
         assert "1 800 €" in vus[0] and "150 000" not in vus[0] and "0612345678" not in vus[0] and "[téléphone]" in vus[0] and "Contrôle technique" not in vus[0] and "150 000 km" in r and "À compléter : téléphone" in r, r
         assert "vw" not in re.sub(r"Volkswagen", "", vus[0]).split("<style>")[1].split("</style>")[0]
         creator.CONNU.t = creator.CONNU.q = "Fais une étiquette de prix pour vendre un vélo : 90 euros, 2020, bleu"
@@ -1896,16 +1898,16 @@ def test_panneau_et_trajet():
     assert "create_sign" in brain.invented(st("Crée une affiche de règles pour la salle d'attente des urgences"), {"name": "create_visual", "args": {}})
     assert "create_sign" not in (brain.invented(st("Crée une affiche pour un gala de lutte"), {"name": "create_visual", "args": {}}) or "")
     assert "évaluation" in brain.invented(st("Quelles sont mes chances d'être embauché en Suisse ?"), {"name": "emploi_status", "args": {}})
-    for q in ("Fais-moi une étiquette de prix pour vendre ma Polo", "Crée une affiche de règles pour la salle d'attente"):
+    for q in ("Fais-moi une étiquette de prix pour vendre ma Clio", "Crée une affiche de règles pour la salle d'attente"):
         assert "create_sign" in [n[0] for n in brain.select_tools([{"role": "user", "content": q}])], q
     assert brain.coupee("Bonjour, j'espère que tu vas bien. Pour") and not brain.coupee("Bonjour, tout va bien. À demain")
     a, b = routes.route_plan, pratique.fuel_prices
     vu = []; routes.route_plan = lambda o, d, m="voiture", *x: vu.append((o, d)) or f"{o} → {d} en voiture : 645 km, environ 6 h 50 (hors trafic).\nPar : A 10"
     pratique.fuel_prices = lambda *x: "Prix\n- 1,700 € : Leclerc\n- 1,800 € : Total"
     try:
-        r = instant.answer("Combien me coûterait un trajet Tours Lausanne avec le Coupé, aller-retour ?")
-        assert vu[-1] == ("Tours", "Lausanne") and "1290 km" in r and "230 €" in r and "40 francs" in r, (vu, r)
-        r = instant.answer("Combien coûte un aller-retour à Paris avec la Polo ?"); assert vu[-1][1] == "Paris" and "francs" not in r, (vu, r)
+        r = instant.answer("Combien me coûterait un trajet Dijon Lausanne avec le Coupé, aller-retour ?")
+        assert vu[-1] == ("Dijon", "Lausanne") and "1290 km" in r and "230 €" in r and "40 francs" in r, (vu, r)
+        r = instant.answer("Combien coûte un aller-retour à Paris avec la Clio ?"); assert vu[-1][1] == "Paris" and "francs" not in r, (vu, r)
         r = instant.answer("Combien me coûterait la route jusqu'à Genève avec le Coupé ?"); assert vu[-1][1] == "Geneve" and "645 km" in r, (vu, r)
     finally:
         routes.route_plan, pratique.fuel_prices = a, b
@@ -1988,7 +1990,7 @@ def test_journal():
             f.write_bytes(avant)
     assert not studio.essai(studio.avec_kit(c.PAGE.replace("__S__", json.dumps(c.SPORTS))))
     assert "training_log" in [n[0] for n in brain.select_tools([{"role": "user", "content": "J'ai fait une heure de lutte ce matin"}])]
-    for q, m in (("Un journaliste veut filmer devant les urgences, est-ce que je peux l'en empêcher ?", "voie publique"), ("Quel couple de serrage pour les roues de mon Coupé ?", "90 à 110"), ("Comment répondre à un client de coaching qui annule une heure avant ?", "24 h avant"), ("Quelles questions poser à un propriétaire avant de louer un studio en Suisse ?", "Garantie")):
+    for q, m in (("Un journaliste veut filmer devant les urgences, est-ce que je peux l'en empêcher ?", "voie publique"), ("Quel couple de serrage pour les roues de mon Coupé ?", "110 newtons"), ("Comment répondre à un client de coaching qui annule une heure avant ?", "24 h avant"), ("Quelles questions poser à un propriétaire avant de louer un studio en Suisse ?", "Garantie")):
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
 
 
@@ -2204,8 +2206,8 @@ def test_retours_a_la_ligne():
     assert "<br" not in docx.Document(d._docx("Essai retours", b)).tables[0].rows[1].cells[0].text
     v = commerce._llm
     try:
-        commerce._llm = lambda *a, **k: "### Titre\n**Polo**\n***\nFin"
-        r = commerce.listing_generate("Polo", "leboncoin"); assert r.startswith("Titre\nPolo\nFin"), r
+        commerce._llm = lambda *a, **k: "### Titre\n**Clio**\n***\nFin"
+        r = commerce.listing_generate("Clio", "leboncoin"); assert r.startswith("Titre\nClio\nFin"), r
     finally:
         commerce._llm = v
 
@@ -2281,9 +2283,9 @@ def test_divague():
     import verif, instant
     assert verif.divague("Idée : cinéma. Je vérifie les séances. Utilisez cinema_today ? Je propose un film. Dites-moi un jour. Je lance une recherche.")
     assert not verif.divague("Je propose le musée des Beaux-Arts. Il ferme à 18 h. Dites-moi si vous voulez les horaires.")
-    assert "Villandry" in str(instant.answer("Donne-moi une idée de sortie en couple à Tours ce week-end"))
-    for q in ("Que faire ce soir ?", "Trouve un restaurant en couple à Tours", "Fais trois tours de piste"):
-        assert "Villandry" not in str(instant.answer(q) or ""), q
+    assert "Sorties à deux à Dijon" in str(instant.answer("Donne-moi une idée de sortie en couple à Dijon ce week-end"))
+    for q in ("Que faire ce soir ?", "Trouve un restaurant en couple à Dijon", "Fais trois tours de piste"):
+        assert "Sorties à deux" not in str(instant.answer(q) or ""), q
 
 
 def test_documents_28():
@@ -2317,11 +2319,11 @@ def test_habitants():
         def __init__(s, d): s.d = d
         def json(s): return s.d
     anc = pratique._get
-    pratique._get = lambda u, **k: R([{"nom": "Tours", "population": 139259, "departement": {"nom": "Indre-et-Loire"}}, {"nom": "Joué-lès-Tours", "population": 38423, "departement": {"nom": "Indre-et-Loire"}}])
+    pratique._get = lambda u, **k: R([{"nom": "Dijon", "population": 139259, "departement": {"nom": "Indre-et-Loire"}}, {"nom": "Joué-lès-Dijon", "population": 38423, "departement": {"nom": "Indre-et-Loire"}}])
     try:
-        for q in ("Combien d'habitants à Tours ?", "Quelle est la population de Tours ?", "Combien y a-t-il d'habitants à Tours ?"):
+        for q in ("Combien d'habitants à Dijon ?", "Quelle est la population de Dijon ?", "Combien y a-t-il d'habitants à Dijon ?"):
             assert "139 259" in (instant.answer(q) or ""), q
-        assert "38 423" in instant.answer("Combien d'habitants à Joué-lès-Tours ?")
+        assert "38 423" in instant.answer("Combien d'habitants à Joué-lès-Dijon ?")
         assert not instant.answer("Combien d'habitants à Lausanne ?") and not instant.answer("Quelle est la population de la Suisse ?")
     finally:
         pratique._get = anc
@@ -2471,7 +2473,7 @@ def test_offres_suisses():
         assert r and r.startswith("2 offres d'agent de sécurité à Lausanne") and "SPS SA, Lausanne, Montreux, 80 – 100%, durée indéterminée (hier)" in r and "Siemens" not in r and "Propreté" not in r, r
         instant.answer("Trouve-moi des offres d'emploi à Genève"); instant.answer("offres d'emploi de cuisinier à Sion")
         assert vu == [("agent de sécurité", "Lausanne"), ("agent de sécurité", "Genève"), ("cuisinier", "Sion")], vu
-        assert instant.answer("Quelles offres d'emploi à Tours ?") is None and "francetravail" in o.job_search("agent", "Tours")
+        assert instant.answer("Quelles offres d'emploi à Dijon ?") is None and "francetravail" in o.job_search("agent", "Dijon")
     finally:
         o._page = vrai
     g = awareness._load, dict(awareness._day)
@@ -2493,12 +2495,12 @@ def test_pratique():
     vrai, vu = p._get, []
     class R:
         def __init__(s, t): s.text = t
-        def json(s): return {"results": [{"adresse": "RUE  DES BORDIERS", "ville": "Tours", "sp98_prix": 1.925, "sp98_maj": "2026-12-23T06:00:00+00:00", "horaires_automate_24_24": "Oui"}]}
+        def json(s): return {"results": [{"adresse": "RUE  DES BORDIERS", "ville": "Dijon", "sp98_prix": 1.925, "sp98_maj": "2026-12-23T06:00:00+00:00", "horaires_automate_24_24": "Oui"}]}
     p._get = lambda u, **k: vu.append((u, k)) or R(allo if "allocine" in u else st)
     try:
-        for q in ("Quel est le prix du SP98 à Tours ?", "Prix de l'essence", "Où trouver le sans plomb 98 le moins cher ?"):
-            r = instant.answer(q); assert r and "1,925 € : Rue Des Bordiers, Tours (relevé du 23/12, 24 h/24)" in r, (q, r)
-        r = instant.answer("Quels films passent au cinéma à Tours ce soir ?")
+        for q in ("Quel est le prix du SP98 à Dijon ?", "Prix de l'essence", "Où trouver le sans plomb 98 le moins cher ?"):
+            r = instant.answer(q); assert r and "1,925 € : Rue Des Bordiers, Dijon (relevé du 23/12, 24 h/24)" in r, (q, r)
+        r = instant.answer("Quels films passent au cinéma à Dijon ce soir ?")
         assert r and "L'Odyssée : 23 h 58, 23 h 59 VOST" in r and "Barça Zou : 23 h 59" in r and "13 h 30" not in r, r
     finally:
         p._get = vrai
@@ -2507,15 +2509,15 @@ def test_pratique():
     assert (r := instant.answer(f"Combien de jours avant le {d.day} {p.MOIS[d.month - 1]} ?")) and r.startswith("4 jours avant"), r
     assert instant.answer("Combien de jours avant mon anniversaire ?") is None and "Noël" not in (instant.answer("Dans combien de jours Noël ?") or "Noël")
     for q in ("J'ai dépensé 12 € en essence", "Quel film me conseilles-tu ?"):
-        assert "Tours" not in (instant.answer(q) or ""), q
+        assert "Dijon" not in (instant.answer(q) or ""), q
 
 
 def test_securite_et_unites():
     """25/12 : faux numéro antipoison (« 311 »), vidange inventée, « ce soir » incompris."""
     import instant, pratique as p, proactive as pr, verif as v, datetime as dt
     i = instant.answer
-    assert "02 41 48 21 21" in i("Quel est le numéro du centre antipoison ?") and "145" in i("Quel est le numéro du centre antipoison en Suisse ?") and "le 15" in i("Quel est le numéro du SAMU ?")
-    assert "02 41 48 21 21" in i("Mon neveu a avalé de la javel") and i("Quel est le numéro de maman ?") is None and "17" in i("Quel est le numéro de la police ?")
+    assert "01 00 00 00 00" in i("Quel est le numéro du centre antipoison ?") and "145" in i("Quel est le numéro du centre antipoison en Suisse ?") and "le 15" in i("Quel est le numéro du SAMU ?")
+    assert "01 00 00 00 00" in i("Mon neveu a avalé de la javel") and i("Quel est le numéro de maman ?") is None and "17" in i("Quel est le numéro de la police ?")
     assert "lundi" in i("Quel jour tombe le 29 mars 2027 ?") and i("Convertis 25 miles en kilomètres").startswith("25 miles font 40,23 km") and "2,48 bar" in i("36 psi en bar") and "81,65 kg" in i("180 livres en kilos")
     assert "miles" not in (p.convertir("25", "miles", "kg") or "")
     vrai = pr._WEB
@@ -2528,15 +2530,15 @@ def test_securite_et_unites():
             return R()
     pr._WEB = W()
     try:
-        r = i("Il va pleuvoir ce soir à Tours ?"); assert r and "pas de pluie attendue (10 %" in r and "ce soir" in r, r
+        r = i("Il va pleuvoir ce soir à Dijon ?"); assert r and "pas de pluie attendue (10 %" in r and "ce soir" in r, r
         r = pr.weather_forecast("demain matin"); assert "demain matin : pas de pluie" in r, r
-        assert pr._moment("demain", "") is None and pr._moment("semaine", "") is None and "Tours" in pr._moment("après-demain après-midi", "")
+        assert pr._moment("demain", "") is None and pr._moment("semaine", "") is None and "Dijon" in pr._moment("après-demain après-midi", "")
     finally:
         pr._WEB = vrai
     assert v.concerne("Quand dois-je faire la vidange de ma moto ?") and v.concerne("Quel est le numéro de la CPAM ?") and not v.concerne("Quel est le numéro de maman ?")
     g = v._cherche; v._cherche = lambda q: []; v.CACHE.clear()
     try:
-        s = v.sources("Quand dois-je faire la vidange de ma moto ?"); assert "tous les 5 000 km ou une fois par an" in s[0][2] and v.VEHICULES, s
+        s = v.sources("Quand dois-je faire la vidange de ma moto ?"); assert "première révision à 1 000 km" in s[0][2] and v.VEHICULES, s
     finally:
         v._cherche = g; v.CACHE.clear()
     assert "sprawls" in v.memo("Donne-moi 3 exercices de lutte sans matériel") and not v.memo("Quelle heure est-il ?")
@@ -2551,7 +2553,7 @@ def test_liste_jamais_coupee():
     assert d(x) == x, d(x)
     x = "Le train de 8 h coûte 20 euros. Le train de 9 h coûte 20 euros."; assert d(x) == x
     assert d("Il est midi. Il est midi.") == "Il est midi." and d("Votre rappel est posé pour demain matin à 9 h, monsieur. Votre rappel est bien posé pour demain matin à 9 h, monsieur.").count("rappel") == 1
-    x = "Le bus de nuit passe bien par la gare de Tours. Le bus de nuit passe bien par la gare de Blois."; assert d(x) == x
+    x = "Le bus de nuit passe bien par la gare de Dijon. Le bus de nuit passe bien par la gare de Blois."; assert d(x) == x
     x = "Ce permis est valable dans toute la Suisse. Ce permis n'est pas valable dans toute la Suisse."; assert d(x) == x
     assert d("Ligne une.\nLigne deux.") == "Ligne une.\nLigne deux."
 
@@ -2569,14 +2571,14 @@ def test_soir_du_25():
         o = [brain._exec(st, {"name": "web_search", "args": {}}) for _ in range(9)]; assert len(n) == 7 and "épuisé" in o[-1] and brain._exec(st, {"name": "route_plan", "args": {}}) == "ok"
     finally:
         tools.execute, brain.invented, brain.bouclier.filtre = g
-    assert v.concerne("Comment changer une bougie sur ma Hyundai Coupé ?") and not v.concerne("Quelle bougie parfumée offrir ?")
+    assert v.concerne("Comment changer une bougie sur ma Mégane Coupé ?") and not v.concerne("Quelle bougie parfumée offrir ?")
     assert "Aucun nom de boutique" in v.memo("Quel cadeau pour ma copine à moins de 50 euros ?") and "première personne" in v.memo("Aide-moi à répondre à une question d'entretien : pourquoi la Suisse ?") and not v.memo("Quel entretien pour ma moto ?")
     s = v.signe("Il encadre les agents pmprotect.fr eurofeu.fr. Aucun délai n'est indiqué dans les extraits fournis.", [("pmprotect.fr", "https://pmprotect.fr/a", "encadre agents"), ("eurofeu.fr", "https://eurofeu.fr/b", "x")])
     assert s.startswith("Il encadre les agents.\nSource") and "extraits" not in s, s
     f = pj.FILE; pj.FILE = TMP / "projets.json"; pj.FILE.unlink(missing_ok=True)
     try:
         pj.project_note("missions", "x"); assert instant.answer("Quels sont mes projets en cours ?") is None
-        pj.project_note("Obsession Noire", "relecture"); r = instant.answer("Quels sont mes projets en cours ?"); assert "Obsession Noire : relecture" in r and "missions" not in r, r
+        pj.project_note("Lune Rouge", "relecture"); r = instant.answer("Quels sont mes projets en cours ?"); assert "Lune Rouge : relecture" in r and "missions" not in r, r
     finally:
         pj.FILE = f
     h = news.news_headlines; news.news_headlines = lambda *a: "TITRES"
@@ -2601,9 +2603,9 @@ def test_projets_micro_trains():
     trains._gare = lambda x: ("1,1", x); trains._get = lambda u, **k: vu.append(k) or {"itineraries": []}
     try:
         for q in ("dès que possible", "prochain", "le plus rapide", ""):
-            assert "Aucun train" in trains.train_search("Tours", "Sion", q), q
-        assert trains.train_search("Tours", "Sion", "le 45 du mois").startswith("Jour non")
-        assert "Aucun train trouvé Tours → Sion" in i.answer("Combien de temps pour aller à Sion en train depuis Tours ?")
+            assert "Aucun train" in trains.train_search("Dijon", "Sion", q), q
+        assert trains.train_search("Dijon", "Sion", "le 45 du mois").startswith("Jour non")
+        assert "Aucun train trouvé Dijon → Sion" in i.answer("Combien de temps pour aller à Sion en train depuis Dijon ?")
     finally:
         trains._gare, trains._get = g
     assert brain.ECHEC.match("Aucun train trouvé") and v.PUB.search("https://www.bing.com/aclick?ld=x")
@@ -2637,7 +2639,7 @@ def test_mails_agenda_mdp():
         assert i.answer("Quels sont mes rendez-vous de la semaine prochaine ?") == "A" and vu[0][0].weekday() == 0 and 0 < (vu[0][0] - dt.date.today()).days <= 7 and (vu[0][1] - vu[0][0]).days == 6
         assert i.answer("Trouve le mail de jobup le plus récent") == "Mjobup" and i.answer("Montre le dernier mail de LinkedIn") == "Mlinkedin"
         phone.status_cached = lambda: {"connected": False}; assert "pas relié" in i.answer("Quelle est la batterie de mon téléphone ?")
-        phone.status_cached = lambda: {"connected": True, "model": "Redmi", "battery": 61}; assert "Redmi : 61 %" in i.answer("Quelle est la batterie de mon téléphone ?")
+        phone.status_cached = lambda: {"connected": True, "model": "Pixel", "battery": 61}; assert "Pixel : 61 %" in i.answer("Quelle est la batterie de mon téléphone ?")
     finally:
         g.TOKEN, g.agenda_say, g.last_from_say, phone.status_cached = s
     a, b = i.answer("Donne-moi un mot de passe solide"), i.answer("Génère un mot de passe"); assert len(a.split(" (")[0]) == 16 and a != b, a
@@ -2667,7 +2669,7 @@ def test_tele_heure_trafic():
     finally:
         tele.FILE, tele._telecharge, money._load = g
     r = i.answer("Quand change-t-on d'heure en 2027 ?"); assert "28 mars 2027" in r and "31 octobre 2027" in r, r
-    assert "changement" in i.answer("Quand est le prochain changement d'heure ?") and "maps" in i.answer("Y a-t-il des bouchons à Tours ?") and "Lyon" in i.answer("Y a-t-il des bouchons à Lyon ?")
+    assert "changement" in i.answer("Quand est le prochain changement d'heure ?") and "maps" in i.answer("Y a-t-il des bouchons à Dijon ?") and "Lyon" in i.answer("Y a-t-il des bouchons à Lyon ?")
     assert brain.discret("password_generate → Ab1 (non enregistré — x)").startswith("(mot de passe")
 
 
@@ -2721,11 +2723,11 @@ def test_age_et_moto():
     import instant as i, verif as v, trains, brain
     assert "en 2000," in i.answer("J'ai 26 ans, en quelle année suis-je né si on est en décembre 2026 et mon anniversaire est en janvier ?")
     assert "1999" in i.answer("J'ai 26 ans, en quelle année suis-je né si on est en mars 2026 et mon anniversaire est en juin ?")
-    assert v.concerne("Peut-on conduire une CFMOTO 450SR avec un permis A2 ?")
-    assert any("35 kW" in x[2] and v.re.search(x[0], "quelle est la puissance de la cfmoto 450sr") for x in v.FICHES)
+    assert v.concerne("Peut-on conduire une Yamaha MT07 avec un permis A2 ?")
+    assert any("35 kW" in x[2] and v.re.search(x[0], "quelle est la puissance de la yamaha mt07") for x in v.FICHES)
     g = v._cherche, v._wiki; v._cherche = v._wiki = lambda q: []; v.CACHE.clear()
     try:
-        assert "35 kW" in v.faits("Quelle est la puissance de la CFMOTO 450SR ?")[0][2]
+        assert "35 kW" in v.faits("Quelle est la puissance de la Yamaha MT07 ?")[0][2]
     finally:
         v._cherche, v._wiki = g; v.CACHE.clear()
     assert trains._joli("Geneve", "Genève") == "Genève" and trains._joli("Sion", "SION") == "Sion" and "en chiffres" in brain.system_prompt([], "x")
@@ -2761,9 +2763,9 @@ def test_creations_justes():
         assert "75" not in next((TMP / "Sites").glob("Coach*.html")).read_text(encoding="utf-8")
     finally:
         c._llm, c.ROOT = g
-    n = tools.load_notes; tools.load_notes = lambda: [{"note": "Ses romans : « X »"}, {"note": "Projet Coach Atlas"}, {"note": "Métier : agent de sûreté aux urgences, de nuit. Il est aussi coach de lutte."}]
+    n = tools.load_notes; tools.load_notes = lambda: [{"note": "Ses romans : « X »"}, {"note": "Projet Coach Vega"}, {"note": "Métier : agent de sûreté aux urgences, de nuit. Il est aussi coach de lutte."}]
     try:
-        assert "romans" not in c._faits("page de coach") and "romans" in c._faits("page pour mon livre") and "lutte" in c._faits("page de coach") and "urgences" not in c._faits("page de coach") and "Atlas" not in c._faits("page de coach")
+        assert "romans" not in c._faits("page de coach") and "romans" in c._faits("page pour mon livre") and "lutte" in c._faits("page de coach") and "urgences" not in c._faits("page de coach") and "Vega" not in c._faits("page de coach")
     finally:
         tools.load_notes = n
     tools.load_notes = lambda: [{"note": "Diplômes : SSIAP 1 (janv. 2026), PSC1, licence STAPS"}]
@@ -2774,7 +2776,7 @@ def test_creations_justes():
     assert "[" not in c._ville("à [ville]", "présenter mon activité") and "[ville]" in c._ville("à [ville]", "page pour un fleuriste") and "[" not in c._ville("à [Ville]", "page vitrine d'un coach sportif")
     import trains; g2 = trains._cherche_trains; trains._cherche_trains = lambda a, b, q="": "Aucun train trouvé" if q else "Le plus rapide : 5 h"
     try:
-        assert "Prochains trains :\nLe plus rapide" in trains.train_search("Tours", "Genève", "ce matin")
+        assert "Prochains trains :\nLe plus rapide" in trains.train_search("Dijon", "Genève", "ce matin")
     finally:
         trains._cherche_trains = g2
     wb = openpyxl.Workbook(); ws = wb.active
@@ -2803,18 +2805,18 @@ def test_oublie_tout_sur():
     try:
         mc.DATA = mi.DATA = d; mc.NOMS = d / "noms.json"; mi.DB = d / "m.db"; tools.NOTES = d / "notes.json"; brain.save_history = lambda: None
         learning.ARCHIVE, learning.LESSONS = d / "archive.jsonl", d / "lessons.json"
-        tools.remember("Un proche nommé Otto Blondert"); tools.remember("Il aime la lutte")
+        tools.remember("Un proche nommé Igor Valmont"); tools.remember("Il aime la lutte")
         ech = lambda t, u: j.dumps({"t": t, "user": u, "reply": "Bien.", "actions": []}, ensure_ascii=False)
-        (d / "archive.jsonl").write_text(ech("2026-12-07T10:00", "WhatsApp à Otto Blondert") + "\n" + ech("2026-12-07T11:00", "Programme de lutte") + "\n", encoding="utf-8")
-        mi.sync(); mi.add("2026-12-07T23:59", "Résumé", "- lutte\n- message à Otto Blondert", kind="resume")
-        brain.HISTORY[:] = [{"role": "user", "content": "Appelle Otto Blondert"}, {"role": "user", "content": "Bonjour"}]
+        (d / "archive.jsonl").write_text(ech("2026-12-07T10:00", "WhatsApp à Igor Valmont") + "\n" + ech("2026-12-07T11:00", "Programme de lutte") + "\n", encoding="utf-8")
+        mi.sync(); mi.add("2026-12-07T23:59", "Résumé", "- lutte\n- message à Igor Valmont", kind="resume")
+        brain.HISTORY[:] = [{"role": "user", "content": "Appelle Igor Valmont"}, {"role": "user", "content": "Bonjour"}]
         assert "trop" in instant.answer("Oublie tout sur moto").lower()
-        r = instant.answer("Oublie tout sur Otto Blondert"); assert "effacé" in r, r
-        assert len(tools.load_notes()) == 1 and "Otto" not in (d / "archive.jsonl").read_text(encoding="utf-8") and len(brain.HISTORY) == 1
-        assert not [h for h in mi.search("otto blondert message", 9) if "Otto" in h["user"] + h["reply"]] and mi.search("lutte programme", 9)
+        r = instant.answer("Oublie tout sur Igor Valmont"); assert "effacé" in r, r
+        assert len(tools.load_notes()) == 1 and "Igor" not in (d / "archive.jsonl").read_text(encoding="utf-8") and len(brain.HISTORY) == 1
+        assert not [h for h in mi.search("igor valmont message", 9) if "Igor" in h["user"] + h["reply"]] and mi.search("lutte programme", 9)
         with open(d / "archive.jsonl", "a", encoding="utf-8") as f:
-            f.write(ech("2026-12-08T10:00", "encore Otto Blondert") + "\n")
-        mi.sync(); assert "Otto" not in learning.recall("otto blondert") and (d / "sauvegardes" / "oubli-otto-blondert.json").exists()
+            f.write(ech("2026-12-08T10:00", "encore Igor Valmont") + "\n")
+        mi.sync(); assert "Igor" not in learning.recall("igor valmont") and (d / "sauvegardes" / "oubli-igor-valmont.json").exists()
     finally:
         mc.DATA, mc.NOMS, n, mi.DATA, mi.DB, tools.NOTES, h, brain.save_history, learning.ARCHIVE, learning.LESSONS = g
         mc._noms.update(n); brain.HISTORY[:] = h
@@ -2929,7 +2931,7 @@ def test_ia_lente_ou_en_quota():
         providers.COOL["groq"] = (time.time() + 60, "quota"); assert providers.patience({"id": "gemini"}) == 120
     finally:
         providers.load = vrai; providers.COOL.clear(); providers.COOL.update(cool)
-    st = {"steps": 0, "results": [({"name": "weather_forecast"}, "Tours : pluie")], "messages": [{"role": "user", "content": "Bonjour Jarvis, quoi de neuf ?"}]}
+    st = {"steps": 0, "results": [({"name": "weather_forecast"}, "Dijon : pluie")], "messages": [{"role": "user", "content": "Bonjour Jarvis, quoi de neuf ?"}]}
     assert brain.lisible(st) is None
 
 
@@ -2964,8 +2966,8 @@ def test_livre_phrase_coupee():
 def test_livre():
     """25/12 : un PDF Google Docs sortait un mot par ligne ; « où en est mon livre » ne savait pas lire un manuscrit."""
     import livre, tools, instant
-    colle = "\n \n".join("Obsession Noire Chapitre 1 Rome, la peau La ville sentait le jasmin chaud et la pierre qui refroidit au bord du fleuve".split())
-    assert tools.mots_colles(colle).startswith("Obsession Noire Chapitre 1 Rome") and tools.mots_colles("a b c\nd e f") == "a b c\nd e f"
+    colle = "\n \n".join("Lune Rouge Chapitre 1 Milan, la nuit Le port sentait le sel tiède et la corde qui sèche au bout du quai".split())
+    assert tools.mots_colles(colle).startswith("Lune Rouge Chapitre 1 Milan") and tools.mots_colles("a b c\nd e f") == "a b c\nd e f"
     f = TMP / "Mon Roman Test.txt"
     f.write_text("Titre\nSommaire\nPrologue : avant\nPrologue\nCelui qui attend\nIl attendait.\nChapitre 1\nRome\nLuciano regarde le fleuve.\nChapitre 2 : La rose\nÉlise trouve une rose noire.\nChapitre 4\nFin\nRien.\nÉpilogue\nMarqués\nIls partent.", encoding="utf-8")
     garde = livre._llm, livre.trouver, livre.CACHE
@@ -2999,16 +3001,16 @@ def test_offres_et_fichiers():
     import emploi, tools, instant
     for sujet in ("Quelqu'un a consulté votre profil", "Actualités des entreprises que vous suivez", "Votre candidature a été envoyée"):
         assert emploi.IGNORE.search(sujet), sujet
-    for sujet in ("Agent de sécurité H/F - Tours", "5 nouvelles offres d'emploi : agent de sûreté", "Offres des entreprises que vous suivez : SSIAP", "Invitation à un entretien - agent de sûreté"):
+    for sujet in ("Agent de sécurité H/F - Dijon", "5 nouvelles offres d'emploi : agent de sûreté", "Offres des entreprises que vous suivez : SSIAP", "Invitation à un entretien - agent de sûreté"):
         assert not emploi.IGNORE.search(sujet), sujet
-    assert emploi.IGNORE.search("Des collègues de CHRU de Tours jouent à des jeux de réflexion")
+    assert emploi.IGNORE.search("Des collègues de CHRU de Dijon jouent à des jeux de réflexion")
     assert emploi.autre_metier("Suisse", "IT Manager chez Sigma Suisse") and not emploi.autre_metier("Suisse", "Physical Security Manager chez Cartier")
     assert not emploi.autre_metier("Suisse", "Suggestions d'offres d'emploi")
     d = TMP / "fic"
-    for f in ("venv/cv.py", "site-packages/cv2.py", "recv.txt", "Docs/CV_Aslambek 2026.pdf"):
+    for f in ("venv/cv.py", "site-packages/cv2.py", "recv.txt", "Docs/CV_Camille 2026.pdf"):
         (d / f).parent.mkdir(parents=True, exist_ok=True); (d / f).write_text("x")
     r = tools.find_files("cv", str(d))
-    assert "CV_Aslambek" in r and "recv" not in r and "cv.py" not in r and "cv2" not in r, r
+    assert "CV_Camille" in r and "recv" not in r and "cv.py" not in r and "cv2" not in r, r
     vu, vrai = [], tools.find_files
     tools.find_files = lambda q, **k: vu.append(q) or "1 trouvé"
     try:
@@ -3025,6 +3027,17 @@ def test_finances():
     assert r and r["urgent"] and r["montant"] == 42.10, r
     assert finances.classify("Revolut <no-reply@revolut.com>", "Un grand merci : 2 mois de Premium à nos frais") is None
     assert "finances_status" in brain.DIRECT
+
+
+def test_rien_de_personnel():
+    """29/12 : dépôt public. Nom, ville, véhicules : dans data/perso.json seulement ; sans ce fichier, tout démarre, neutre."""
+    import os, subprocess
+    base = pathlib.Path(__file__).parent.parent
+    code = "import perso,instant,pratique,contrat,entretien,brain,verif;assert perso.COMPLET==contrat.signataire()=='[Prénom et nom]' and perso.DE==\"de l'utilisateur\" and 'pneus' not in pratique.RELU and instant.answer('Quels pneus pour ma moto ?') is None and 'le 15' in instant.answer('Quel est le numéro du centre antipoison ?') and 'enregistré' in pratique.cinema_today();print('ok')"
+    r = subprocess.run([sys.executable, "-c", code], cwd=base, capture_output=True, text=True, encoding="utf-8", env={**os.environ, "JARVIS_PERSO": str(TMP / "absent.json"), "PYTHONIOENCODING": "utf-8"})
+    assert r.stdout.strip().endswith("ok"), r.stderr[-600:]
+    import perso, contrat, pratique
+    assert contrat.signataire() == "Camille Exemple" and perso.DE == "de Camille" and pratique.vehicule("ma clio")[0] == "Clio" and "data/" in (base / ".gitignore").read_text()
 
 
 if __name__ == "__main__":
