@@ -119,10 +119,10 @@ def direct(m):
 
 def carnets():
     """Zone « Mes carnets » de la page Aujourd'hui : les pages déjà ouvertes une fois, avec leur état."""
-    import budget, candidatures, entretien, studio
+    import budget, candidatures, courses, entretien, studio
     e = entretien.bilan().split("\n")[0]
     L = [("Entraînement", NOM, bilan()), ("Candidatures", candidatures.NOM, candidatures.bilan().split("\n")[0 if "Aucune relance" in candidatures.bilan() else -1]),
-         ("Entretien des véhicules", entretien.NOM, "Compteurs et vidanges à noter." if e.startswith("Rien") else e), ("Budget", "Mon-budget.html", "Dépenses fixes et reste à vivre.")]
+         ("Entretien des véhicules", entretien.NOM, "Compteurs et vidanges à noter." if e.startswith("Rien") else e), ("Courses", courses.NOM, "Rien à acheter." if "vide" in courses.bilan() else courses.bilan()), ("Budget", "Mon-budget.html", "Dépenses fixes et reste à vivre.")]
     return [{"nom": n, "page": p, "texte": "Rien de noté pour l'instant." if t.startswith("Aucun") else t} for n, p, t in L if (studio.APPS / p).is_file()]
 
 

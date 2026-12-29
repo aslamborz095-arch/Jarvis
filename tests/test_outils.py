@@ -1992,6 +1992,29 @@ def test_journal():
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
 
 
+def test_courses():
+    import brain, courses as c, instant, server, studio, verif
+    f = c._fichier(); assert f == server._memo("Applis", c.NOM); avant = f.read_bytes() if f.is_file() else None
+    try:
+        f.unlink(missing_ok=True)
+        r = instant.answer("Fais-moi une liste de courses pour la semaine, budget 50 euros"); v = c.lire()
+        assert "Panier de base" in r and v["b"] == 50 and 35 < sum(x["p"] for x in v["l"]) <= 48, r
+        assert "déjà" in instant.answer("Fais-moi une liste de courses pour la semaine, budget 40 euros")
+        f.unlink()
+        r = instant.answer("Ajoute du lait, 2 kg de riz et des œufs à ma liste de courses"); assert r and "lait, riz, œufs" in r and c.lire()["l"][1]["q"] == "2 kg", r
+        assert instant.answer("Ajoute du quinoa à ma liste de courses") is None
+        assert "Quinoa" in str(c.shopping_add([{"name": "quinoa", "quantity": "500 g"}]) and c.lire())
+        assert "- Riz, 2 kg" in instant.answer("Qu'est-ce qu'il y a sur ma liste de courses ?")
+    finally:
+        f.unlink(missing_ok=True)
+        if avant:
+            f.write_bytes(avant)
+    assert not studio.essai(studio.avec_kit(c.PAGE.replace("__C__", json.dumps(c.CAT)).replace("__R__", json.dumps(c.RAYONS))))
+    assert all(n in c.CAT for n in c.PANIER) and "shopping_add" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Mets du quinoa sur la liste de courses"}])]
+    assert "17" in instant.answer("Comment gérer un chien laissé dans une voiture sur le parking de l'hôpital ?")
+    assert "cinq scènes" in verif.memo("Donne-moi le plan d'un chapitre où mon héroïne découvre un mensonge")
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])
