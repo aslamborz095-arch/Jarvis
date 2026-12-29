@@ -3202,13 +3202,14 @@ def test_rien_de_personnel():
 
 
 if __name__ == "__main__":
-    import shutil, traceback
+    import faulthandler, shutil, time, traceback
     ko = 0
     for nom, f in [x for x in globals().items() if x[0].startswith("test_")]:
         try:
-            f(); print("✓", nom)
+            faulthandler.dump_traceback_later(240, exit=True)      # un test figé dit où, au lieu de bloquer l'essai 40 minutes
+            t = time.time(); f(); print("✓", nom, f"({time.time() - t:.0f} s)" if time.time() - t > 8 else "", flush=True)
         except Exception:
             ko += 1; print("✗", nom); traceback.print_exc()
-    shutil.rmtree(TMP, ignore_errors=True)
+    faulthandler.cancel_dump_traceback_later(); shutil.rmtree(TMP, ignore_errors=True)
     print("tout est bon" if not ko else f"{ko} échec(s)")
     sys.exit(bool(ko))
