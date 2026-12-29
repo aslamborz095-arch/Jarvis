@@ -130,6 +130,16 @@ const orbite1 = cercle(2.35, 0.26, 0, 5.2, 0.01), orbite2 = cercle(2.48, 0.18, 1
 const appels = [0, 1, 2].map(() => { const c = cercle(2.72, 0, 0, Math.PI * 2, 0.02); cadran.add(c); return c; }), onde = cercle(2.2, 0, 0, Math.PI * 2, 0.05); cadran.add(onde);
 orbite1.rotation.x = 1.2; orbite2.rotation.y = 1.15; reactor.add(orbite1, orbite2);
 
+// Réflexion : chaque outil utilisé devient un satellite sur sa propre orbite ; la réponse prête, tous retombent dans le cœur
+const sats = [0, 1, 2, 3, 4].map((i) => {
+  const g = new THREE.Group(), s = lueur(0), o = cercle(1, 0, 0, Math.PI * 2, 0.008), q = cercle(1, 0, -0.9, 0.9, 0.03);
+  g.add(s, o, q); g.rotation.set(1.05 + i * 0.5, 0.5 - i * 0.62, 0); reactor.add(g); return { g, s, o, q, r: 0, vu: 0, on: 0, a: i * 2.1, v: 1.5 - i * 0.16 };
+});
+let nSat = 0;
+function outil() { touched = performance.now(); const s = sats[nSat++ % sats.length]; s.on = 1; s.r = s.vu > 0.1 ? s.r : 0.5; }
+// Temps écoulé : un arc fait le tour du cadran en trente secondes
+const attente = cercle(2.98, 0, Math.PI / 2 - Math.PI * 2, Math.PI * 2, 0.035); cadran.add(attente); attente.geometry.setDrawRange(0, 0);
+
 // Poussière lointaine
 const N = LOW ? 260 : 700, pos = new Float32Array(N * 3);
 for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 26; pos[i * 3 + 1] = (Math.random() - 0.5) * 15; pos[i * 3 + 2] = -9 + Math.random() * 11; }
@@ -186,7 +196,7 @@ addEventListener("deviceorientation", (e) => { if (e.gamma != null) { px = Math.
 
 // ---------- Animation ----------
 const tmpCol = new THREE.Color(), HUMEUR = { idle: [0.1, 0.55], listening: [0.075, 0.9], thinking: [0.17, 2.6], speaking: [0.12, 1.3] };
-let last = 0, t0 = performance.now(), touched = performance.now(), avant = "idle", choc = 9, amp = 0.1, vit = 0.55, voix = 0, eclat = 1, fin = 0, humeur = "", tourne = 1, recu = 0;
+let last = 0, t0 = performance.now(), touched = performance.now(), avant = "idle", choc = 9, amp = 0.1, vit = 0.55, voix = 0, eclat = 1, fin = 0, humeur = "", tourne = 1, recu = 0, pense = 0;
 const poids = U.etat.value, but = new THREE.Vector3(), FLASH = { ok: 0x8dffc4, ko: 0xff5148 };
 // Réussite ou échec : bref, puis l'orbe reprend la couleur de son état
 function signal(quoi) {
@@ -201,7 +211,7 @@ function frame(now) {
   if (!window.FX_SLEEP && !(LOW && idle && now - touched > 59000)) watchLag(now - last, goal + 8);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const t = (now - t0) / 1000, st = HUMEUR[FX.state] ? FX.state : "idle", lvl = FX.level || 0, k = Math.min(1, dt * 4);
-  if (st !== avant) { avant = st; choc = -0.4; }        // chaque changement d'état traverse l'orbe de haut en bas
+  if (st !== avant) { if (avant === "thinking") { for (const s of sats) s.on = 0; nSat = 0; } else if (st === "thinking") pense = 0; avant = st; choc = -0.4; }        // chaque changement d'état traverse l'orbe de haut en bas
   if (choc < 4) choc += dt * 3.4;
 
   const flash = now < fin, ko = flash && humeur === "ko" ? (fin - now) / 850 : 0;
@@ -226,6 +236,14 @@ function frame(now) {
   arcs.rotation.z += dt * 0.16 * sp; grad.rotation.z -= dt * 0.02;
   scan.material.opacity += ((st === "thinking" ? 0.9 : 0) - scan.material.opacity) * k; scan.rotation.z -= dt * 3.6;
   appels.forEach((c, i) => { const f = (t * 0.55 + i / 3) % 1; c.scale.setScalar(1.42 - 0.44 * f); c.material.opacity = poids.x * Math.sin(f * Math.PI) * (0.2 + voix * 0.35); });
+  for (const s of sats) {
+    const la = s.on ? 1 : 0; s.vu += (la - s.vu) * Math.min(1, dt * (la ? 4 : 3.2)); if (s.vu < 0.01) { s.g.visible = false; continue; } s.g.visible = true;
+    s.r += ((s.on ? 3.22 : 0.15) - s.r) * Math.min(1, dt * (s.on ? 3 : 5)); if (!CALME) s.a += dt * s.v * (s.on ? 1 : 3);
+    s.s.position.set(Math.cos(s.a) * s.r, Math.sin(s.a) * s.r, 0); s.s.scale.setScalar(0.62); s.s.material.opacity = s.vu; s.o.scale.setScalar(s.r); s.o.material.opacity = s.vu * 0.16; s.q.scale.setScalar(s.r); s.q.rotation.z = s.a; s.q.material.opacity = s.vu * 0.5;
+  }
+  if (st === "thinking") pense += dt; else if (pense > 0 && attente.material.opacity < 0.02) pense = 0;
+  attente.material.opacity += ((st === "thinking" && pense > 1.5 ? 0.75 : 0) - attente.material.opacity) * k;
+  const n = attente.geometry.index.count, part = Math.min(1, pense / 30); attente.geometry.setDrawRange(Math.floor((1 - part) * n / 6) * 6, n);      // se remplit dans le sens des aiguilles
   onde.scale.setScalar(1 + (1 - Math.pow(1 - eclat, 3)) * 1.15); onde.material.opacity = eclat < 1 ? (1 - eclat) * 0.8 : 0;
   const souffle = 1 + 0.05 * Math.sin(t * 1.5) + voix * 0.22;
   recu = Math.max(0, recu - dt * 1.7);
@@ -238,4 +256,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, signal, get level() { return level; } };
+window.FX3D = { place, suivre, signal, outil, get level() { return level; } };

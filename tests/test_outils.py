@@ -3156,6 +3156,24 @@ def test_occasion():
     assert "invente les personnages" in str(verif.memo("Écris une scène de tension entre deux personnages"))
 
 
+def test_mecanique():
+    import mecanique as k, instant, studio, brain
+    g = studio.APPS, studio.vignette, brain._cartes; vus = []
+    studio.APPS, studio.vignette, brain._cartes = TMP / "meca", lambda *a: None, lambda n, r: vus.append(r)
+    try:
+        for q, t in (("Explique-moi comment fonctionne un embrayage", "Embrayage"), ("Comment fonctionne un moteur 4 temps ?", "Moteur"), ("Comment marche un frein à disque ?", "Frein")):
+            r = instant.answer(q); assert r and "animation est ouverte" in r and t in vus[-1], (q, r)
+        assert all("__" not in p.read_text(encoding="utf-8").split("</style>")[-1] for p in (TMP / "meca").glob("*.html")) and "Animations prêtes" in k.mechanism_show("turbo")
+        n = len(vus)
+        for q in ("Comment fonctionne un moteur de recherche ?", "Comment changer mon embrayage ?", "Comment purger les freins ?"):
+            instant.answer(q)
+        assert len(vus) == n
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    for q, m in (("Un patient fait un malaise dans l'ascenseur bloqué, que faire ?", "de force"), ("Comment remplir un constat amiable ?", "Mes observations"), ("Comment gérer un client de coaching qui ne paie pas ?", "mise en demeure"), ("Comment réagir si un collègue agent se fait agresser devant moi ?", "122-5"), ("Comment travailler ma garde en lutte ?", "hanches basses")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
