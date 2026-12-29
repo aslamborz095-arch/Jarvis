@@ -2092,6 +2092,27 @@ def test_clients():
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
 
 
+def test_objectifs_annee():
+    import annee as c, brain, instant, server, studio, verif
+    f = c._fichier(); assert f == server._memo("Applis", c.NOM); avant = f.read_bytes() if f.is_file() else None
+    try:
+        f.unlink(missing_ok=True)
+        assert "Aucun objectif" in instant.answer("Montre-moi mes objectifs 2027")
+        g = [{"title": "Courir 10 km", "deadline": "2099-06-30", "steps": ["Sortir deux fois cette semaine", "Tenir 5 km"]}, {"title": "Lire dix livres", "deadline": "2001-01-01", "steps": []}]
+        r = c.goals_add(g); assert "2 objectifs notés" in r and "Prochaine étape : Sortir deux fois" in r and "2 objectifs notés" in brain.fichier_cree(r), r
+        assert c.lire()[1]["f"] == "" and "Aucun nouvel" in c.goals_add(g)
+    finally:
+        f.unlink(missing_ok=True)
+        if avant:
+            f.write_bytes(avant)
+    assert not studio.essai(studio.avec_kit(c.PAGE))
+    assert "garde les 1 et 3" in verif.memo("Aide-moi à fixer mes objectifs pour 2027") and "Aucun mot anglais" in verif.memo("Écris un SMS à ma copine pour lui proposer un restaurant ce soir")
+    assert "goals_add" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Garde les 1 et 3"}])]
+    assert brain.coupee("Un pneu de moto se change généralement entre 5 000 et 10 000 kilomètres selon votre conduite, ou au maximum après 5 à 10 ans même s'il paraît") and not brain.coupee("Votre rendez-vous est demain")
+    for q, m in (("Une personne fait une crise d'épilepsie dans le hall, je fais quoi ?", "5 minutes"), ("J'ai mal au genou après la lutte, que faire ?", "quatre pas"), ("Combien de temps garder ses pneus de moto ?", "témoin"), ("Combien me reste-t-il de jours de congés ?", "Fiche de paie")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

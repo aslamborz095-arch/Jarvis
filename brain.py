@@ -431,6 +431,7 @@ GROUPS = {
     "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "fiches": (("fiche", "fiches", "flashcard", "memoriser", "apprendre par coeur", "revision", "reviser", "vocabulaire"), lambda n: n == "create_flashcards"),
     "cartes": (("invitation", "carte d'anniversaire", "carte de voeux", "anniversaire", "faire-part", "carte pour", "carte de remerciement"), lambda n: n == "create_card"),
+    "objectifs": (("objectif", "resolution", "but de l'annee", "garde les", "garde le"), lambda n: n in ("goals_page", "goals_add")),
     "clients": (("client", "eleve", "coaching", "paye", "seance avec", "seance faite"), lambda n: n in ("clients_page", "client_log")),
     "ecriture": (("ecrit", "ecriture", "mots", "roman", "chapitre", "manuscrit"), lambda n: n in ("writing_page", "writing_log")),
     "heures": (("heures", "travaille", "poste", "nuit", "garde", "pointage", "horaires"), lambda n: n in ("hours_page", "hours_log")),
@@ -588,7 +589,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -898,7 +899,7 @@ def fichier_cree(out):
     if vu:      # le fichier existe : son vrai titre, sans date ni tirets
         nom = f"{vu['titre']}.{vu['nom'].rsplit('.', 1)[-1]}"
     return (f"C'est fait, monsieur : « {nom} », dans « Fichiers de Jarvis »" + (f", dossier {d.group(1)}" if d and d.group(1) else "") + ("." if vu else ". Dites « ouvre-le » pour le voir.")
-            + (" " + v.group(0) if v else "") + ("\n" + r.group(0) if (r := re.search(r"(?:Retiré, car|\d+ chapitres repris|Manuscrit «|Des chapitres sont) ?.+", out)) else ""))
+            + (" " + v.group(0) if v else "") + ("\n" + r.group(0) if (r := re.search(r"(?:Retiré, car|\d+ chapitres repris|Manuscrit «|Des chapitres sont|\d+ objectifs? noté) ?.+", out)) else ""))
 
 
 def lisible(st):
@@ -1023,6 +1024,8 @@ def coupee(t):
     d = t.split("\n")[-1]
     if re.match(r"\s*(?:\d+[.)]|[-•])\s", d) and re.search(r"\s[b-xz]$", d) and re.search(r"[.!?…]\s*$", t.split("\n")[-2] if "\n" in t else ""):      # « 3. Piégé dans cette r » (29/12)
         return True
+    if "\n" not in t and len(t) > 100 and not re.search(r"[.!?…:]", t) and re.search(r"[a-zà-ÿ]$", t) and t[:1].isupper():      # une seule longue phrase sans point : « … même s'il paraît » (29/12)
+        return True
     if len(t) < 120 or not re.search(r"[.!?…]\s", t) or re.search(r"https?://\S*$", t) or not re.search(r"[A-Za-zÀ-ÿ',]$", t):
         return False
     fin = re.split(r"[.!?…\n]", t)[-1].strip()
@@ -1086,7 +1089,7 @@ def _loop(st):
                 st["messages"].append({"role": "user", "content": "Ta réponse s'est arrêtée au milieu d'une phrase. Redonne-la entière et plus courte, sans commentaire."})
                 continue
             text = re.sub(r"(?s)([.!?…])[^.!?…]*$", r"\1", text.strip())
-            if coupee(text):
+            if coupee(text) and (re.search(r"[.!?…]", text) or len(text) < 100):
                 text = "Ma réponse a été coupée deux fois. Reposez-moi la question dans un instant."
         if text is not None:
             r = st.get("dernier_outil") or ""
