@@ -913,6 +913,8 @@ def fichier_cree(out):
 def lisible(st):
     """Un seul outil dont le résultat est déjà la réponse, question simple : rendu tel quel. Plus vite, et l'IA ne déforme plus les chiffres."""
     nom = st["results"][0][0]["name"]
+    if nom == "name_ideas" and not st.get("sub") and len(st["results"]) == 1 and str(st["results"][0][1]).startswith("Noms"):      # l'IA réduisait le tableau à un seul nom (29/12)
+        return str(st["results"][0][1])
     if not st.get("sub") and len(st["results"]) == 1 and nom in CREE and (not st["steps"] or st["steps"] < 4 and all(x.startswith(nom + " →") or "→ Refusé" in x[:80] for x in st.get("log") or [""])):      # même outil rappelé après un refus : compris
         q = next((m["content"] for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
         if not re.search(r"\b(?:(?:puis|ensuite)(?! (?:il|elle|ils|elles|je|j|on|le|la|les|un|une|l|nous)\b)|envoie|mail|ouvre|montre|imprime|lis)\b", _plain(q)):

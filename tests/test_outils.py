@@ -3115,6 +3115,7 @@ def test_noms():
         assert "au moins un" in noms.name_ideas([]) and noms._adresse("L'Étoile du Nord") == "letoiledunord"
     finally:
         noms._etat = g
+    assert brain.lisible({"steps": 0, "results": [({"name": "name_ideas"}, r)], "messages": [{"role": "user", "content": "Trouve des noms\n[Noms : appelle name_ideas]"}]}) == r
     assert "name_ideas" in verif.memo("Trouve-moi des noms pour ma boutique de planners") and "name_ideas" not in verif.memo("Donne-moi le nom de mon contact")
     assert "DANS la ville" in verif.memo("Combien coûte un déménagement de Dijon à Sion ?") and "jour même" in verif.memo("Quel cadeau pour ma mère ce soir ?")
     assert brain.coupee("1. Vérifiez les pneus.\n2. Contrôlez les freins.\n3. Inspectez la tension de la chaîne de transmission") and not brain.coupee("1. Pain\n2. Lait entier de la ferme\n3. Œufs frais de la semaine")
