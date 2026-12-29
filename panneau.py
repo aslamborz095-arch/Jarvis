@@ -53,17 +53,21 @@ def create_sign(title: str, lines: list = None, kind: str = "consignes", price: 
     q = plain(getattr(creator.CONNU, "q", "") or "") if dit else ""
     t = lambda x, n: re.sub(r"\s+", " ", re.sub(r"\*\*", "", str(x or ""))).strip()[:n]
     genre = "vente" if price or re.search(r"vente|vendre", plain(kind)) else next((g for g in COULEURS if g in plain(kind)), "consignes")
-    titre = re.sub(r"(?i)^(?:à|a) vendre\s*:?\s*", "", t(title, 60)) or "Information"
+    titre = re.sub(r"\s+", " ", re.sub(r"(?i)\b(?:(?:à|a) )?vendre\b\s*:?|\b(?:étiquette|affiche|panneau)(?: de (?:prix|vente))?\b\s*:?" if genre == "vente" else r"^$", "", t(title, 60))).strip(" ,:-")
+    titre = titre or ("" if genre == "vente" else "Information")
     if isinstance(lines, str):
         lines = re.split(r"\n|;", lines)
     ls = [re.sub(r"^\s*(?:\d+[.)]|[-•])\s*", "", t(x, 110)) for x in lines or []]
     ls, retire = [x for x in ls if x], []
     if genre == "vente" and dit:      # kilométrage, contrôle technique, options : jamais devinés
-        import tools
-        su = dit + " " + " ".join(x["note"] for x in tools.load_notes())
+        su = dit      # jamais les notes gardées en mémoire : elles sont privées, l'affiche est publique
         mots = set(re.findall(r"[a-z0-9]{4,}", plain(su)))
         retire = [x for x in ls if "[" not in x and (not _dits(x, su) or not set(re.findall(r"[a-z0-9]{4,}", plain(x))) & mots and re.search(r"[A-Za-z]{4}", x))]
         ls = [x for x in ls if x not in retire]
+    if genre == "vente":
+        if len(titre) < 3 and ls:      # titre oublié : la première ligne nomme l'objet
+            titre = ls.pop(0)
+        ls = [y[:1].upper() + y[1:] for x in ls if (y := re.sub(rf"(?i)^{re.escape(titre)}\s*,?\s*|^(?:année|moteur|carburant)\s*:?\s*(?=\S)", "", x).strip())]
     if genre != "vente" and not ls:
         return "Il faut au moins une ligne de texte."
     if len(ls) > (8 if genre == "vente" else 7):

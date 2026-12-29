@@ -893,7 +893,7 @@ def fichier_cree(out):
 def lisible(st):
     """Un seul outil dont le résultat est déjà la réponse, question simple : rendu tel quel. Plus vite, et l'IA ne déforme plus les chiffres."""
     nom = st["results"][0][0]["name"]
-    if not st.get("sub") and len(st["results"]) == 1 and nom in CREE and (not st["steps"] or st["steps"] < 4 and all(x.startswith(nom + " →") for x in st.get("log") or [""])):      # même outil rappelé après un refus : compris
+    if not st.get("sub") and len(st["results"]) == 1 and nom in CREE and (not st["steps"] or st["steps"] < 4 and all(x.startswith(nom + " →") or "→ Refusé" in x[:80] for x in st.get("log") or [""])):      # même outil rappelé après un refus : compris
         q = next((m["content"] for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
         if not re.search(r"\b(?:(?:puis|ensuite)(?! (?:il|elle|ils|elles|je|j|on|le|la|les|un|une|l|nous)\b)|envoie|mail|ouvre|montre|imprime|lis)\b", _plain(q)):
             return fichier_cree(str(st["results"][0][1]))

@@ -1883,6 +1883,10 @@ def test_panneau_et_trajet():
         r = panneau.create_sign("À vendre : Volkswagen Polo", ["2007", "Essence", "150 000 km", "Contrôle technique ok"], "vente", "1800 euros", "0612345678")
         assert "1 800 €" in vus[0] and "150 000" not in vus[0] and "0612345678" not in vus[0] and "[téléphone]" in vus[0] and "Contrôle technique" not in vus[0] and "150 000 km" in r and "À compléter : téléphone" in r, r
         assert "vw" not in re.sub(r"Volkswagen", "", vus[0]).split("<style>")[1].split("</style>")[0]
+        creator.CONNU.t = creator.CONNU.q = "Fais une étiquette de prix pour vendre un vélo : 90 euros, 2020, bleu"
+        tools.load_notes = lambda: [{"note": "Le frein du vélo couine"}]
+        r = panneau.create_sign("Étiquette de prix", ["Vélo", "Vélo 2020", "Couleur bleu", "Frein couine"], "vente", "90"); h = vus.pop()
+        assert "Vélo</h1>" in h and "<li>2020</li>" in h and "couine" not in h and "90 €" in h, h[-900:]
         creator.CONNU.t = creator.CONNU.q = "Crée une affiche de règles pour la salle d'attente"
         r = panneau.create_sign("Règles de la salle d'attente", ["1. Silence", "2. Pas de tabac"], "consignes"); assert "<b>1</b>" in vus[1] and "1. Silence" not in vus[1]
         assert studio.cartes(r)[0]["titre"] == "Règles de la salle d'attente"
