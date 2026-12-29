@@ -3106,6 +3106,34 @@ def test_publications():
         assert not re.search("La garde reste|noix de beurre|33700", instant.answer(q) or ""), q
 
 
+def test_repas():
+    import repas as r, courses as c, instant, brain, studio, journal
+    g = studio.APPS, studio.vignette, brain._cartes, r._fichier, c._fichier
+    studio.APPS, studio.vignette, brain._cartes, r._fichier, c._fichier = TMP / "repas", lambda *a: None, lambda *a: None, lambda: TMP / "menus.json", lambda: TMP / "courses.json"
+    try:
+        for d in (r.MATIN, r.COLLATION, {k: v[1] for k, v in r.PLATS.items()}):
+            assert all(a in r.ALIM and a in c.CAT for v in d.values() for a in v)
+        assert instant.answer("Qu'est-ce que je mange ce soir ?") is None and "Pas encore" in r.menu_shopping()
+        x = instant.answer("Fais-moi un menu de la semaine pour prendre du muscle"); s = r.lire()["s"]
+        assert "prêt" in x and len(s) == 7 and all(s[i][1] == s[i - 1][3] for i in range(1, 7)) and s[0][1] != s[0][3] and all(100 <= r.proteines(j) <= 190 for j in s), (x, [r.proteines(j) for j in s])
+        assert "ouvert" in instant.answer("Montre-moi mon menu de la semaine") and r.lire()["s"] == s
+        x = instant.answer("Fais-moi un menu pour la semaine sans viande ni poisson, je travaille de nuit"); v = r.lire()
+        assert x and v["nuit"] and not (r.VIANDE | r.POISSON) & {a for j in v["s"] for i, n in enumerate(j) for a in r._ing(i, n)}, x
+        for q in ("Fais-moi un menu de la semaine pour perdre du poids", "Fais-moi un menu de la semaine sans kiwi", "Un menu de la semaine pour ma famille", "Menu de la semaine à 1500 calories"):
+            assert instant.answer(q) is None or "Je ne sais" in instant.answer(q), q
+        assert "exclusions" in r.menu_page(True, ["viande", "poisson", "oeufs", "gluten", "lentilles"]) and "kiwi" in r.menu_page(True, ["kiwi"]) and r.lire() == v
+        x = instant.answer("Mets les ingrédients du menu dans ma liste de courses"); assert "C'est fait" in x and len(c.lire()["l"]) > 8, x
+        assert "minutes" in instant.answer("Qu'est-ce que je mange ce soir ?") and "- Midi" in instant.answer("Qu'est-ce qu'on mange demain ?") and "menu_page" in str(brain.GROUPS["repas"][1]("menu_page") and brain.CREE)
+        assert r._achat("Riz", 1230) == "1,3 kg" and r._achat("Œufs", 330) == "6" and r._achat("Lait", 700) == "1 l" and r._achat("Poulet", 300) == "300 g"
+        assert any(k["nom"] == "Menus" for k in journal.carnets())
+    finally:
+        studio.APPS, studio.vignette, brain._cartes, r._fichier, c._fichier = g
+    for q, k in (("Quelqu'un fait une réaction allergique grave, que faire ?", "stylo d'adrénaline"), ("Que faire si je tombe en panne d'essence à moto ?", "injection"), ("Comment réagir face à quelqu'un qui vole du matériel à l'hôpital ?", "article 73"), ("Comment négocier le prix d'un appartement en Suisse à la location ?", "30 jours"), ("Comment dormir le jour quand il fait chaud ?", "volets")):
+        assert k in (instant.answer(q) or ""), q
+    for q in ("On m'a volé ma moto à l'hôpital, que faire ?", "Qu'est-ce que je fais demain ?", "Où est l'essence la moins chère ?"):
+        assert "article 73" not in (instant.answer(q) or "") and "au menu" not in (instant.answer(q) or "")
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

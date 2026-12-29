@@ -119,10 +119,10 @@ def direct(m):
 
 def carnets():
     """Zone « Mes carnets » de la page Aujourd'hui : les pages déjà ouvertes une fois, avec leur état."""
-    import annee, budget, candidatures, clients, courses, depart, entretien, heures, publications, roman, studio
+    import annee, budget, candidatures, clients, courses, depart, entretien, heures, publications, repas, roman, studio
     e = entretien.bilan().split("\n")[0]
     L = [("Publications", publications.NOM, publications.bilan()), ("Départ en Suisse", depart.NOM, depart.bilan()), ("Objectifs", annee.NOM, annee.bilan().split(" Dites")[0]), ("Heures de travail", heures.NOM, heures.bilan().split(". Dites")[0] + ("." if ". Dites" in heures.bilan() else "")), ("Entraînement", NOM, bilan()), ("Candidatures", candidatures.NOM, candidatures.bilan().split("\n")[0 if "Aucune relance" in candidatures.bilan() else -1]),
-         ("Clients", clients.NOM, clients.bilan().split(" Dites")[0]), ("Écriture", roman.NOM, roman.bilan().split(" Dites")[0]), ("Entretien des véhicules", entretien.NOM, "Compteurs et vidanges à noter." if e.startswith("Rien") else e), ("Courses", courses.NOM, "Rien à acheter." if "vide" in courses.bilan() else courses.bilan()), ("Budget", "Mon-budget.html", "Dépenses fixes et reste à vivre.")]
+         ("Clients", clients.NOM, clients.bilan().split(" Dites")[0]), ("Écriture", roman.NOM, roman.bilan().split(" Dites")[0]), ("Entretien des véhicules", entretien.NOM, "Compteurs et vidanges à noter." if e.startswith("Rien") else e), ("Menus", repas.NOM, repas.bilan()), ("Courses", courses.NOM, "Rien à acheter." if "vide" in courses.bilan() else courses.bilan()), ("Budget", "Mon-budget.html", "Dépenses fixes et reste à vivre.")]
     return [{"nom": n, "page": p, "texte": "Rien de noté pour l'instant." if t.startswith("Aucun") else t} for n, p, t in L if (studio.APPS / p).is_file()]
 
 

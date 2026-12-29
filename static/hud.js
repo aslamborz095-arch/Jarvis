@@ -399,7 +399,7 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
   if (form) form.append("live", "1");
@@ -438,12 +438,24 @@ async function decide(id, approve) {
   try { handle(await api("/api/confirm", { method: "POST", body: JSON.stringify({ id, approve }) })); }
   catch (e) { line("Erreur : " + e.message); window.FX3D?.signal?.("ko"); setState(""); }
 }
+// La question part de la barre et entre dans l'orbe, qui la reçoit : une étincelle et sa traîne
+function envol() {
+  const a = document.querySelector(".barre")?.getBoundingClientRect(), b = $("reactor").getBoundingClientRect();
+  if (!a?.width || document.hidden || !document.body.animate || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const x0 = a.left + a.width * .3, y0 = a.top + a.height / 2, x1 = b.left + b.width / 2, y1 = b.top + b.height / 2, cx = x0 + (x1 - x0) * .1 - 60, cy = y0 + (y1 - y0) * .55;
+  const pos = [...Array(13)].map((_, i) => { const t = i / 12, u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1, t]; });
+  for (let k = 0; k < 10; k++) {
+    const e = document.createElement("i"); e.className = "envol"; document.body.append(e);
+    e.animate(pos.map(([x, y, t]) => ({ transform: `translate(${x}px,${y}px) scale(${(1 - k * .08) * (1 - t * .35)})`, opacity: t > .97 ? 0 : t < .04 ? 0 : 1 - k * .095 })), { duration: 620, delay: k * 13, easing: "cubic-bezier(.45,.05,.35,1)", fill: "both" }).onfinish = () => e.remove();
+  }
+  setTimeout(() => window.FX3D?.signal?.("recu"), 560);
+}
 async function send(text) {
   text = text.trim(); if (!text) return;
   if (CONV && /^(stop|arr[eê]te|merci jarvis|c'est tout|fin de la conversation)\b/i.test(text)) {
     CONV = false; $("btn-talk").classList.remove("on"); typeOut("Très bien, monsieur."); return speak("Très bien, monsieur.");
   }
-  lastAsked = text; line(text, "user"); window.Scene?.fermer(); setState("thinking"); typeOut("…", text);
+  lastAsked = text; line(text, "user"); window.Scene?.fermer(); envol(); setState("thinking"); typeOut("…", text);
   try {
     if (SOLO) return handle(await soloAsk(text));
     const { res, streamed } = await askLive(text);

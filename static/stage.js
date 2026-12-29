@@ -14,7 +14,9 @@
     audio: ["Audio", '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/>'], "3d": ["Objet 3D", '<path d="M12 3l7.8 4.500v9L12 21l-7.8-4.500v-9z"/><path d="M4.2 7.500L12 12l7.8-4.500M12 12v9"/>'], document: ["Document", '<path d="M6.5 3h7.500l4 4v14h-11.500zM14 3v4h4M9.5 12h5M9.5 16h5"/>'] };
   const lien = (c, page) => (page ? "/voir/" : "/api/doc/") + encodeURIComponent(c.dossier) + "/" + encodeURIComponent(c.nom) + (!page && jeton() ? "?t=" + encodeURIComponent(jeton()) : "");
 
+  let part = 0;
   function ouvrir(titre, plein) {
+    clearTimeout(part); document.body.classList.remove("range");
     $("s-titre").textContent = titre; $("s-outils").replaceChildren(); $("s-corps").replaceChildren(); $("s-corps").scrollTop = 0;
     $("stage").classList.toggle("plein", !!plein);
     $("stage").hidden = false; document.body.classList.add("scene");
@@ -23,7 +25,10 @@
   }
   function fermer() {
     if ($("stage").hidden) return;
-    $("stage").hidden = true; $("s-corps").replaceChildren(); document.body.classList.remove("scene"); window.FX3D?.suivre?.();
+    const fin = () => { $("stage").hidden = true; $("s-corps").replaceChildren(); document.body.classList.remove("scene", "range"); window.FX3D?.suivre?.(); };
+    clearTimeout(part);
+    if (CALME || document.hidden) return fin();
+    document.body.classList.add("range"); part = setTimeout(fin, 210);      // la scène se replie dans l'orbe avant qu'il ne reprenne sa place
   }
   const outil = (txt, faire) => { const b = el(typeof faire === "string" ? "a" : "button", "", txt); if (typeof faire === "string") { b.href = faire; b.target = "_blank"; b.rel = "noopener"; } else b.onclick = faire; $("s-outils").append(b); return b; };
 
@@ -47,6 +52,7 @@
     a.href = c.genre === "3d" ? "/atelier" : c.genre === "appli" || c.genre === "site" ? lien(c, true) : lien(c); if (c.genre !== "3d") a.target = "_blank";
     return a;
   }
+  const CALME = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const WALL = () => document.body.classList.contains("wallpaper");
 
   // « **gras** » et « Étiquette : détail » sans jamais interpréter de HTML

@@ -2,6 +2,11 @@
 <title>JARVIS — Atelier holographique</title><link rel="icon" href="/static/icon.svg">
 <script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.js"}}</script>
 <style>
+/* Passage d'un espace à l'autre : l'ancien s'éloigne, le nouveau arrive de l'orbe */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:vt-part .2s ease-in both}::view-transition-new(root){animation:vt-vient .38s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vt-part{to{opacity:0;transform:scale(1.025)}}@keyframes vt-vient{from{opacity:0;transform:scale(.975)}}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}}
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-300-normal.woff2) format("woff2");font-weight:300}
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-400-normal.woff2) format("woff2");font-weight:400}
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-500-normal.woff2) format("woff2");font-weight:500}

@@ -12,3 +12,9 @@ h2,button{letter-spacing:0!important;font-weight:500!important}
 .k{letter-spacing:0!important;text-transform:none!important}.bar i{box-shadow:none!important}
 button,input{border-radius:12px!important}
 .retour-j{display:inline-block;margin:0 0 14px;color:#7d9aa8;text-decoration:none;font-size:14px}.retour-j:hover{color:#e6f4fa}
+
+/* Passage d'un espace à l'autre : l'ancien s'éloigne, le nouveau arrive de l'orbe */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:vt-part .2s ease-in both}::view-transition-new(root){animation:vt-vient .38s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vt-part{to{opacity:0;transform:scale(1.025)}}@keyframes vt-vient{from{opacity:0;transform:scale(.975)}}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}}

@@ -21,3 +21,9 @@ h3{font-weight:500;font-size:17px;line-height:1.35;overflow-wrap:anywhere}.etat{
 summary{cursor:pointer;color:var(--c);font-size:15px;margin-top:8px;list-style:none;width:max-content;border-radius:4px}summary::-webkit-details-marker{display:none}summary::after{content:" +"}details[open]>summary::after{content:" −"}
 ol,ul{padding-left:22px;margin-top:8px;font-size:15px;color:#c4dbe4}li{margin-bottom:7px;overflow-wrap:anywhere}li::marker{color:var(--mute)}li time{color:var(--mute)}.actions{margin-top:12px}
 @media(max-width:820px){body{padding:20px 18px 60px}.cols{grid-template-columns:minmax(0,1fr)}form button{padding:0 18px}}
+
+/* Passage d'un espace à l'autre : l'ancien s'éloigne, le nouveau arrive de l'orbe */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:vt-part .2s ease-in both}::view-transition-new(root){animation:vt-vient .38s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vt-part{to{opacity:0;transform:scale(1.025)}}@keyframes vt-vient{from{opacity:0;transform:scale(.975)}}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none}}

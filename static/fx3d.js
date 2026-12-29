@@ -186,10 +186,12 @@ addEventListener("deviceorientation", (e) => { if (e.gamma != null) { px = Math.
 
 // ---------- Animation ----------
 const tmpCol = new THREE.Color(), HUMEUR = { idle: [0.1, 0.55], listening: [0.075, 0.9], thinking: [0.17, 2.6], speaking: [0.12, 1.3] };
-let last = 0, t0 = performance.now(), touched = performance.now(), avant = "idle", choc = 9, amp = 0.1, vit = 0.55, voix = 0, eclat = 1, fin = 0, humeur = "", tourne = 1;
+let last = 0, t0 = performance.now(), touched = performance.now(), avant = "idle", choc = 9, amp = 0.1, vit = 0.55, voix = 0, eclat = 1, fin = 0, humeur = "", tourne = 1, recu = 0;
 const poids = U.etat.value, but = new THREE.Vector3(), FLASH = { ok: 0x8dffc4, ko: 0xff5148 };
 // Réussite ou échec : bref, puis l'orbe reprend la couleur de son état
-function signal(quoi) { humeur = quoi; fin = performance.now() + (quoi === "ko" ? 850 : 650); touched = performance.now(); if (quoi === "ok" && !CALME) { eclat = 0; choc = -0.4; } }
+function signal(quoi) {
+  if (quoi === "recu") { choc = -0.4; recu = CALME ? 0 : 1; touched = performance.now(); return; }      // une question vient d'entrer
+  humeur = quoi; fin = performance.now() + (quoi === "ko" ? 850 : 650); touched = performance.now(); if (quoi === "ok" && !CALME) { eclat = 0; choc = -0.4; } }
 U.naiss.value = CALME ? 1 : 0;
 for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = performance.now(); }, { passive: true });
 function frame(now) {
@@ -226,7 +228,8 @@ function frame(now) {
   appels.forEach((c, i) => { const f = (t * 0.55 + i / 3) % 1; c.scale.setScalar(1.42 - 0.44 * f); c.material.opacity = poids.x * Math.sin(f * Math.PI) * (0.2 + voix * 0.35); });
   onde.scale.setScalar(1 + (1 - Math.pow(1 - eclat, 3)) * 1.15); onde.material.opacity = eclat < 1 ? (1 - eclat) * 0.8 : 0;
   const souffle = 1 + 0.05 * Math.sin(t * 1.5) + voix * 0.22;
-  coeur.scale.setScalar(1.25 * souffle); halo.scale.setScalar(6.4 * souffle);
+  recu = Math.max(0, recu - dt * 1.7);
+  coeur.scale.setScalar(1.25 * souffle * (1 + recu * 1.1)); halo.scale.setScalar(6.4 * souffle * (1 + recu * .22));
   bloom.strength = (LOW ? 0.55 : 0.65) + voix * 0.3;
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;
 
