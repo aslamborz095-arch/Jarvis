@@ -3106,6 +3106,24 @@ def test_publications():
         assert not re.search("La garde reste|noix de beurre|33700", instant.answer(q) or ""), q
 
 
+def test_noms():
+    import noms, instant, brain, verif
+    g = noms._etat; noms._etat = lambda a, e: "pris" if a == "noctua" or e == "com" and a == "lunaire" else "libre"
+    try:
+        r = noms.name_ideas([{"name": "Noctua", "why": "la chouette"}, {"name": "Lunaire"}, {"name": "Veille & Co", "why": "a|b"}, {"name": "veilleco"}], "votre boutique")
+        L = [x for x in r.split("\n") if x.startswith("| ")][2:]; assert [x.split(" | ")[0] for x in L] == ["| Veille & Co", "| Lunaire", "| Noctua"] and "Mon choix : Veille & Co" in r and "a b" in r, r
+        assert "au moins un" in noms.name_ideas([]) and noms._adresse("L'Étoile du Nord") == "letoiledunord"
+    finally:
+        noms._etat = g
+    assert "name_ideas" in verif.memo("Trouve-moi des noms pour ma boutique de planners") and "name_ideas" not in verif.memo("Donne-moi le nom de mon contact")
+    assert "DANS la ville" in verif.memo("Combien coûte un déménagement de Dijon à Sion ?") and "jour même" in verif.memo("Quel cadeau pour ma mère ce soir ?")
+    assert brain.coupee("1. Vérifiez les pneus.\n2. Contrôlez les freins.\n3. Inspectez la tension de la chaîne de transmission") and not brain.coupee("1. Pain\n2. Lait entier de la ferme\n3. Œufs frais de la semaine")
+    for q, m in (("Comment préparer ma moto pour le contrôle technique ?", "80 points"), ("Que faire si je perds mon portefeuille ?", "0 892 705 705"), ("Comment apprendre l'allemand rapidement pour travailler en Suisse ?", "on travaille en français"), ("Quels aliments manger avant une nuit de travail ?", "avant le poste")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+    for q in ("Comment perdre du poids sans perdre de muscle ?", "Contrôle technique de la voiture, quand ?", "Traduis en allemand : je travaille en Suisse"):
+        assert not re.search("0 892|80 points|on travaille en français", instant.answer(q) or ""), q
+
+
 def test_rien_de_personnel():
     """29/12 : dépôt public. Nom, ville, véhicules : dans data/perso.json seulement ; sans ce fichier, tout démarre, neutre."""
     import os, subprocess

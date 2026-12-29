@@ -433,6 +433,7 @@ GROUPS = {
     "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "fiches": (("fiche", "fiches", "flashcard", "memoriser", "apprendre par coeur", "revision", "reviser", "vocabulaire"), lambda n: n == "create_flashcards"),
     "cartes": (("invitation", "carte d'anniversaire", "carte de voeux", "anniversaire", "faire-part", "carte pour", "carte de remerciement"), lambda n: n == "create_card"),
+    "noms": (("nom pour", "noms pour", "un nom", "des noms", "nom de", "appeler ma", "appeler mon", "baptiser", "d'autres noms"), lambda n: n == "name_ideas"),
     "publications": (("publication", "publier", "calendrier editorial", "plan de contenu", "poster", "posts"), lambda n: n in ("posts_page", "posts_plan")),
     "depart": (("depart", "partir en suisse", "demenag", "arrivee en suisse", "m'installer"), lambda n: n == "departure_page"),
     "choix": (("choisir", "hesite", "decision", "decider", "comparer"), lambda n: n == "create_decision"),
@@ -879,7 +880,7 @@ def _call_model(st):
 
 
 # Résultats qui sont déjà une réponse lisible
-DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
+DIRECT = {"name_ideas", "route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
           "place_search", "train_search", "team_matches", "matchs_du_jour", "book_read", "job_search", "rent_search", "client_log", "writing_log", "hours_log", "shopping_add", "training_log", "maintenance_log", "application_add", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "finances_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status", "factures_list", "listing_generate"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
@@ -1034,6 +1035,9 @@ def coupee(t):
     if "\n" not in t and len(t) > 100 and not re.search(r"[.!?…:]", t) and re.search(r"[a-zà-ÿ]$", t) and t[:1].isupper():      # une seule longue phrase sans point : « … même s'il paraît » (29/12)
         return True
     if "\n" not in t and len(t) < 100 and re.match(r"(?:[A-ZÀ-Ý][a-zà-ÿ]+ez|Faites|Dites)\b", t) and len(t.split()) >= 4 and re.search(r"[a-zà-ÿ]$", t):      # « Faites quelques rotations articulaires » (29/12)
+        return True
+    avant = [x for x in t.split("\n")[:-1] if re.match(r"\s*(?:\d+[.)]|[-•])\s", x)]
+    if len(avant) > 1 and re.match(r"\s*(?:\d+[.)]|[-•])\s", d) and len(d) > 25 and re.search(r"[a-zà-ÿ,]$", d) and all(re.search(r"[.!?…]\s*$", x) for x in avant):      # « 4. Inspectez la tension et la propreté de la chaîne de transmission » (29/12)
         return True
     if len(t) < 120 or not re.search(r"[.!?…]\s", t) or re.search(r"https?://\S*$", t) or not re.search(r"[A-Za-zÀ-ÿ',]$", t):
         return False

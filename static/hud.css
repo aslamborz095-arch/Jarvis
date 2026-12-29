@@ -284,3 +284,5 @@ body.wallpaper .idees,body.listening .idees,body.thinking .idees,body.speaking .
 .moi h3{font:400 17px/1.2 var(--body);color:var(--ink);margin:22px 0 4px}.moi label{display:block;font:400 14px/1.3 var(--body);color:var(--mute);min-width:0}.moi label input{margin:6px 0 0;width:100%}
 .moi .deux{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.moi .v{display:grid;grid-template-columns:minmax(0,2fr) 1fr 1fr auto;gap:12px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line)}
 .moi .v button{padding:0 10px;height:46px;background:none;border:0;border-radius:10px;font:400 14.5px/1 var(--body);color:var(--mute);cursor:pointer}.moi .v button:hover{color:var(--ink);background:rgba(140,205,230,.1)}.moi .v button:focus-visible{outline:2px solid var(--c)}.moi .btns{margin-top:18px}@media(max-width:600px){.moi .v{grid-template-columns:1fr 1fr}.moi .v label:first-child{grid-column:1/3}.moi .v button{grid-column:1/3;justify-self:start;margin-left:-10px;height:40px}}
+
+td.libre{color:#6fe3a8}td.pris{color:var(--mute)}
