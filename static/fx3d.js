@@ -212,8 +212,8 @@ function frame(now) {
   if (U.naiss.value < 1) U.naiss.value = Math.min(1, U.naiss.value + dt * 0.55);
   for (const m of mats) m.color.copy(accent);
   amp += (HUMEUR[st][0] - amp) * k; vit += dt * (HUMEUR[st][1]);
-  const v = st === "speaking" ? 0.3 + 0.7 * Math.abs(Math.sin(t * 5.3) * Math.sin(t * 2.1 + 1)) : st === "listening" ? 0.1 + lvl * 1.3 : 0;
-  voix += (v - voix) * Math.min(1, dt * 12);
+  const v = st === "speaking" ? FX.voix != null ? 0.08 + FX.voix * 1.05 : 0.3 + 0.7 * Math.abs(Math.sin(t * 5.3) * Math.sin(t * 2.1 + 1)) : st === "listening" ? 0.1 + lvl * 1.3 : 0;
+  voix += (v - voix) * Math.min(1, dt * (FX.voix != null ? 22 : 12));
   U.t.value = t % 1000; U.vit.value = vit; U.amp.value = amp; U.voix.value = voix; U.onde.value = choc;
   U.px.value = ratio() * Math.max(0.55, reactor.scale.x) * innerHeight / 900 * (LOW ? 1.25 : 1);
 

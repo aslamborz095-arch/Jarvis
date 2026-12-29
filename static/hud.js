@@ -268,6 +268,43 @@ $("btn-talk").onclick = () => {
 window.jarvisAssist = () => { CONV = true; $("btn-talk").classList.add("on"); if (!rec && !srec) startListen(); };
 function nextTurn() { if (CONV && !rec && !srec) setTimeout(() => CONV && startListen(), 350); }
 
+// ---------- L'orbe bat avec la vraie voix, et la phrase dite s'éclaire ----------
+// Le son n'est jamais détourné : on lit une copie du fichier audio, calée sur l'avancement de la lecture.
+let suivi = 0;
+const CALME = matchMedia("(prefers-reduced-motion:reduce)").matches, nu = (t) => t.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+function finLecture() {
+  clearInterval(suivi); suivi = 0; FX.voix = null; document.body.classList.remove("suit"); window.CSS?.highlights?.delete("dit");
+  document.querySelectorAll("#s-corps .dit").forEach((e) => e.classList.remove("dit"));
+}
+function eclaire(phrase) {
+  const p = phrase.trim(); if (p.length < 6) return;
+  const n = [...$("say").childNodes].findLast((x) => x.nodeType === 3), i = n ? n.data.indexOf(p) : -1;
+  if (i >= 0 && window.Highlight && CSS.highlights) { const r = new Range(); r.setStart(n, i); r.setEnd(n, i + p.length); CSS.highlights.set("dit", new Highlight(r)); document.body.classList.add("suit"); }
+  if ($("stage").hidden) return;
+  const cle = nu(p).slice(0, 26), e = [...document.querySelectorAll("#s-corps li,#s-corps .s-p")].find((x) => nu(x.textContent).includes(cle));
+  if (!e || e.classList.contains("dit")) return;
+  document.querySelectorAll("#s-corps .dit").forEach((x) => x.classList.remove("dit"));
+  e.classList.add("dit"); e.scrollIntoView({ block: "nearest", behavior: CALME ? "auto" : "smooth" });
+}
+function suivreVoix(son, blob, texte) {
+  finLecture(); if (!window.FX) return;
+  const L = []; let c = 0, dite = -1, env = null; for (const [p] of texte.matchAll(/[^.!?\n]+[.!?]*\s*|\n/g)) { L.push([c, p]); c += p.length; }
+  blob.arrayBuffer().then((b) => new OfflineAudioContext(1, 1, 22050).decodeAudioData(b)).then((b) => {      // volume de la voix, 30 fois par seconde
+    const d = b.getChannelData(0), pas = Math.floor(b.sampleRate / 30), e = new Float32Array(Math.ceil(d.length / pas)); let m = 0.01;
+    for (let i = 0; i < e.length; i++) { let s = 0, n = 0; for (let k = i * pas; k < Math.min(d.length, (i + 1) * pas); k += 4) { s += d[k] * d[k]; n++; } e[i] = Math.sqrt(s / (n || 1)); if (e[i] > m) m = e[i]; }
+    for (let i = 0; i < e.length; i++) e[i] = Math.pow(e[i] / m, 0.7); env = e;
+  }).catch(() => {});
+  let tours = 0;
+  suivi = setInterval(() => {
+    if (son.ended || (son.paused && ++tours > 90)) return finLecture();      // 3 s de grâce : la lecture peut tarder à partir
+    if (son.paused) { FX.voix = null; return; }
+    const t = son.currentTime; if (env) FX.voix = env[Math.floor(t * 30)] || 0;
+    if (!(son.duration > 0) || !c) return;
+    const o = (t / son.duration) * c; let i = L.length - 1; while (i > 0 && L[i][0] > o) i--;
+    if (i !== dite && L[i][1].trim().length >= 6) { dite = i; eclaire(L[i][1]); }
+  }, 33);
+}
+
 // ---------- Voix (sortie) : voix neuronale du serveur, secours voix du navigateur ----------
 let player = null;
 function speakBrowser(text) {
@@ -294,9 +331,9 @@ async function speak(text) {
   try {
     const r = await fetch("/api/tts?t=" + encodeURIComponent(text.slice(0, 1500)), { headers: { "X-Jarvis-Token": TOKEN } });
     if (!r.ok) throw 0;
-    player = new Audio(URL.createObjectURL(await r.blob()));
-    player.onplay = () => setState("speaking");
-    player.onended = () => { setState(""); nextTurn(); };
+    const son = await r.blob(); player = new Audio(URL.createObjectURL(son));
+    player.onplay = () => { setState("speaking"); suivreVoix(player, son, text.slice(0, 1500)); };
+    player.onended = () => { finLecture(); setState(""); nextTurn(); };
     await player.play();
   } catch { speakBrowser(text); }
 }
@@ -367,7 +404,7 @@ function sayDone(full) {   // fin du flux : dernière phrase, puis retour à l'�
 }
 async function sayNext() {
   if (live.busy) return;
-  if (!live.q.length) { if (live.done) { live.done = false; setState(""); nextTurn(); } return; }
+  if (!live.q.length) { finLecture(); if (live.done) { live.done = false; setState(""); nextTurn(); } return; }
   live.busy = true; const g = live.gen;
   const text = live.q.shift();
   const next = live.q[0];
@@ -377,7 +414,7 @@ async function sayNext() {
     if (g !== live.gen) return;
     await new Promise((ok) => {
       player = new Audio(URL.createObjectURL(blob));
-      player.onplay = () => setState("speaking");
+      player.onplay = () => { setState("speaking"); suivreVoix(player, blob, text); };
       player.onended = player.onpause = player.onerror = ok;
       player.play().catch(ok);
     });
@@ -399,7 +436,7 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
   if (form) form.append("live", "1");

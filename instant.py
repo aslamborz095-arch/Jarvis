@@ -584,6 +584,17 @@ def _sorties(m):
     return pratique.cinema_semaine()
 
 
+def _sortie_deux(m):
+    """« demain soir » : les musées sont fermés, on ne garde que la ligne du soir (29/12)."""
+    import pratique
+    t = pratique.RELU.get("sortie_deux")
+    s = t and re.search(r"\bsoir\b", m.string) and re.search(r"^- Le soir : (.+)$", t, re.M)
+    if not s:
+        return t
+    L = [x.strip(" .") for x in re.split(r",? ou |, ", s[1]) if x.strip(" .")]
+    return "Sortie à deux, le soir :\n" + "\n".join(f"- {x[0].upper() + x[1:]}." for x in L) + "\nMon choix : le premier s'il y a une date ce soir-là, sinon le dernier. Dites « cinéma ce soir » pour les séances, « météo demain soir » pour le trajet."
+
+
 def _habitants(m):
     import pratique
     v = next(x for x in m.groups() if x)
@@ -1119,7 +1130,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:permis|passerelle|passer)\b)(?=.*\ba2\b)(?=.*\b(?:permis (?:moto )?a|au a|vers (?:le )?a|en a)\b)(?!.*\b(?:suisse|a1|b|tableau|compar\w*|differences?)\b).{10,120}", _relu("passerelle")),
     (r"(?=.*\b(?:moto|§M)\b)(?=.*\b(?:demarr\w*|allum\w*)\b)(?=.*\b(?:froid|hiver|gel|gele)\b)(?!.*\b(?:voiture|acheter)\b).{12,120}", _relu("froid")),
     (r"(?=.*\b(?:renforcer|ameliorer|travailler|muscler|exercices?)\b)(?=.*\b(?:la prise|ma prise|grip|la poigne|ma poigne|avant-bras)\b)(?!.*\b(?:masse|electrique|poids)\b).{12,110}", _relu("prise")),
-    (r"(?=.*\b(?:idees?|que faire|quoi faire|sortir|sorties?|activites?)\b)(?=.*\b(?:§V|couple|copine|deux|amoureux)\b)(?=.*\b(?:§V|week-end|soir|sortie|sortir)\b)(?!.*\b(?:film|cinema|cadeau|repas|recette|restaurant|resto|voyage|paris|suisse|enfants?|plusieurs tours|demi-tours|anniversaire|rupture|dispute)\b).{12,110}", _relu("sortie_deux")),
+    (r"(?=.*\b(?:idees?|que faire|quoi faire|sortir|sorties?|activites?)\b)(?=.*\b(?:§V|couple|copine|deux|amoureux)\b)(?=.*\b(?:§V|week-end|soir|sortie|sortir)\b)(?!.*\b(?:film|cinema|cadeau|repas|recette|restaurant|resto|voyage|paris|suisse|enfants?|plusieurs tours|demi-tours|anniversaire|rupture|dispute)\b).{12,110}", _sortie_deux),
     (r"(?=.*(?:€|\beuros?\b))(?=.*(?:%|pour ?cent))(?=.*\d ?ans?\b)(?=.*\b(?:place\w*|rapporte\w*|interets?|epargne\w*|investi\w*|livret|verse\w*)\b)(?!.*\b(?:pret|credit|emprunt\w*|mensualites?|rembours\w*|loyer|inflation|perds?|frais)\b).{15,130}", _placement),
     (r"(?=.*\b(?:calmer|gerer|apaiser|reagir|faire face|que faire|maitriser)\b)(?=.*\b(?:ivre|alcoolise\w*|saoule?|bourre\w*|sous l'alcool)\b)(?!.*\b(?:conduire|volant|ami|amie|copine|enfant|mere|pere)\b).{15,130}", _relu("ivre")),
     (r"(?=.*\b(?:double jambe|double leg|double jambes|ramassement de jambes|deux jambes)\b)(?=.*\b(?:explique\w*|comment|etapes?|technique|apprendre|faire|enseigner)\b)(?!.*\b(?:programme|seance|contre|contrer|defendre|defense|bloquer|video|muscler|prendre|garde|eviter|subis|encaisse)\b).{12,110}", _relu("double_jambe")),
@@ -1237,6 +1248,10 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?:(?:peux tu |tu peux )?(?:me )?(?:fais|cree|prepare|ouvre|montre|genere|affiche)(?:[ -]moi)? )?(?:un |le |mon )?(?:journal|carnet|suivi) (?:d'|de l'|de |de mes |des )(?:entrainements?|seances?|sport)(?: (?:de (?:lutte|sport|muscu\w*)|pour noter mes seances|personnel))?", lambda m: __import__("journal").direct(m)),
     (r"(?:combien (?:de seances|de temps|d'heures)|(?:j'ai|ai je) fait combien (?:de seances|d'heures))(?: (?:de sport|d'entrainement|ai je fait|j'ai fait|je me suis entraine|me suis je entraine))* cette semaine", lambda m: __import__("journal").bilan()),
     (r"(?=.*\b(?:chiens?|chats?|animal|animaux)\b)(?=.*\b(?:voiture|vehicule)\b)(?=.*\b(?:laisse\w*|enferme\w*|seul|abandonne\w*|coince\w*|parking|chaleur)\b)(?!.*\b(?:voyage|transporter|trajet)\b).{15,140}", _relu("chien_voiture")),
+    (r"(?=.*\b(?:moto|scooter|voiture|vehicule|auto)\b)(?=.*\b(?:occasion|vendeur|avant d'acheter|avant l'achat|avant achat)\b)(?=.*\b(?:questions?|verifier|verifications?|controler|inspecter|inspection|visite\w*|visiter|regarder|checklist|liste|fiche|points?|pieges?)\b)(?!.*\b(?:vendre|vends|assurance|carte grise|credit|louer|suisse|garage|budget|quelle (?:moto|voiture)|contrat)\b).{15,150}", lambda m: __import__("occasion").direct(m.string)),
+    (r"(?=.*\b(?:fatigue|fatigues|somnol\w*|endormir|endors|sommeil|assoupi\w*|dormir)\b)(?=.*\b(?:volant|conduire|conduisant|conduite|voiture|route|autoroute|rouler)\b)(?!.*\b(?:bebe|enfant|chien|camping|dans (?:la|ma|une) voiture|passager)\b).{12,130}", _relu("fatigue_volant")),
+    (r"(?=.*\b(?:crise|attaque)s?\b)(?=.*\b(?:angoisse|panique|anxiete)\b).{10,130}", _relu("crise_angoisse")),
+    (r"(?=.*\b(?:echauffement|echauffer|m'echauffer)\b)(?=.*\b(?:footing|courir|course|jogging|fractionne)\b)(?!.*\b(?:lutte|moto|enfants?)\b).{12,120}", _relu("echauffement_course")),
     (r"(?=.*\b(?:mets|ajoute|rajoute|prepare|fais|remplis)\b)(?=.*\b(?:menus?|repas)\b)(?=.*\b(?:courses?)\b).{12,110}", lambda m: __import__("repas").menu_shopping()),
     (r"(?=.*\b(?:menus?|repas)\b)(?=.*\b(?:semaine|7 jours|sept jours)\b)(?=.*\b(?:fais|cree|prepare|ouvre|montre|genere|affiche|propose|donne|planifie|refais|change|voir|veux|voudrais|menus?)\b)(?!.*\b(?:courses?|prix|coute\w*|budget|euros?|maigri\w*|perdre|perte|regime|minceur|calori\w*|seche|jeune|diabet\w*|cholesterol|allergi\w*|enfants?|famille|personnes|restaurant|cantine|comment|pourquoi|pdf|word|excel|kg|kilos?)\b).{8,140}", lambda m: __import__("repas").direct(m.string)),
     (r"(?:ouvre|montre|affiche)(?:[ -]moi)? (?:mes|les|mon|le) menus?", lambda m: __import__("repas").direct(m.string)),

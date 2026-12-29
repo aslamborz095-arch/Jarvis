@@ -308,3 +308,10 @@ body.range #stage{animation:range .21s ease-in both}body.range #faisceau::before
 @keyframes range{to{opacity:0;clip-path:inset(0 42% 90% 42% round 20px);transform:translateY(-22px)}}
 .envol{position:fixed;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;z-index:6;pointer-events:none;background:radial-gradient(circle,#fff,var(--c) 32%,transparent 70%);will-change:transform,opacity}
 @media(max-width:820px){#faisceau::before{height:84px}}
+
+/* ---------- Lecture suivie : la phrase dite s'éclaire, le reste attend ---------- */
+#say{transition:color .35s}body.speaking.suit #say{color:#7d9cab}::highlight(dit){color:#fff}
+.s-l li,.s-p{transition:color .3s,background .3s}#s-corps .dit{color:#fff;background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 17%,transparent),transparent 78%)}
+#s-corps .s-p.dit{border-radius:8px;box-shadow:-10px 0 0 color-mix(in srgb,var(--accent) 17%,transparent)}
+/* Accueil : les idées se posent l'une après l'autre */
+.idees button{animation:in .5s cubic-bezier(.2,.8,.2,1) both}.idees button:nth-child(2){animation-delay:.09s}.idees button:nth-child(3){animation-delay:.18s}

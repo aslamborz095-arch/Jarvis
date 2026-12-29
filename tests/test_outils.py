@@ -3134,6 +3134,28 @@ def test_repas():
         assert "article 73" not in (instant.answer(q) or "") and "au menu" not in (instant.answer(q) or "")
 
 
+def test_occasion():
+    import occasion as o, instant, studio, brain, journal, pratique, verif, toolbox
+    g = studio.APPS, studio.vignette, brain._cartes, o._fichier, pratique.RELU.get("sortie_deux")
+    studio.APPS, studio.vignette, brain._cartes, o._fichier = TMP / "occasion", lambda *a: None, lambda *a: None, lambda: TMP / "occasion.json"
+    try:
+        r = instant.answer("Quelles questions poser avant d'acheter une moto d'occasion ?"); assert r and "HistoVec" in r and "kit chaîne" in r and not o.lire()["l"], r
+        r = instant.answer("Prépare une fiche pour la visite d'une voiture d'occasion à 3 500 euros"); assert "distribution" in r and (o.lire()["l"][0]["t"], o.lire()["l"][0]["p"]) == ("v", 3500), o.lire()
+        o.visit_page("voiture", None, 3500); assert len(o.lire()["l"]) == 1
+        o.visit_page("moto", "Zeta 700 2019", "4200"); v = o.lire(); assert v["l"][v["k"]]["n"] == "Zeta 700 2019" and len(v["l"]) == 2
+        assert all(x[4] in ("m", "v", "mv") and len(x) == 5 for x in o.POINTS) and all(sum(t in x[4] for x in o.POINTS) > 18 for t in "mv")
+        assert "occasion" not in (instant.answer("Quelle moto d'occasion acheter avec un budget de 3000 euros ?") or "") and any(k["nom"].startswith("Visites") for k in journal.carnets())
+        pratique.RELU["sortie_deux"] = "Sorties :\n- À l'abri : musée.\n- Le soir : concert au club, théâtre, ou film.\nMon choix : musée."
+        import types
+        f = lambda q: instant._sortie_deux(types.SimpleNamespace(string=q)); assert "musée" not in f("une sortie en couple demain soir") and "- Film." in f("une sortie en couple demain soir") and "musée" in f("une sortie en couple ce week-end")
+    finally:
+        studio.APPS, studio.vignette, brain._cartes, o._fichier = g[:4]
+        pratique.RELU.pop("sortie_deux", None) if g[4] is None else pratique.RELU.update(sortie_deux=g[4])
+    for q, k in (("Comment éviter les coups de fatigue en voiture la nuit ?", "Sieste de 15"), ("Comment calmer une crise d'angoisse ?", "Appelez le 15"), ("Donne-moi une séance d'échauffement avant un footing", "10 minutes")):
+        assert k in (instant.answer(q) or ""), q
+    assert "invente les personnages" in str(verif.memo("Écris une scène de tension entre deux personnages"))
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
