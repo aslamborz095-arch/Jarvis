@@ -231,6 +231,12 @@ def creations_api(request: Request, x_jarvis_token: str = Header("")):
     return {"creations": __import__("studio").liste()}
 
 
+@app.get("/api/carnets")
+def carnets_api(request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    return {"carnets": __import__("journal").carnets()}
+
+
 _JOUR = [0.0, ""]
 
 

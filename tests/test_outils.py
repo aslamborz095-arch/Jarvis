@@ -1968,6 +1968,30 @@ def test_entretien_et_accroches():
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
 
 
+def test_journal():
+    import brain, creator, instant, journal as c, server, studio
+    f = c._fichier(); assert f == server._memo("Applis", c.NOM); avant = f.read_bytes() if f.is_file() else None
+    try:
+        f.unlink(missing_ok=True)
+        r = instant.answer("Fais-moi un journal d'entraînement pour noter mes séances"); assert "ouvert" in r and "Aucune séance" in r, r
+        creator.CONNU.t = "J'ai fait du sport"; assert "Refusé" in c.training_log("lutte", 60)
+        creator.CONNU.t = "J'ai fait une heure de lutte, effort 8"
+        r = c.training_log("lutte libre", 60, "", 8, "sprawls"); assert "Séance notée : lutte, 1 h. Cette semaine : 1 séance, 1 h." in r, r
+        assert "déjà notée" in c.training_log("lutte", 60) and "futur" in c.training_log("lutte", 60, "2099-01-01")
+        assert c.training_log("natation", 30) and c.lire()[-1] == {"s": "Autre", "d": str(datetime.date.today()), "m": 30, "e": None, "c": "natation"}
+        assert "2 séances, 1 h 30" in instant.answer("Combien de séances j'ai fait cette semaine ?")
+        assert [x for x in c.carnets() if x["nom"] == "Entraînement" and "2 séances" in x["texte"]]
+    finally:
+        creator.CONNU.t = ""
+        f.unlink(missing_ok=True)
+        if avant:
+            f.write_bytes(avant)
+    assert not studio.essai(studio.avec_kit(c.PAGE.replace("__S__", json.dumps(c.SPORTS))))
+    assert "training_log" in [n[0] for n in brain.select_tools([{"role": "user", "content": "J'ai fait une heure de lutte ce matin"}])]
+    for q, m in (("Un journaliste veut filmer devant les urgences, est-ce que je peux l'en empêcher ?", "voie publique"), ("Quel couple de serrage pour les roues de mon Coupé ?", "90 à 110"), ("Comment répondre à un client de coaching qui annule une heure avant ?", "24 h avant"), ("Quelles questions poser à un propriétaire avant de louer un studio en Suisse ?", "Garantie")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])
