@@ -1,5 +1,5 @@
 """Tests de non-régression, sans IA ni internet : python tests/test_outils.py (rien n'est écrit dans data/)."""
-import datetime, json, pathlib, sys, tempfile, time, types
+import re, datetime, json, pathlib, sys, tempfile, time, types
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 sys.stdout.reconfigure(encoding="utf-8")
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="jarvis-tests-"))
@@ -1872,6 +1872,40 @@ def test_programme_et_heures():
     for q, m in (("J'ai trouvé un sac abandonné devant l'entrée des ambulances, je fais quoi ?", "régulation"), ("Comment corriger ma garde si je me fais toujours prendre en double jambe ?", "Sprawl"), ("Quel jour poster mes vidéos Coach Atlas cette semaine ?", "statistiques"), ("Comment résilier mon assurance auto facilement ?", "à tout moment"), ("Explique-moi la double jambe étape par étape", "Pénétration")):
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
     assert "uniquement ce qu'il a vécu" in verif.memo("Écris un avis Google positif pour mon garage")
+
+
+def test_panneau_et_trajet():
+    import brain, creator, instant, panneau, pratique, routes, studio, tools, visuel
+    vus = []; vrai = visuel.photo; visuel.photo = lambda h, g, png, pdf: (vus.append(h), png.parent.mkdir(parents=True, exist_ok=True), png.write_bytes(b"x"), pdf.write_bytes(b"x"))
+    notes = tools.load_notes; tools.load_notes = lambda: []
+    creator.CONNU.t = creator.CONNU.q = "Fais-moi une étiquette de prix pour vendre ma Polo : 1 800 euros, 2007, essence"
+    try:
+        r = panneau.create_sign("À vendre : Volkswagen Polo", ["2007", "Essence", "150 000 km", "Contrôle technique ok"], "vente", "1800 euros", "0612345678")
+        assert "1 800 €" in vus[0] and "150 000" not in vus[0] and "0612345678" not in vus[0] and "[téléphone]" in vus[0] and "Contrôle technique" not in vus[0] and "150 000 km" in r and "À compléter : téléphone" in r, r
+        assert "vw" not in re.sub(r"Volkswagen", "", vus[0]).split("<style>")[1].split("</style>")[0]
+        creator.CONNU.t = creator.CONNU.q = "Crée une affiche de règles pour la salle d'attente"
+        r = panneau.create_sign("Règles de la salle d'attente", ["1. Silence", "2. Pas de tabac"], "consignes"); assert "<b>1</b>" in vus[1] and "1. Silence" not in vus[1]
+        assert studio.cartes(r)[0]["titre"] == "Règles de la salle d'attente"
+    finally:
+        visuel.photo = vrai; tools.load_notes = notes; creator.CONNU.t = creator.CONNU.q = ""
+    st = lambda q: {"messages": [{"role": "user", "content": "[mardi 29/12/2026 02:45] " + q}]}
+    assert "create_sign" in brain.invented(st("Crée une affiche de règles pour la salle d'attente des urgences"), {"name": "create_visual", "args": {}})
+    assert "create_sign" not in (brain.invented(st("Crée une affiche pour un gala de lutte"), {"name": "create_visual", "args": {}}) or "")
+    assert "évaluation" in brain.invented(st("Quelles sont mes chances d'être embauché en Suisse ?"), {"name": "emploi_status", "args": {}})
+    for q in ("Fais-moi une étiquette de prix pour vendre ma Polo", "Crée une affiche de règles pour la salle d'attente"):
+        assert "create_sign" in [n[0] for n in brain.select_tools([{"role": "user", "content": q}])], q
+    assert brain.coupee("Bonjour, j'espère que tu vas bien. Pour") and not brain.coupee("Bonjour, tout va bien. À demain")
+    a, b = routes.route_plan, pratique.fuel_prices
+    vu = []; routes.route_plan = lambda o, d, m="voiture", *x: vu.append((o, d)) or f"{o} → {d} en voiture : 645 km, environ 6 h 50 (hors trafic).\nPar : A 10"
+    pratique.fuel_prices = lambda *x: "Prix\n- 1,700 € : Leclerc\n- 1,800 € : Total"
+    try:
+        r = instant.answer("Combien me coûterait un trajet Tours Lausanne avec le Coupé, aller-retour ?")
+        assert vu[-1] == ("Tours", "Lausanne") and "1290 km" in r and "230 €" in r and "40 francs" in r, (vu, r)
+        r = instant.answer("Combien coûte un aller-retour à Paris avec la Polo ?"); assert vu[-1][1] == "Paris" and "francs" not in r, (vu, r)
+        r = instant.answer("Combien me coûterait la route jusqu'à Genève avec le Coupé ?"); assert vu[-1][1] == "Geneve" and "645 km" in r, (vu, r)
+    finally:
+        routes.route_plan, pratique.fuel_prices = a, b
+    assert "médecin qui décide" in instant.answer("Un patient alcoolisé veut quitter les urgences avant d'avoir vu le médecin, qu'est-ce que je fais ?")
 
 
 def test_fausse_creation():

@@ -431,6 +431,7 @@ GROUPS = {
     "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "fiches": (("fiche", "fiches", "flashcard", "memoriser", "apprendre par coeur", "revision", "reviser", "vocabulaire"), lambda n: n == "create_flashcards"),
     "cartes": (("invitation", "carte d'anniversaire", "carte de voeux", "anniversaire", "faire-part", "carte pour", "carte de remerciement"), lambda n: n == "create_card"),
+    "panneau": (("panneau", "pancarte", "affiche", "affichette", "ecriteau", "etiquette", "a vendre", "consignes", "reglement"), lambda n: n == "create_sign"),
     "programme": (("programme", "semaines", "revision", "reviser", "planning de", "plan de", "progression"), lambda n: n == "create_program"),
     "budget_page": (("budget", "depenses fixes", "reste a vivre", "charges fixes"), lambda n: n == "create_budget"),
     "papiers": (("rapport", "incident", "recu", "main courante", "compte rendu", "etiquette"), lambda n: n in ("create_label", "create_incident_report", "create_receipt")),
@@ -502,6 +503,13 @@ CALLS = {"phone_dial": "number", "phone_sms": "number", "call_phone": "target", 
 def invented(st, c):
     """Numéro ou adresse mail que personne n'a donné (ni l'utilisateur, ni un contact, ni un résultat d'outil) → message de refus.
     Vu au banc d'essai : « appelle maman » → le modèle local composait 06 12 34 56 78."""
+    if c["name"] in ("create_visual", "generate_image", "web_search", "create_document", "create_label", "emploi_status", "job_search", "price_compare"):
+        import panneau
+        q = re.sub(r"^\s*\[[^\]]*\]\s*", "", next((_plain(m["content"]) for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")).split("\n[")[0]
+        if c["name"] in ("emploi_status", "job_search") and re.search(r"\bchances?\b", q):
+            return "Refusé : l'utilisateur demande une évaluation, pas des annonces. Réponds directement avec ce que tu sais de son parcours."
+        if c["name"] not in ("emploi_status", "job_search") and panneau.PANNEAU.match(q) and re.match(r"(?:(?:peux tu|tu peux) )?(?:me )?(?:fais|cree|prepare|fabrique|genere|dessine|imprime)", q):
+            return "Refusé : utilise create_sign (consignes ou vente), avec ce que l'utilisateur a donné."
     if c["name"] == "facture_create" and isinstance(c.get("args"), dict) and not c["args"].get("from_quote"):      # un prix deviné sur une facture : jamais
         import billing
         dit = re.sub(r"[\s\u202f\xa0]", "", " ".join(str(m.get("content") or "") for m in st["messages"] if m.get("role") == "user")).replace(",", ".")
@@ -569,7 +577,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -997,7 +1005,7 @@ ECHEC = re.compile(r"Jour non compris|Horaires de train indisponibles|Aucun trai
 def coupee(t):
     """Réponse longue qui finit sans ponctuation, sur un mot ordinaire."""
     t = (t or "").strip()
-    if len(t) < 40 and re.search(r"(?i)(?:^|[\s'’])(?:pour|le|la|les|un|une|des|du|de|en|dans|avec|sur|si|vous|je|il|elle|ce|cette|votre|vos|à|au|aux|et|ou|que|qui|selon)$", t):      # « Pour » pour toute réponse (28/12)
+    if not re.search(r"https?://\S*$", t) and re.search(r"(?i)(?:^|[\s'’])(?:pour|le|la|les|un|une|des|du|de|en|dans|avec|sur|si|vous|je|il|elle|ce|cette|votre|vos|à|au|aux|et|ou|que|qui|selon)$", t):      # « Pour » pour toute réponse (28/12)
         return True
     if len(t) > 60 and (t.rfind("[") > t.rfind("]") or t.rfind("«") > t.rfind("»")) and not re.search(r"[.!?…]$", t):      # « contactez [indiquer la marche à suivre ou le contact » (28/12)
         return True
@@ -1064,7 +1072,7 @@ def _loop(st):
                 st["messages"].append({"role": "user", "content": "Ta réponse s'est arrêtée au milieu d'une phrase. Redonne-la entière et plus courte, sans commentaire."})
                 continue
             text = re.sub(r"(?s)([.!?…])[^.!?…]*$", r"\1", text.strip())
-            if len(text) < 40 and coupee(text):
+            if coupee(text):
                 text = "Ma réponse a été coupée deux fois. Reposez-moi la question dans un instant."
         if text is not None:
             r = st.get("dernier_outil") or ""

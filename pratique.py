@@ -72,6 +72,30 @@ def plein(q):
             + f"\nAutonomie : autour de {round(l / conso * 100, -1):.0f} km en usage mixte.\nStation la moins chère : {r.splitlines()[1].split(' : ', 1)[1].split(' (')[0]}.")
 
 
+def cout_trajet(q):
+    """« Combien coûte un aller-retour Tours Lausanne avec le Coupé ? » : distance réelle × consommation × prix du jour (l'IA citait la SNCF, 29/12)."""
+    import proactive, routes
+    from toolbox import plain as _plain
+    k = "polo" if "polo" in q else "moto" if re.search(r"\b(?:moto|450|cfmoto)", q) else "coupe" if re.search(r"\b(?:coupe|hyundai)", q) else ""
+    m = re.search(r"\b(?:trajet|aller[ -]retour|aller|route|voyage|deplacement)\b[ :]*(?:(?:en|avec) [a-z0-9 ]{2,20}? )?(?:de |d'|entre |depuis )?(?:(?P<a>[a-z][a-z'-]{2,}(?:[ -](?:sur|en|le|la|les|saint|de)[ -][a-z-]+)?)(?: a | et |[ -]+|, ?))??(?:a |au |pour |vers |jusqu'a )?(?P<b>[a-z][a-z'-]{2,}(?:[ -](?:sur|en|les)[ -][a-z-]+)?)(?=,| avec| en |[ -]aller| a moto|$)", re.sub(r"\s*[?!.]+$", "", q))
+    if not k or not m or m["b"] in ("retour", "coupe", "moto", "polo", "voiture"):
+        return None
+    r = routes.route_plan((m["a"] or proactive.CITY).title(), m["b"].title(), "voiture")
+    d = re.search(r"^(.+?) → (.+?) en .*?: (\d+) km, environ ([^(\n]+)", r)
+    p = [float(x.replace(",", ".")) for x in re.findall(r"- (\d,\d{3}) €", fuel_prices("e10"))]
+    if not d or not p:
+        return None
+    nom, res, conso = RESERVOIR[k]
+    ar = bool(re.search(r"aller[ -]retour|\ba/?r\b", q))
+    km = int(d[3]) * (2 if ar else 1)
+    l = km * conso / 100
+    suisse = re.search(r"\b(?:lausanne|geneve|sion|montreux|vevey|yverdon|fribourg|neuchatel|berne|bern|zurich|bale|basel|nyon|martigny|suisse)\b", _plain(d[2]) + " " + m["b"])
+    v = lambda x, n=0: f"{x:.{n}f}".replace(".", ",")
+    return (f"{d[1]} → {d[2]}{', aller-retour' if ar else ''} avec votre {nom} : environ {v(l * p[0])} € d'essence.\nCalcul : {km} km × {v(conso, 1)} l aux 100 = {v(l)} litres, à {v(p[0], 3)} € le litre (SP95-E10 relevé autour de vous). {-(-int(l) // res)} plein{'s' if l > res else ''} environ."
+            f"\nDurée : {d[4].strip()}{' par trajet' if ar else ''}, hors trafic et pauses.\nEn plus : les péages français, non comptés ici."
+            + ("\nSuisse : vignette autoroutière obligatoire, 40 francs, valable pour l'année ; aucune vignette d'une journée. Sans autoroute suisse, pas de vignette." if suisse else ""))
+
+
 # ---------- Cinéma ----------
 def lire_allocine(page, jour):
     """{film: [(heure, version)]} pour ce jour seulement : la page mêle les séances des jours suivants."""
@@ -404,6 +428,9 @@ RELU = {
                       "Puis tournez vers son côté et passez derrière : deux points pour vous.\n\nIl tient déjà les jambes : écartez les pieds, une main sur la tête, l'autre passe sous son aisselle, tournez les hanches.\n\nTravail : 5 fois 1 minute de sprawls au signal, puis 5 rounds de 2 minutes où il n'attaque qu'en double jambe. Deux fois par semaine, un mois.",
     "resilier_auto": "Résilier une assurance auto ou moto :\n\nContrat de plus d'un an : à tout moment, sans motif ni frais.\n1. Choisissez le nouveau contrat, sans rien annuler vous-même.\n2. Demandez votre relevé d'information (bonus, sinistres) à l'assureur actuel.\n3. Signez : le nouvel assureur résilie l'ancien à votre place. Fin un mois après la demande, sans jour non couvert.\n4. Le trop-payé est remboursé sous 30 jours.\n\nMoins d'un an : à l'échéance (préavis de 2 mois), ou en cas de vente, de déménagement ou de changement de situation.\n"
                      "Vente : prévenez l'assureur, le contrat s'arrête le lendemain à minuit ; vous résiliez ensuite.\n\nNe restez jamais sans assurance, même pour un véhicule garé. Un service payant de résiliation ne sert à rien.\nSource : loi Hamon, article L113-15-2 du Code des assurances.",
+    "patient_ivre_part": "Patient alcoolisé qui veut partir : c'est le médecin qui décide, pas vous.\n1. Prévenez tout de suite l'infirmier d'accueil et le médecin. Dites ce que vous voyez : il titube, il répond ou non, il a des clés de voiture.\n2. Gagnez du temps, sans le toucher : restez sur le côté, voix calme, « Le médecin arrive, asseyez-vous deux minutes. » Proposez d'appeler un proche.\n"
+                         "3. Le médecin juge s'il est lucide.\n- Lucide : il peut sortir. Le soignant l'informe des risques et lui fait signer le refus ; s'il ne signe pas, deux membres du personnel l'attestent.\n- Pas lucide, ou danger pour lui ou pour les autres : l'équipe médicale peut le retenir, le temps nécessaire. Vous aidez sur sa demande, de façon proportionnée.\n"
+                         "4. Danger immédiat avant l'arrivée du médecin (il va vers la route, il frappe) : protégez, appelez du renfort, puis la police au 17.\n5. Il prend le volant : 17 aussitôt, avec la plaque et la direction.\n6. Il est parti sans rien dire : signalez-le au soignant et au cadre de garde, avec l'heure, la tenue, la direction.\n\nNotez les heures et le nom de celui qui a décidé.\nSource : ministère de la Santé, fiche 14 de l'Observatoire des violences.",
     "fc_max": "Fréquence cardiaque maximale :\n- Estimation la plus fiable : 208 − (0,7 × âge). À 26 ans : 190 battements par minute environ.\n- Ancienne formule, 220 − âge : 194 au même âge. L'écart réel peut dépasser 10 battements dans les deux sens.\n\n"
               "La mesurer, en bonne santé, bien reposé, jamais seul :\n1. 15 minutes d'échauffement.\n2. Trois montées de 2 minutes, de plus en plus vite, retour en trottinant.\n3. La dernière à fond. La valeur la plus haute de la ceinture cardiaque est votre maximum.\n\n"
               "Zones utiles : endurance 65 à 75 %, seuil 85 à 90 %, rounds de lutte 90 % et plus.\nDouleur dans la poitrine, malaise ou problème cardiaque connu : pas de test, voyez un médecin.",

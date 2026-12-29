@@ -211,6 +211,8 @@ def create_visual(title: str, brief: str, kind: str = "affiche"):
         return "Visuel impossible : ni Edge ni Chrome n'a pu le photographier."
     SOURCES.mkdir(parents=True, exist_ok=True)
     (SOURCES / f"{nom}.{g}.html").write_text(html, encoding="utf-8")
+    studio.APERCUS.mkdir(parents=True, exist_ok=True)
+    (studio.APERCUS / f"{nom}.titre").write_text(title.strip()[:80], encoding="utf-8")      # accents gardés à l'écran
     vides = sorted({x.lower() for x in re.findall(r"\[([A-Za-zÀ-ÿ' -]{3,40})\]", re.sub(r"(?is)<style.*?</style>", "", html))})[:8]
     return f"Visuel créé : {png}" + (f"\nPour imprimer : {pdf}" if pdf.is_file() else "") + ("\nCorrigé après contrôle." if corrige else "") + (f"\nÀ compléter : {', '.join(vides)}." if vides else "")
 
