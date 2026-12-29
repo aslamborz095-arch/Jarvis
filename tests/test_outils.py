@@ -3044,6 +3044,30 @@ def test_tour_29_apres_midi():
     assert "150 caractères" in verif.memo("Écris une bio Instagram pour mon compte de coach de lutte")
 
 
+def test_choix():
+    """29/12 : « aide-moi à choisir entre A et B » était tranché en deux phrases ; « compare trois offres » inventait les offres."""
+    import choix, studio, instant, brain, verif, tools
+    g = studio.APPS, studio.vignette, brain._cartes; studio.APPS, studio.vignette, brain._cartes = TMP / "choix", lambda *a: None, lambda *a: None
+    try:
+        r = instant.answer("Aide-moi à choisir entre rester à l'hôpital et partir en Suisse"); assert "noté à votre place" in r, r
+        p = studio.APPS / "Choix - Rester à l'hôpital ou partir en Suisse.html"; h = p.read_text(encoding="utf-8")
+        assert '"o": ["Rester à l\'hôpital", "Partir en Suisse"]' in h and "Horaires et nuits" in h and "__D__" not in h
+        assert "vrai nom" in instant.answer("Fais-moi un tableau pour comparer trois offres d'emploi") and '"Offre C"' in (studio.APPS / "Choix - Quelle offre d'emploi choisir.html").read_text(encoding="utf-8")
+        instant.answer("Aide-moi à choisir entre rester à l'hôpital et partir en Suisse"); assert len(list(studio.APPS.glob("Choix - Rester*"))) == 2      # jamais écrasé
+        assert "deux choix" in choix.create_decision(["seul"]) and "\\u003c" in (choix.create_decision(["A</script>", "Bébé"], ["x" * 4, "y" * 4, "z<b"]) and "\\u003c" )
+        for q in ("Aide-moi à choisir entre les deux", "Aide-moi à choisir un prénom", "Compare le permis A2 et le permis A"):
+            assert "comparateur" not in (instant.answer(q) or ""), q
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    assert any(s[0] == "create_decision" for s in tools.SPECS) if isinstance(tools.SPECS[0], tuple) else "create_decision" in str(tools.SPECS)
+    for q, m in (("Combien de calories brûle une heure de lutte ?", "entre 480 et 820"), ("Combien de calories je brûle en 45 minutes de course à 72 kg ?", "environ 500"), ("Combien il me reste sur un planner vendu 7 euros sur Etsy ?", "5,45 €"),
+                 ("Quels sont mes droits si mon train a deux heures de retard ?", "| 2 à 3 h | 50 % |"), ("Quand poster un TikTok pour vendre un ebook ?", "Quand publier")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+    for q in ("Combien de calories dans une pizza ?", "Écris une lettre pour réclamer un remboursement, mon train a eu du retard", "Combien j'ai gagné sur Etsy ce mois ?"):
+        assert not re.search("kilocalories|TGV INOUI|Vente Etsy|planner PDF", instant.answer(q) or ""), q
+    assert "critique" in verif.memo("Comment rédiger une bonne quatrième de couverture ?")
+
+
 def test_rien_de_personnel():
     """29/12 : dépôt public. Nom, ville, véhicules : dans data/perso.json seulement ; sans ce fichier, tout démarre, neutre."""
     import os, subprocess

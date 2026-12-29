@@ -44,6 +44,9 @@ def digits(s):
     return s
 
 
+SOURCE = __import__("threading").local()      # la phrase telle qu'écrite, accents compris
+
+
 def _norm(s):
     s = re.sub(r"^\s*\[[^\]]*\]\s*", "", s)
     s = toolbox.plain(s).replace(" pour cent", "%")
@@ -470,6 +473,43 @@ def _charge(q):
             "Calcul : capacité en Ah ÷ ampères du chargeur, plus 20 % de pertes. La capacité est écrite sur la batterie.\n"
             "Chargeur automatique : il s'arrête seul, laissez-le finir. Chargeur simple : débranchez au bout du temps. Endroit aéré, contact coupé. Batterie qui chauffe ou gonfle : arrêtez tout.\n"
             "Elle se revide en deux jours : la batterie est morte, ou quelque chose consomme moto arrêtée.".replace("moto arrêtée", "moto arrêtée" if moto else "voiture arrêtée"))
+
+
+MET = (("lutte|grappling", "lutte", 6, 10.3), ("judo|jujitsu|jjb", "judo", 10.3, 11.3), ("sac de frappe|sac de boxe|frappe au sac", "sac de frappe", 7, 10.8), ("boxe|sparring|mma", "boxe avec partenaire", 7.8, 9.3),
+       ("course|courir|footing|jogging", "course à 10 km/h", 9.3, 9.3))      # pacompendium.com, 2024, relu le 29/12/2026
+
+
+def _calories(m):
+    """MET × poids × durée ; l'IA cherchait 36 s et citait des sites de rameur."""
+    q = m.group(0)
+    s = next((x for x in MET if re.search(rf"\b(?:{x[0]})\b", q)), None)
+    if not s:
+        return None
+    p = re.search(r"\b(\d{2,3}) ?(?:kg|kilos?)\b", q)
+    kg = int(p[1]) if p else 80
+    d = re.search(r"\b(\d{1,3}) ?(?:min|minutes?|mn)\b", q)
+    h = re.search(r"\b(\d|une|deux|trois) ?(?:h|heures?)\b(?: (?:et )?(demie|\d{2}))?", q)
+    t = {"une": 1, "deux": 2, "trois": 3}.get(h[1]) or int(h[1]) if h else 0
+    t = t + (0.5 if h[2] == "demie" else int(h[2]) / 60) if h and h[2] else t
+    t = t or (int(d[1]) / 60 if d else 0.5 if "demi" in q else 1)
+    a, b = (int(round(x * kg * t, -1)) for x in s[2:])
+    mn = round(t * 60)
+    return (f"{s[1].capitalize()}, {mn} minutes à {kg} kg : " + (f"entre {a} et {b} kilocalories" if a != b else f"environ {a} kilocalories") + ".\n"
+            + ("Le bas compte la technique et les pauses, le haut un effort presque continu.\n" if a != b else "") + ("" if p else "Donnez-moi votre poids pour affiner.\n") + "Une montre peut s'en écarter nettement.\nSource : https://pacompendium.com/sports/")
+
+
+def _etsy(m):
+    """Ce qui reste d'une vente Etsy en France, frais de novembre 2026."""
+    x = re.search(r"\b(\d{1,3}(?:[.,]\d{1,2})?) ?(?:€|euros?)", m.group(0))
+    f = lambda v: f"{v:.2f}".replace(".", ",") + " €"
+    reste = lambda p: p - (p * .1164 + .48) * 1.2
+    prix = [float(x[1].replace(",", "."))] if x else [4, 7, 12]
+    if min(prix) < 1:
+        return None
+    return ("Prix d'un planner PDF sur Etsy :\n" if not x else f"Vente Etsy à {f(prix[0])} :\n") + "\n".join(f"- Vendu {f(p)} : il reste {f(reste(p))}." for p in prix) + (
+        "\n\nCompté par vente, en France : commission 6,5 %, paiement 4 % + 0,30 €, frais réglementaires 1,14 %, annonce 0,20 dollar, et la TVA de 20 % sur ces frais. Retirez encore vos cotisations et l'impôt."
+        + ("" if x else "\n\nPour choisir :\n1. Regardez dix planners semblables et bien vendus : placez-vous au milieu.\n2. Sous 4 €, les frais mangent plus d'un quart du prix.\n3. Un lot de trois se vend plus cher que trois pages seules, sans travail en plus.\n4. Changez un seul prix à la fois, pendant un mois.")
+        + "\nPublicité externe d'Etsy : 12 à 15 % en plus sur les ventes qu'elle amène.\nSource : https://help.etsy.com/hc/fr/articles/115014483627-Frais-et-taxes-de-vente-sur-Etsy")
 
 
 def _moi(m):
@@ -1078,6 +1118,11 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:se battent|se frappent|bagarre|se tapent|en viennent aux mains|rixe)\b)(?=.*\b(?:patients?|visiteurs?|personnes|hommes|salle d'attente|urgences|familles?|hopital)\b)(?!.*\b(?:rapport|compte rendu|rediger|schema|main courante|roman|scene|video)\b).{15,130}", _relu("bagarre")),
     (r"(?=.*\b(?:disput\w*|se battent|bagarre|altercation|s'insultent|s'engueulent)\b)(?=.*\b(?:patients?|visiteurs?|personnes|salle d'attente|urgences|familles?)\b)(?!.*\b(?:rapport|compte rendu|rediger|schema|main courante|roman|scene|video)\b).{15,130}", _relu("dispute")),
     (r"(?=.*\b(?:patients?|visiteurs?|personne|quelqu'un|famille)\b)(?=.*\b(?:ne (?:comprend|parle|comprennent|parlent) pas|barriere de la langue|parle pas)\b)(?=.*\b(?:francais|langue)\b)(?!.*\b(?:roman|scene|video)\b).{15,130}", _relu("langue")),
+    (r"(?:(?:aide|aidez)[ -]moi a (?:choisir|decider|trancher)|j'hesite|je n'arrive pas a (?:choisir|decider|trancher)|je dois choisir) entre .{6,130}", lambda m: __import__("choix").direct(m)),
+    (r"(?:(?:fais|cree|prepare|donne)(?:[ -]moi)? )?(?:un |le )?(?:tableau|comparateur|comparatif|aide[ -]moi)? ?(?:pour |a |de )?(?:comparer?|choisir entre) (?:mes |ces |les |des )?(?:deux |trois |quatre |[234] )?(?:offres?(?: d'emploi)?|appartements|voitures|motos|studios|telephones|projets)", lambda m: __import__("choix").direct(m)),
+    (r"(?=.*\bcalories?\b|.*\bkcal\b)(?=.*\b(?:brule\w*|depens\w*|perd\w*|combien)\b)(?=.*\b(?:lutte|grappling|judo|jujitsu|jjb|sac de (?:frappe|boxe)|boxe|sparring|mma|course|courir|footing|jogging)\b)(?!.*\b(?:mange\w*|manger|repas|par jour|semaine|programme)\b).{12,120}", _calories),
+    (r"(?=.*\betsy\b)(?=.*\b(?:prix|reste\w*|gagne\w*|frais|commission|vendu|touche\w*)\b)(?=.*\b(?:calcul\w*|combien|fixer|choisir|quel|quels)\b)(?!.*\b(?:pub|publicite|ads|shopify|abonnement|cette semaine|ce mois|aujourd'hui|j'ai)\b).{12,130}", _etsy),
+    (r"(?=.*\btrain\b|.*\btgv\b)(?=.*\bretard\b)(?=.*\b(?:droits?|rembours\w*|indemni\w*|compensation|reclam\w*)\b)(?!.*\b(?:lettre|mail|courrier|suisse|cff)\b).{12,130}", _relu("retard_train")),
     (r"(?=.*\b(?:piqu\w*|coup\w*|blesse\w*)\b)(?=.*\b(?:aiguille|seringue|scalpel)s?\b)(?!.*\b(?:tatou\w*|couture|acupuncture|roman|scene|chat|peur)\b).{12,130}", _relu("aiguille")),
     (r"(?=.*\b(?:patient|patiente|personne|quelqu'un|homme|femme|visiteur)\b)(?=.*\b(?:sauter|se jeter|saute|defenestrer)\b)(?=.*\b(?:fenetre|toit|pont|etage|parapet|balcon|vide)\b)(?!.*\b(?:roman|scene|chapitre|film|livre|histoire)\b).{15,150}", _relu("menace_sauter")),
     (r"(?=.*\b(?:conduire|rouler|valable|echanger?|permis)\b)(?=.*\bsuisse\b)(?=.*\bpermis (?:de conduire )?(?:francais|b)\b)(?!.*\b(?:travail\w*|sejour|frontalier|importer|formulaire|difference|compare\w*|permis l|permis g|et (?:un |le )?permis)\b).{15,130}", _relu("conduire_suisse")),
@@ -1307,6 +1352,7 @@ def answer(message):
 
 
 def _seul(message):
+    SOURCE.t = re.sub(r"^\s*\[[^\]]*\]\s*", "", message)
     m0 = _norm(message)
     parts = re.split(r" (?:et|puis|et puis|ensuite) ", re.sub("^" + PRE, "", m0))
     if len(parts) in (2, 3):   # « baisse la luminosité à 30 et verrouille le PC » : seulement si CHAQUE ordre est un réglage reconnu
