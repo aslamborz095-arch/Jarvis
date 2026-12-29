@@ -46,6 +46,7 @@ def create_incident_report(type_incident: str = "", date: str = "", heure: str =
     t = lambda x, n=400: _heures(re.sub(r"\s+", " ", str(x or "")).strip())[:n]
     l = lambda x: [t(y) for y in ([x] if isinstance(x, str) else x or []) if t(y)][:12]
     type_incident = re.sub(r"(?i)\s*\b(?:agressi(?:f|ve)|violente?|ivre|alcoolisée?|dangereu(?:x|se)|menaçante?)\b", "", str(type_incident or "")).strip()      # un jugement n'est pas un fait
+    import creator
     from toolbox import plain
     heure = re.sub(r"^(\d{1,2}):(\d\d)$", r"\1 h \2", str(heure or "").strip())
     import creator
@@ -55,7 +56,15 @@ def create_incident_report(type_incident: str = "", date: str = "", heure: str =
         j = re.search(r"\ble (\d{1,2})(?:er)? (" + "|".join(plain(x) for x in MOIS) + r")\b", q)
         date = (f"{j[1]} {next(x for x in MOIS if plain(x) == j[2])} {auj.year}" if j else _jour(auj - datetime.timedelta(1)) if re.search(r"\bhier\b", q) and not re.search(r"avant[- ]hier", q)
                 else _jour() if re.search(r"aujourd'?hui|ce (?:matin|soir|midi)|cet apres[- ]midi", q) else "")
+    brut = l(faits) + l(actions)
     f, a, p = [x for x in map(_prouve, l(faits)) if x], [x for x in map(_prouve, l(actions)) if x], l(personnes)
+    perdu = [x for x in brut if len(_prouve(x)) < .7 * len(x)]
+    for h, mn in re.findall(r"\b(\d{1,2}) ?[hH:] ?(\d\d)?\b", getattr(creator.CONNU, "q", "") if getattr(creator.CONNU, "t", "") else ""):      # une heure racontée doit se retrouver dans le rapport (« parti à 23 h 30 », 29/12)
+        vu = re.search(rf"\b0?{int(h)} ?[hH:] ?{mn or '(?!\\d)'}", " ".join(f + a + [str(heure), str(suites), str(consequences)]))
+        if not vu:
+            m = re.search(rf"[^,.;]*\b{h} ?[hH:] ?{mn}[^,.;]*", creator.CONNU.q)
+            if m:
+                f.append(m[0].strip()[:1].upper() + m[0].strip()[1:])
     consequences, suites, prevenus = (_prouve(t(x)) if x else "" for x in (consequences, suites, prevenus))
     if (faute := mentale.accents(" ".join(f + a))):
         return faute
@@ -98,6 +107,8 @@ Je certifie l'exactitude des faits rapportés ci-dessus, dont j'ai été témoin
     r = docmaker.create_document(f"Rapport d'incident {datetime.date.today():%d-%m-%Y}", texte, "docx")
     vides = [n for n, v in (("date", date), ("heure", heure), ("lieu", lieu), ("faits", f), ("mesures prises", a), ("personnes prévenues", prevenus), ("témoins", temoins)) if not v]
     r = re.sub(r"\.? ?À compléter : [^\n]*", "", r) + (f"\nÀ compléter : {', '.join(vides)}." if vides else "")
+    if perdu:
+        r += "\nRetiré, car absent de votre récit : " + " ; ".join(x[:90] for x in perdu[:3]) + "."
     return r + "\nPatients et visiteurs : initiales seulement, sauf besoin de la police. Relisez les heures avant de signer." if "créé" in r else r
 
 

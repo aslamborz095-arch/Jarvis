@@ -1846,6 +1846,32 @@ def test_budget_et_dates():
         assert m in (instant.answer(q) or ""), (q, instant.answer(q))
 
 
+def test_programme_et_heures():
+    import programme, brain, creator, docmaker, instant, studio, verif, papiers
+    assert programme.voulu("un planning sur 3 semaines") == 3 and programme.voulu("programme de deux mois") == 8 and programme.voulu("planning de la semaine") == 0
+    w = [{"theme": f"Bloc {i}", "sessions": [{"jour": "Mardi", "titre": "Réglementation, première partie", "minutes": 45}, {"jour": "lundi", "titre": "Examen blanc", "detail": "30 questions", "minutes": "60"}]} for i in range(3)]
+    creator.CONNU.t = creator.CONNU.q = "Fais-moi un planning de révision SSIAP 2 sur 3 semaines"
+    try:
+        assert "Refusé" in programme.create_program("Révision", w[:1])
+        r = programme.create_program("Révision SSIAP 2", w); assert "Suivi créé" in r and studio.cartes(r), r
+    finally:
+        creator.CONNU.t = creator.CONNU.q = ""
+    assert not studio.essai(open(r.split("\n")[0].split(" : ", 1)[1], encoding="utf-8").read())
+    st = {"messages": [{"role": "user", "content": "[2026-12-29] Fais-moi un planning de révision sur 3 semaines"}]}
+    assert "create_program" in brain.invented(st, {"name": "create_week_plan", "args": {"items": []}})
+    assert "create_program" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Fais-moi un planning de révision SSIAP 2 sur 3 semaines"}])]
+    doc = []; vrai = docmaker.create_document; docmaker.create_document = lambda *a: doc.append(a) or "Document créé : C:\\x\\Documents\\Jarvis\\r.docx"
+    creator.CONNU.t = creator.CONNU.q = "Rédige un rapport : vers 23h15 un visiteur a filmé une infirmière, je lui ai demandé d'arrêter, il est parti à 23h30"
+    try:
+        r = papiers.create_incident_report("Agression verbale", heure="23:15", faits=["Un visiteur a filmé une infirmière"], actions=["J'ai demandé d'arrêter", "J'ai appelé la police municipale en renfort"])
+    finally:
+        docmaker.create_document = vrai; creator.CONNU.t = creator.CONNU.q = ""
+    assert "l est parti à 23h30" in doc[0][1] and doc[0][1].count("23") == 2 and "police municipale" not in doc[0][1] and "Retiré" in r and "police municipale" in r, (r, doc[0][1])
+    for q, m in (("J'ai trouvé un sac abandonné devant l'entrée des ambulances, je fais quoi ?", "régulation"), ("Comment corriger ma garde si je me fais toujours prendre en double jambe ?", "Sprawl"), ("Quel jour poster mes vidéos Coach Atlas cette semaine ?", "statistiques"), ("Comment résilier mon assurance auto facilement ?", "à tout moment"), ("Explique-moi la double jambe étape par étape", "Pénétration")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+    assert "uniquement ce qu'il a vécu" in verif.memo("Écris un avis Google positif pour mon garage")
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

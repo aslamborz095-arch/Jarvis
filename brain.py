@@ -431,6 +431,7 @@ GROUPS = {
     "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "fiches": (("fiche", "fiches", "flashcard", "memoriser", "apprendre par coeur", "revision", "reviser", "vocabulaire"), lambda n: n == "create_flashcards"),
     "cartes": (("invitation", "carte d'anniversaire", "carte de voeux", "anniversaire", "faire-part", "carte pour", "carte de remerciement"), lambda n: n == "create_card"),
+    "programme": (("programme", "semaines", "revision", "reviser", "planning de", "plan de", "progression"), lambda n: n == "create_program"),
     "budget_page": (("budget", "depenses fixes", "reste a vivre", "charges fixes"), lambda n: n == "create_budget"),
     "papiers": (("rapport", "incident", "recu", "main courante", "compte rendu", "etiquette"), lambda n: n in ("create_label", "create_incident_report", "create_receipt")),
     "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
@@ -519,7 +520,9 @@ def invented(st, c):
         if re.match(r"(?:peux-tu |tu peux )?(?:me )?(?:fais|cree|ecris|redige|prepare|genere|compare|explique|resume)\b", dit) and not re.search(r"\b(?:ouvr\w*|lance\w*|montre\w*|affiche\w*|demarre\w*|dossier|site|puis|appli\w*)\b", dit):
             return "Refusé : l'utilisateur n'a rien demandé d'ouvrir. Réponds à sa demande, ou crée ce qu'il veut avec l'outil de création adapté."
     if c["name"] == "create_week_plan" and isinstance(c.get("args"), dict):
-        import planning
+        import planning, programme
+        if programme.voulu(next((str(m.get("content") or "") for m in reversed(st["messages"]) if m.get("role") == "user"), "").split("\n[")[0][:400]) >= 2:
+            return "Refusé : la demande couvre plusieurs semaines. Utilise create_program, avec toutes les semaines."
         return planning.manque(next((str(m.get("content") or "") for m in reversed(st["messages"]) if m.get("role") == "user"), "")[:400], c["args"].get("items"))
     if c["name"] == "create_chart" and isinstance(c.get("args"), dict):      # des nombres sortis de nulle part : jamais
         import graphique
@@ -566,7 +569,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 

@@ -1,6 +1,7 @@
 // Une création (page ou appli) dans un cadre isolé de Jarvis. Ses données sont confiées au serveur : les mêmes sur le PC et le téléphone.
 window.cadre = (ou, c, jeton) => {
   const f = document.createElement("iframe"), chemin = encodeURIComponent(c.dossier) + "/" + encodeURIComponent(c.nom);
+  if (c.genre === "appli" || c.page) f.style.background = "#0e141b";      // pas de bande blanche pendant que la scène s'ouvre
   f.style.visibility = "hidden"; f.addEventListener("load", () => { f.style.visibility = ""; }, { once: true }); setTimeout(() => { f.style.visibility = ""; }, 4000);      // pas de bande blanche avant l'affichage
   f.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock");
   f.title = c.titre || c.nom;
