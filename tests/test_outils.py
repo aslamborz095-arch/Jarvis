@@ -1937,6 +1937,37 @@ def test_candidatures():
     assert "trois accroches" in verif.memo("Écris-moi une accroche TikTok pour mon roman")
 
 
+def test_entretien_et_accroches():
+    import brain, creator, entretien as c, instant, livre, server, studio
+    f = c._fichier(); assert f == server._memo("Applis", c.NOM); avant = f.read_bytes() if f.is_file() else None
+    try:
+        f.unlink(missing_ok=True)
+        r = instant.answer("Fais-moi un carnet d'entretien pour ma moto"); assert "ouvert" in r and "compteur" in r, r
+        creator.CONNU.t = creator.CONNU.q = "J'ai fait la vidange de la moto à 5 200 km pour 90 euros"
+        assert "Refusé" in c.maintenance_log("moto", "vidange", 7000)
+        r = c.maintenance_log("moto", "Vidange", 5200, "", 90); assert "Noté : vidange et filtre" in r and "90 €" in r and "à 10200 km ou dans 12 mois" in r, r
+        creator.CONNU.t = creator.CONNU.q = "La moto a 10500 km"
+        assert "10500" in c.maintenance_log("moto", km=10500)
+        assert "dépassé de 300 km" in c.bilan("ma moto") and "dépassé" in instant.answer("Quand est la prochaine vidange de ma moto ?")
+        assert "Quel véhicule" in c.maintenance_log("camion", "vidange")
+    finally:
+        creator.CONNU.t = creator.CONNU.q = ""
+        f.unlink(missing_ok=True)
+        if avant:
+            f.write_bytes(avant)
+    assert not studio.essai(studio.avec_kit(c.PAGE.replace("__P__", json.dumps(c.PLAN)).replace("__A__", json.dumps(c.AUTO))))
+    assert brain.coupee("1. Et si votre ombre vous trahissait ?\n2. J'ai commis l'irréparable.\n3. Piégé dans cette r") and not brain.coupee("1. Un.\n2. Vitamine D")
+    a, b, l = livre.trouver, livre.load, livre._llm; vu = []
+    livre.trouver = lambda n: vu.append(n) or pathlib.Path("x.pdf"); livre.load = lambda p: {"nom": "Titre", "parts": [{"nom": f"chapitre {i}", "titre": "", "texte": f"C{i} " + "Il avait peur du secret. " * 60} for i in range(1, 11)]}
+    livre._llm = lambda c, t: vu.append(t) or "1. A ? (chapitre 1)\n2. B. (chapitre 2)\n3. C. (chapitre 3)\nÀ tester d'abord : 2, plus direct."
+    try:
+        r = instant.answer("Écris-moi une accroche TikTok tirée de mon roman Nuit Claire"); assert "tirées de « Titre »" in r and vu[0] == "nuit claire" and "chapitre 10" not in vu[-1], (vu[0], r)
+    finally:
+        livre.trouver, livre.load, livre._llm = a, b, l
+    for q, m in (("Que dire à un collègue qui arrive toujours en retard à la relève ?", "trois faits"), ("Mon collègue de la relève est absent, je fais quoi ?", "Ne quittez pas"), ("Comment vendre mon premier planner sur Etsy sans publicité ?", "Pinterest"), ("Prépare-moi une fiche de séance de lutte pour débutant d'une heure", "simple jambe"), ("Quelle différence entre CDI et CDD de droit suisse pour un agent de sécurité ?", "préavis")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

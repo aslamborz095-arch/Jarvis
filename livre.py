@@ -176,6 +176,35 @@ def book_read(livre: str, chapitre: str = "", question: str = ""):
     return etat(d) + ("\n" + som if som else "")
 
 
+def accroches(q):
+    """Trois accroches tirées du vrai texte ; l'IA inventait un manoir et une séquestration (29/12)."""
+    from toolbox import plain
+    m = re.search(r"\b(?:roman|livre|manuscrit)\b(?: (?:dark romance|sur|de|d'|pour|tiktok|instagram)\b)*\s*(.*)$", plain(q))
+    nom = re.sub(r"\b(?:dark romance|pour|sur|tiktok|instagram|reels?|video|ma|mon|une?|la|le|qui|accroche)\b|[^a-z0-9' ]", " ", m[1] if m else "").strip()
+    p = (trouver(nom) if len(nom) > 2 else None) or trouver("mon livre")
+    if not p:
+        return None
+    try:
+        d = load(p)
+    except Exception:
+        return None
+    ch = [x for x in d["parts"] if len(x["texte"]) > 800]
+    ch = ch[:max(1, int(len(ch) * .7))]      # pas la fin
+    pas = max(1, len(ch) // 9)
+    FORT = re.compile(r"\b(?:jamais|peur|secret|menti|mens|mort|sang|fuir|regard|trahi|interdit|danger|promis|seule?|cri|silence|embrass|pardon)", re.I)
+    blocs = []
+    for x in ch[::pas][:10]:
+        t = x["texte"]
+        i = max(range(0, max(1, len(t) - 1200), 600), key=lambda i: len(FORT.findall(t[i:i + 1300])))
+        blocs.append(f"[{x['nom']}] {t[i:i + 1300]}")
+    out = _llm("Écris trois accroches de vidéo pour donner envie de lire ce roman, une par ligne, numérotées 1. 2. 3. (listes permises ici). Douze mots au plus chacune, prêtes à dire à voix haute : une question, un aveu à la première personne, une situation. "
+               "Chacune part d'un fait précis du texte, et finit par le chapitre entre parenthèses. Ne révèle ni la fin ni l'identité d'un coupable. Aucun contenu sexuel. N'annonce pas le livre comme disponible. Puis une dernière ligne : « À tester d'abord : » et le numéro, avec la raison en huit mots.", "\n\n".join(blocs))
+    L = [x.strip() for x in out.splitlines() if x.strip()]
+    if sum(bool(re.match(r"[123]\.", x)) for x in L) < 3:
+        return None
+    return f"Trois accroches tirées de « {d['nom']} » :\n" + "\n".join(L[:5]) + "\nRelisez le chapitre cité avant de publier."
+
+
 S = {"type": "string"}
 SPECS = [("book_read", "Livre, roman ou manuscrit de l'utilisateur présent sur le PC : sans autre paramètre = où il en est et sommaire ; chapitre = résumé de cette partie "
           "(numéro, prologue, épilogue) ; question = réponse tirée du texte.",
