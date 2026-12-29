@@ -433,6 +433,7 @@ GROUPS = {
     "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "fiches": (("fiche", "fiches", "flashcard", "memoriser", "apprendre par coeur", "revision", "reviser", "vocabulaire"), lambda n: n == "create_flashcards"),
     "cartes": (("invitation", "carte d'anniversaire", "carte de voeux", "anniversaire", "faire-part", "carte pour", "carte de remerciement"), lambda n: n == "create_card"),
+    "publications": (("publication", "publier", "calendrier editorial", "plan de contenu", "poster", "posts"), lambda n: n in ("posts_page", "posts_plan")),
     "depart": (("depart", "partir en suisse", "demenag", "arrivee en suisse", "m'installer"), lambda n: n == "departure_page"),
     "choix": (("choisir", "hesite", "decision", "decider", "comparer"), lambda n: n == "create_decision"),
     "objectifs": (("objectif", "resolution", "but de l'annee", "garde les", "garde le"), lambda n: n in ("goals_page", "goals_add")),
@@ -593,7 +594,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"posts_page", "posts_plan", "departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -896,6 +897,8 @@ def fichier_cree(out):
     m = re.search(r"(?:créée?s?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
     if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma|Liste|Planning|Suivi|Fiches|CV|Reçu|Étiquette)", out):
         return None
+    if " dans votre calendrier" in out:      # la liste datée est la réponse
+        return "C'est rangé, monsieur : " + out.split("\n", 1)[1]
     d = re.search(r"Documents[\\/]Jarvis(?:[\\/](\w+))?(?=[\\/])", out)
     v = re.search(r"À compléter : .+", out)
     import studio

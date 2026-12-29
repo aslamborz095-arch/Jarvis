@@ -3086,6 +3086,26 @@ def test_depart():
     assert brain.coupee("Faites quelques rotations articulaires") and not brain.coupee("Appelez le 15.") and not brain.coupee("Vous habitez Dijon, monsieur.") and "pièce jointe" in verif.memo("Écris un mail pour demander un acompte à un client")
 
 
+def test_publications():
+    import publications as pb, studio, instant, brain, verif
+    g = studio.APPS, studio.vignette, brain._cartes, pb._fichier; studio.APPS, studio.vignette, brain._cartes, pb._fichier = TMP / "publi", lambda *a: None, lambda *a: None, lambda: TMP / "publi.json"
+    try:
+        assert "vide" in instant.answer("Ouvre mon calendrier de publication") and "au moins une" in pb.posts_plan([])
+        dem = today + datetime.timedelta(1)
+        r = pb.posts_plan([{"hook": "Trois erreurs de débutant", "text": "Plan 1", "date": "2020-01-01", "time": "18h", "network": "tiktok"}, {"hook": "**Le** bon geste", "text": "x", "date": str(today + datetime.timedelta(5)), "time": "99:00", "network": "Instagram", "format": "carrousel"}], "lutte")
+        v = pb.lire(); assert (v[0]["d"], v[0]["h"], v[0]["r"]) == (str(dem), "18:00", "TikTok") and (v[1]["a"], v[1]["h"], v[1]["f"]) == ("Le bon geste", "", "Carrousel"), v
+        c = brain.fichier_cree(r); assert c.startswith("C'est rangé") and "sujet : lutte" in c and "18 h : Trois erreurs" in c, c
+        assert "déjà" in pb.posts_plan([{"hook": "Trois erreurs de débutant", "text": "y"}]) and len(pb.lire()) == 2 and pb.bilan().startswith("2 publications à venir") and "__R__" not in (studio.APPS / pb.NOM).read_text(encoding="utf-8")
+    finally:
+        studio.APPS, studio.vignette, brain._cartes, pb._fichier = g
+    assert "posts_plan" in verif.memo("Fais-moi un plan de publication TikTok pour la semaine") and "posts_plan" not in verif.memo("Quand poster sur TikTok ?")
+    for q, m in (("Comment calmer un enfant qui pleure pendant un cours de lutte ?", "à sa hauteur"), ("Que faire en cas d'accident de moto avec un blessé ?", "laissez le casque"), ("Un détenu arrive aux urgences avec escorte, quel est mon rôle ?", "La garde reste à l'escorte"),
+                 ("Comment savoir si un mail de la banque est une arnaque ?", "33700"), ("Comment faire cuire un steak à point ?", "3 minutes d'un côté"), ("Fais-moi une séance de lutte pour des enfants de 8 ans", "Apprendre à tomber")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+    for q in ("Écris une scène avec un détenu et son escorte", "Combien de protéines dans un steak ?", "Écris un message à ma banque"):
+        assert not re.search("La garde reste|noix de beurre|33700", instant.answer(q) or ""), q
+
+
 def test_rien_de_personnel():
     """29/12 : dépôt public. Nom, ville, véhicules : dans data/perso.json seulement ; sans ce fichier, tout démarre, neutre."""
     import os, subprocess
