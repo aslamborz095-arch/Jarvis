@@ -3068,6 +3068,24 @@ def test_choix():
     assert "critique" in verif.memo("Comment rédiger une bonne quatrième de couverture ?")
 
 
+def test_depart():
+    import depart, studio, instant, brain, verif, tools
+    g = studio.APPS, studio.vignette, brain._cartes, depart._fichier; studio.APPS, studio.vignette, brain._cartes, depart._fichier = TMP / "depart", lambda *a: None, lambda *a: None, lambda: TMP / "depart.json"
+    try:
+        r = instant.answer("Prépare mon départ en Suisse"); assert "date d'arrivée" in r and (studio.APPS / depart.NOM).exists() and depart.bilan().startswith("Rien"), r
+        assert "à venir" in depart.departure_page("2020-01-01") and "illisible" in depart.departure_page("bientôt")
+        j = today + datetime.timedelta(200); depart.departure_page(str(j)); b = depart.bilan()
+        assert "contrat de travail signé, avant le " + (j - datetime.timedelta(120)).strftime("%d/%m/%Y") in b and b in instant.answer("Où en est mon départ en Suisse ?"), b
+        assert len(depart.ETAPES) == 18 and "__E__" not in (studio.APPS / depart.NOM).read_text(encoding="utf-8")
+        for q in ("Quand est le départ du train ?", "Combien coûte un déménagement en Suisse ?", "Quels papiers pour partir en Suisse ?"):
+            assert "page de départ" not in (instant.answer(q) or ""), q
+    finally:
+        studio.APPS, studio.vignette, brain._cartes, depart._fichier = g
+    for q, m in (("Que faire si ma voiture tombe en panne sur l'autoroute ?", "Pas de triangle"), ("Comment m'échauffer avant une sortie à moto par temps froid ?", "Nuque")):
+        assert m in (instant.answer(q) or ""), q
+    assert brain.coupee("Faites quelques rotations articulaires") and not brain.coupee("Appelez le 15.") and not brain.coupee("Vous habitez Dijon, monsieur.") and "pièce jointe" in verif.memo("Écris un mail pour demander un acompte à un client")
+
+
 def test_rien_de_personnel():
     """29/12 : dépôt public. Nom, ville, véhicules : dans data/perso.json seulement ; sans ce fichier, tout démarre, neutre."""
     import os, subprocess
