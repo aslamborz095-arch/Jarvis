@@ -879,7 +879,7 @@ def fichier_cree(out):
     if vu:      # le fichier existe : son vrai titre, sans date ni tirets
         nom = f"{vu['titre']}.{vu['nom'].rsplit('.', 1)[-1]}"
     return (f"C'est fait, monsieur : « {nom} », dans « Fichiers de Jarvis »" + (f", dossier {d.group(1)}" if d and d.group(1) else "") + ("." if vu else ". Dites « ouvre-le » pour le voir.")
-            + (" " + v.group(0) if v else ""))
+            + (" " + v.group(0) if v else "") + ("\n" + r.group(0) if (r := re.search(r"Retiré, car .+", out)) else ""))
 
 
 def lisible(st):
@@ -887,7 +887,7 @@ def lisible(st):
     nom = st["results"][0][0]["name"]
     if not st.get("sub") and len(st["results"]) == 1 and nom in CREE and (not st["steps"] or st["steps"] < 4 and all(x.startswith(nom + " →") for x in st.get("log") or [""])):      # même outil rappelé après un refus : compris
         q = next((m["content"] for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")
-        if not re.search(r"\b(?:puis|ensuite|envoie|mail|ouvre|montre|imprime|lis)\b", _plain(q)):
+        if not re.search(r"\b(?:(?:puis|ensuite)(?! (?:il|elle|ils|elles|je|j|on|le|la|les|un|une|l|nous)\b)|envoie|mail|ouvre|montre|imprime|lis)\b", _plain(q)):
             return fichier_cree(str(st["results"][0][1]))
         return None
     if st.get("sub") or st["steps"] or len(st["results"]) != 1 or st["results"][0][0]["name"] not in DIRECT:

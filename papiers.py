@@ -56,13 +56,15 @@ def create_incident_report(type_incident: str = "", date: str = "", heure: str =
         j = re.search(r"\ble (\d{1,2})(?:er)? (" + "|".join(plain(x) for x in MOIS) + r")\b", q)
         date = (f"{j[1]} {next(x for x in MOIS if plain(x) == j[2])} {auj.year}" if j else _jour(auj - datetime.timedelta(1)) if re.search(r"\bhier\b", q) and not re.search(r"avant[- ]hier", q)
                 else _jour() if re.search(r"aujourd'?hui|ce (?:matin|soir|midi)|cet apres[- ]midi", q) else "")
+    faits, actions = ([x for x in l(y) if not re.search(r"\[\w+ \d\d/\d\d/\d{4}|^\W*(?:rédige|écris|fais)\b.{0,30}\brapport\b", x, re.I)] for y in (faits, actions))      # la demande elle-même n'est pas un fait
     brut = l(faits) + l(actions)
     f, a, p = [x for x in map(_prouve, l(faits)) if x], [x for x in map(_prouve, l(actions)) if x], l(personnes)
     perdu = [x for x in brut if len(_prouve(x)) < .7 * len(x)]
-    for h, mn in re.findall(r"\b(\d{1,2}) ?[hH:] ?(\d\d)?\b", getattr(creator.CONNU, "q", "") if getattr(creator.CONNU, "t", "") else ""):      # une heure racontée doit se retrouver dans le rapport (« parti à 23 h 30 », 29/12)
+    recit = re.sub(r"^\s*[^:]{0,80}\brapport\b[^:]{0,60} : ", "", re.sub(r"\[[^\]]*\]", " ", getattr(creator.CONNU, "q", "") if getattr(creator.CONNU, "t", "") else ""))      # ni la date du message, ni « rédige un rapport : »
+    for h, mn in re.findall(r"\b(\d{1,2}) ?[hH:] ?(\d\d)?\b", recit):      # une heure racontée doit se retrouver dans le rapport (« parti à 23 h 30 », 29/12)
         vu = re.search(rf"\b0?{int(h)} ?[hH:] ?{mn or '(?!\\d)'}", " ".join(f + a + [str(heure), str(suites), str(consequences)]))
         if not vu:
-            m = re.search(rf"[^,.;]*\b{h} ?[hH:] ?{mn}[^,.;]*", creator.CONNU.q)
+            m = re.search(rf"[^,.;]*\b{h} ?[hH:] ?{mn}[^,.;]*", recit)
             if m:
                 f.append(m[0].strip()[:1].upper() + m[0].strip()[1:])
     consequences, suites, prevenus = (_prouve(t(x)) if x else "" for x in (consequences, suites, prevenus))

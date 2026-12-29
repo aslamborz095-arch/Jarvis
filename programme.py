@@ -55,6 +55,7 @@ def voulu(message):
 
 def create_program(title: str, weeks: list, start: str = ""):
     import creator, mentale, studio, time
+    from toolbox import plain
     w = lit(weeks)
     if isinstance(w, str):
         return w
@@ -66,6 +67,8 @@ def create_program(title: str, weeks: list, start: str = ""):
     a = datetime.date.today()
     try:
         q = datetime.date.fromisoformat(str(start)[:10])
+        if q < a - datetime.timedelta(7) or getattr(creator.CONNU, "t", "") and not re.search(r"\b(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|aujourd|debut|commen|partir|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)", plain(creator.CONNU.q)):      # l'IA donnait le 5 janvier de l'année passée (29/12)
+            raise ValueError
     except ValueError:
         q = a + datetime.timedelta((7 - a.weekday()) % 7)      # lundi prochain, ou aujourd'hui si c'est lundi
     titre = title.strip()[:90] or "Mon programme"
@@ -81,7 +84,7 @@ def create_program(title: str, weeks: list, start: str = ""):
 
 
 S = {"type": "string"}
-SPECS = [("create_program", "Crée un programme sur plusieurs semaines, séances datées à cocher, avec avance ou retard : révisions, reprise du sport, écriture, projet. À utiliser dès que la demande couvre deux semaines ou plus. Toutes les semaines demandées, avec une progression réelle. Séances courtes et précises : ce qu'on fait, pas « réviser ». "
+SPECS = [("create_program", "Crée un programme sur plusieurs semaines, séances datées à cocher, avec avance ou retard : révisions, reprise du sport, écriture, projet. À utiliser dès que la demande couvre deux semaines ou plus. Toutes les semaines demandées, avec une progression réelle. Séances courtes et précises : ce qu'on fait et combien (« 20 questions sur le classement des ERP », « 25 min en aisance »), jamais « Module 1 » ni « révisions ciblées ». "
           "Travail de nuit : au plus 4 ou 5 séances par semaine, au moins deux jours sans rien. Révision : relire les erreurs, puis un examen blanc à la fin. Sport : jamais deux séances dures de suite. Pas de programme de régime ou de poids.",
           {"type": "object", "properties": {"title": S, "start": {"type": "string", "description": "AAAA-MM-JJ, seulement si l'utilisateur donne une date"}, "weeks": {"type": "array", "items": {"type": "object", "properties": {"theme": S, "objectif": S,
               "sessions": {"type": "array", "items": {"type": "object", "properties": {"jour": S, "titre": S, "detail": S, "minutes": {"type": "integer"}}, "required": ["jour", "titre", "minutes"]}}}, "required": ["theme", "sessions"]}}}, "required": ["title", "weeks"]})]
