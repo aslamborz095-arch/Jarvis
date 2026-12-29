@@ -35,7 +35,7 @@ def lit(weeks):
             if j is None or not t(x.get("titre"), 90):
                 return "Chaque séance a un jour (lundi à dimanche) et un titre."
             m = re.search(r"\d+", str(x.get("minutes") or ""))
-            xs.append({"j": j, "t": t(x["titre"], 90), "e": t(x.get("detail"), 200), "m": min(480, int(m[0])) if m else 0})
+            xs.append({"j": j, "t": t(x["titre"], 90), "e": re.sub(r"\s*\(\d+ ?(?:min|minutes|h)\)", "", t(x.get("detail"), 200)), "m": min(480, int(m[0])) if m else 0})
         if xs:
             out.append({"t": t(w.get("theme"), 70), "o": t(w.get("objectif"), 140), "x": sorted(xs, key=lambda x: x["j"])})
     return out if out else "Il faut au moins une semaine avec des séances."

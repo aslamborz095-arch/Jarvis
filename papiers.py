@@ -47,7 +47,7 @@ def create_incident_report(type_incident: str = "", date: str = "", heure: str =
     l = lambda x: [t(y) for y in ([x] if isinstance(x, str) else x or []) if t(y)][:12]
     type_incident = re.sub(r"(?i)\s*\b(?:agressi(?:f|ve)|violente?|ivre|alcoolisée?|dangereu(?:x|se)|menaçante?)\b", "", str(type_incident or "")).strip()      # un jugement n'est pas un fait
     import creator
-    from toolbox import plain
+    from toolbox import _stems, plain
     heure = re.sub(r"^(\d{1,2}):(\d\d)$", r"\1 h \2", str(heure or "").strip())
     import creator
     q = plain(getattr(creator.CONNU, "q", "") or getattr(creator.CONNU, "t", "")) if getattr(creator.CONNU, "t", "") else ""
@@ -61,13 +61,19 @@ def create_incident_report(type_incident: str = "", date: str = "", heure: str =
     f, a, p = [x for x in map(_prouve, l(faits)) if x], [x for x in map(_prouve, l(actions)) if x], l(personnes)
     perdu = [x for x in brut if len(_prouve(x)) < .7 * len(x)]
     recit = re.sub(r"^\s*[^:]{0,80}\brapport\b[^:]{0,60} : ", "", re.sub(r"\[[^\]]*\]", " ", getattr(creator.CONNU, "q", "") if getattr(creator.CONNU, "t", "") else ""))      # ni la date du message, ni « rédige un rapport : »
+    racines = lambda x: {w[:4] for w in _stems(x)} - {"alor", "ensu", "puis", "apre", "vers", "cett", "nuit", "soir", "mati", "fait"}
+    dit = racines(" ".join(map(str, f + a + p + [type_incident, lieu, suites, consequences, temoins, prevenus])))
+    for x in re.split(r"[,.;]|\bpuis\b|\bensuite\b", recit):      # rien de raconté ne disparaît (« il m'a insulté » oublié, 29/12)
+        x = x.strip()
+        if racines(x) and not racines(x) & dit and not re.search(r"\b(?:fais|mets|redige|ecris|ajoute|merci|rapport|word|pdf|stp)\b", plain(x)):
+            f.append(x[:1].upper() + x[1:])
     for h, mn in re.findall(r"\b(\d{1,2}) ?[hH:] ?(\d\d)?\b", recit):      # une heure racontée doit se retrouver dans le rapport (« parti à 23 h 30 », 29/12)
         vu = re.search(rf"\b0?{int(h)} ?[hH:] ?{mn or '(?!\\d)'}", " ".join(f + a + [str(heure), str(suites), str(consequences)]))
         if not vu:
             m = re.search(rf"[^,.;]*\b{h} ?[hH:] ?{mn}[^,.;]*", recit)
             if m:
                 f.append(m[0].strip()[:1].upper() + m[0].strip()[1:])
-    consequences, suites, prevenus = (_prouve(t(x)) if x else "" for x in (consequences, suites, prevenus))
+    consequences, suites, prevenus = (_prouve(t(", ".join(map(str, x)) if isinstance(x, list) else re.sub(r"^\[['\"](.*)['\"]\]$", r"\1", str(x)))) if x else "" for x in (consequences, suites, prevenus))
     if (faute := mentale.accents(" ".join(f + a))):
         return faute
     puces = lambda x, vide: "\n".join(f"{i}. {y}" for i, y in enumerate(x or vide, 1))

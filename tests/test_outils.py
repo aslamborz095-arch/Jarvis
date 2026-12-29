@@ -1861,11 +1861,12 @@ def test_programme_et_heures():
     assert "create_program" in brain.invented(st, {"name": "create_week_plan", "args": {"items": []}})
     assert "create_program" in [n[0] for n in brain.select_tools([{"role": "user", "content": "Fais-moi un planning de révision SSIAP 2 sur 3 semaines"}])]
     doc = []; vrai = docmaker.create_document; docmaker.create_document = lambda *a: doc.append(a) or "Document créé : C:\\x\\Documents\\Jarvis\\r.docx"
-    creator.CONNU.t = creator.CONNU.q = "[mardi 29/12/2026 01:24] Rédige un rapport d'incident : vers 23h15 un visiteur a filmé une infirmière, je lui ai demandé d'arrêter, il est parti à 23h30"
+    creator.CONNU.t = creator.CONNU.q = "[mardi 29/12/2026 01:24] Rédige un rapport d'incident : vers 23h15 un visiteur a filmé une infirmière, je lui ai demandé d'arrêter, il m'a insulté puis il est parti à 23h30"
     try:
-        r = papiers.create_incident_report("Agression verbale", heure="23:15", faits=["Un visiteur a filmé une infirmière", "[mardi 29/12/2026 01:24] Rédige un rapport"], actions=["J'ai demandé d'arrêter", "J'ai appelé la police municipale en renfort"])
+        r = papiers.create_incident_report("Agression verbale", heure="23:15", consequences="['Il est parti']", faits=["Un visiteur a filmé une infirmière", "[mardi 29/12/2026 01:24] Rédige un rapport"], actions=["J'ai demandé d'arrêter", "J'ai appelé la police municipale en renfort"])
     finally:
         docmaker.create_document = vrai; creator.CONNU.t = creator.CONNU.q = ""
+    assert "Il m'a insulté" in doc[0][1] and doc[0][1].count("filmé") == 1 and "['" not in doc[0][1], doc[0][1]
     assert "01:24" not in doc[0][1] and "Rédige" not in doc[0][1] and "Retiré" in brain.fichier_cree(r)
     assert "l est parti à 23h30" in doc[0][1] and doc[0][1].count("23") == 2 and "police municipale" not in doc[0][1] and "Retiré" in r and "police municipale" in r, (r, doc[0][1])
     for q, m in (("J'ai trouvé un sac abandonné devant l'entrée des ambulances, je fais quoi ?", "régulation"), ("Comment corriger ma garde si je me fais toujours prendre en double jambe ?", "Sprawl"), ("Quel jour poster mes vidéos Coach Atlas cette semaine ?", "statistiques"), ("Comment résilier mon assurance auto facilement ?", "à tout moment"), ("Explique-moi la double jambe étape par étape", "Pénétration")):
