@@ -426,7 +426,16 @@ PROT = (("poulet|dinde", "blanc de volaille", 23, 30), ("steak hache|boeuf|steak
         ("lentilles", "lentilles cuites", 9, 0), ("pois chiches", "pois chiches cuits", 8, 0), ("riz", "riz cuit", 2.7, 0), ("pates", "pâtes cuites", 5, 0), ("flocons d'avoine|avoine", "flocons d'avoine", 13, 0), ("whey", "whey en poudre", 77, 0), ("tofu", "tofu ferme", 14, 0), ("amandes", "amandes", 21, 0))
 
 
+FECULE = (("riz", "riz", 7.5, 2.7), ("pates?", "pâtes", 12, 5), ("lentilles", "lentilles", 24, 9), ("avoine", "flocons d'avoine", 13, 0), ("pain", "pain", 9, 0), ("pois chiches", "pois chiches", 19, 8), ("quinoa", "quinoa", 14, 4.4), ("semoule", "semoule", 12, 4))
+
+
 def _proteines(q):
+    v = [(int(g), next((a for a in FECULE + PROT if re.search(rf"\b(?:{a[0]})\b", x)), None)) for g, x in re.findall(r"\b(\d{2,4}) ?(?:g|grammes?) (?:de |d')?(.+?)(?= et \d|,|\+| \d{2,4} ?g|$)", q)]
+    if len(v) > 1 and all(a for _, a in v) and not re.search(r"\bpar jour|besoin", q):      # tout le repas, pas seulement le premier aliment (29/12)
+        n = lambda x: f"{x:.0f}" if x >= 10 else f"{x:.1f}".replace(".", ",")
+        L = [(g, a[1], g * a[2] / 100, g * (a[3] or a[2]) / 100) for g, a in v]
+        return ("Protéines du repas :\n" + "\n".join(f"- {g} g de {nom} : {n(c)} g pesés crus" + (f", {n(k)} g pesés cuits." if k != c else ".") for g, nom, c, k in L)
+                + f"\nTotal : environ {n(sum(x[2] for x in L))} g si tout est pesé cru, {n(sum(x[3] for x in L))} g si tout est pesé cuit.")
     if re.search(r"par jour|besoin|musculation|kilo|faut-il|dois", q):
         return None
     f = lambda x: f"{x:.0f}" if x >= 10 else f"{x:.1f}".replace(".", ",")
@@ -1049,6 +1058,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\blivret a\b)(?=.*\bassurances?[- ]vie\b)(?!.*\b(?:excel|word|pdf)\b).{15,120}", _relu("livret_av")),
     (r"(?=.*\brondes?\b)(?=.*\b(?:nuit|efficaces?|organiser|faire|securite)\b)(?=.*\b(?:comment|conseils?|organiser|etapes)\b)(?!.*\b(?:checklist|schema|planning|rapport|table)\b).{12,110}", _relu("ronde")),
     (r"(?=.*\bmoto\b)(?=.*\b(?:verifier|controler|verifications?|controles?|preparer)\b)(?=.*\b(?:trajet|voyage|route|road ?trip|balade|partir)\b)(?!.*\b(?:technique|police|occasion|acheter|checklist)\b).{15,120}", _relu("moto_trajet")),
+    (r"(?=.*\b(?:se battent|se frappent|bagarre|se tapent|en viennent aux mains|rixe)\b)(?=.*\b(?:patients?|visiteurs?|personnes|hommes|salle d'attente|urgences|familles?|hopital)\b)(?!.*\b(?:rapport|compte rendu|rediger|schema|main courante|roman|scene|video)\b).{15,130}", _relu("bagarre")),
     (r"(?=.*\b(?:disput\w*|se battent|bagarre|altercation|s'insultent|s'engueulent)\b)(?=.*\b(?:patients?|visiteurs?|personnes|salle d'attente|urgences|familles?)\b)(?!.*\b(?:rapport|compte rendu|rediger|schema|main courante|roman|scene|video)\b).{15,130}", _relu("dispute")),
     (r"(?=.*\b(?:patients?|visiteurs?|personne|quelqu'un|famille)\b)(?=.*\b(?:ne (?:comprend|parle|comprennent|parlent) pas|barriere de la langue|parle pas)\b)(?=.*\b(?:francais|langue)\b)(?!.*\b(?:roman|scene|video)\b).{15,130}", _relu("langue")),
     (r"(?=.*\b(?:crach\w+)\b)(?=.*\b(?:dessus|visage|travail|patient|agent|figure|moi)\b)(?!.*\b(?:sang|roman|scene|chat|feu)\b).{12,120}", _relu("crachat")),
@@ -1066,6 +1076,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\blutte\b)(?=.*\blibre\b)(?=.*\bgreco)(?=.*\b(?:differences?|explique|entre|compare)\b)(?!.*\b(?:schema|tableau|fiches?|quiz|affiche)\b).{12,110}", _relu("lutte_styles")),
     (r"(?=.*\b(?:reprise|reprendre|recommencer|debuter|remettre)\b)(?=.*\b(?:course a pied|courir|la course|footing|running)\b)(?!.*\b(?:semi|marathon|blessure|apres une|operation|tableau|pdf|[68] semaines)\b).{12,110}", _relu("reprise_course")),
     (r"(?=.*\betsy\b)(?=.*\b(?:referencement|seo|tags?|mots cles|visibilite)\b)(?=.*\b(?:planners?|comment|ameliorer|quels?)\b)(?!.*\b(?:annonce complete|description pour)\b).{12,120}", _relu("etsy_seo")),
+    (r"(?=.*\bvoisine?s?\b)(?=.*\b(?:bruit|bruyante?|musique|travaux|tapage)\b)(?=.*\b(?:dire|message|mot|ecris|parler|demander)\b)(?!.*\b(?:loi|amende|police|plainte)\b).{15,130}", _relu("voisin_message")),
     (r"(?=.*\b(?:dormir|sommeil|dors)\b)(?=.*\b(?:bruit|bruits|bruyant|voisins?)\b)(?=.*\b(?:jour|journee|nuit)\b)(?!.*\b(?:plainte|loi|droit|amende|police|bebe)\b).{15,130}", _relu("dormir_bruit")),
     (r"(?=.*\ba2\b)(?=.*\b(?:permis (?:moto )?a|et a|et le a|au a)\b)(?=.*\b(?:tableau|compar\w*|differences?)\b)(?!.*\b(?:suisse|a1|b|excel|word|pdf)\b).{12,120}", _relu("a2_a_tableau")),
     (r"(?=.*\bcameras?(?: pietons?| individuelles?| corporelles?)\b)(?=.*\b(?:agents?|securite|surete|droit|regles?|porter|hopital)\b)(?!.*\b(?:police|gendarmes?|acheter|prix|moto)\b).{12,140}", _relu("camera_pieton")),
@@ -1136,6 +1147,9 @@ RULES = [(re.compile("^" + PRE + r"(?:" + rx + ")" + POST + "$"), f) for rx, f i
     (r"(?=.*\bboxe\b)(?=.*\blutt(?:e|eur)\b)(?=.*\b(?:progresser|passer|commencer|debuter|apprendre|vien[ts]|transition|adapter)\b)(?!.*\b(?:ebook|livre|affiche|compare)\b).{15,130}", _relu("lutte_boxe")),
     (r"(?:(?:peux tu |tu peux )?(?:me )?(?:fais|cree|prepare|ouvre|montre|genere|affiche)(?:[ -]moi)? )?(?:un |le |mon )?(?:suivi|tableau|carnet|releve) (?:de |des |d'|pour )?(?:mes )?(?:heures|horaires|nuits)(?: (?:de |du )?(?:travail|nuit|travaillees|au travail|de nuit))*", lambda m: __import__("heures").direct(m)),
     (r"combien (?:d'heures|de nuits|de postes) (?:(?:j'ai|ai[ -]je) (?:fait(?:es)?|travaille(?:es)?)|(?:de nuit )?(?:j'ai|ai[ -]je) (?:fait(?:es)?|travaille(?:es)?))(?: ce mois(?:[ -]ci)?)?", lambda m: __import__("heures").bilan()),
+    (r"(?:(?:peux tu |tu peux )?(?:me )?(?:fais|cree|prepare|ouvre|montre|genere|affiche)(?:[ -]moi)? )?(?:un |le |mon )?(?:suivi|tableau|carnet|journal)(?: de suivi)? (?:d'ecriture|de l'ecriture|pour suivre (?:l'ecriture|l'avancement|l'avancee))(?: (?:de |du )?(?:mon |de mon )?(?:roman|livre|manuscrit))?", lambda m: __import__("roman").direct(m)),
+    (r"(?:ou en est (?:l'ecriture de )?mon (?:suivi d'ecriture|ecriture|roman en cours)|ou en est l'ecriture de mon (?:roman|livre)|combien de mots (?:j'ai|ai[ -]je) ecrits?(?: (?:cette semaine|aujourd'hui|en tout))?)", lambda m: __import__("roman").bilan()),
+    (r"(?:reprends|importe|recupere|mets|ajoute) les chapitres (?:de|du) (?:mon |ma )?(?:manuscrit|livre|roman) (?P<x>[a-z0-9][a-z0-9' -]{2,60}?)(?: (?:dans|a) (?:mon |le )?(?:suivi|carnet|tableau)(?: d'ecriture)?)?", lambda m: __import__("roman").reprends(m)),
     (r"(?=.*\bcreatine\b)(?=.*\b(?:quand|moment|heure|dose|combien|comment|prendre|avant|apres)\b)(?!.*\b(?:acheter|prix|marque|analyse|taux|sang|rein\w*)\b).{10,110}", _relu("creatine")),
     (r"(?=.*\b(?:fiches?|flashcards?|memoriser)\b)(?=.*\bssiap ?[12]?\b)(?!.*(?:ssiap ?3|\b(?:quiz|qcm|word|video|ouvre|ouvrir|montre)\b)).{10,110}", lambda m: __import__("fiches").ssiap(m)),
     (r"(?=.*\b(?:suivi|tirelire|page|tableau de bord)\b)(?=.*\b(?:epargne\w*|economi\w+|objectif|mettre de cote)\b)(?=.*\d)(?!.*\b(?:excel|word|pdf|credit|emprunt)\b).{15,130}", lambda m: __import__("objectif").suivi(m)),

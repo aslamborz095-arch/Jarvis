@@ -2042,6 +2042,32 @@ def test_heures():
     assert "Meilleures salutations" in verif.memo("Écris une réponse polie à un recruteur suisse qui me propose un entretien mardi")
 
 
+def test_ecriture():
+    import brain, creator, instant, livre, roman as c, server, studio
+    f = c._fichier(); assert f == server._memo("Applis", c.NOM); avant = f.read_bytes() if f.is_file() else None
+    a, b = livre.trouver, livre.load
+    try:
+        f.unlink(missing_ok=True)
+        r = instant.answer("Fais-moi un tableau pour suivre l'écriture de mon roman"); assert "vide" in r, r
+        creator.CONNU.t = "J'ai écrit 1 200 mots ce matin"
+        assert "Refusé" in c.writing_log(900) and "1200 mots notés" in c.writing_log(1200)
+        assert "1 200 mots sur 60 000" in instant.answer("Combien de mots j'ai écrits cette semaine ?")
+        livre.trouver = lambda n: pathlib.Path("x.pdf"); livre.load = lambda p: {"nom": "Titre - version finale", "parts": [{"nom": "début", "titre": "", "texte": "a"}] + [{"nom": f"chapitre {i}", "titre": "", "texte": "mot " * 500} for i in (1, 2)]}
+        r = c.writing_page("Titre"); assert "2 chapitres repris" in r and c.lire()["t"] == "Titre" and c.lire()["c"][0]["m"] == 500 and "2 chapitres repris" in brain.fichier_cree(r), r
+        assert "rien remplacé" in c.writing_page("Titre")
+        assert "déjà notés" in instant.answer("Reprends les chapitres de mon manuscrit Titre dans mon suivi d'écriture")
+    finally:
+        livre.trouver, livre.load = a, b; creator.CONNU.t = ""
+        f.unlink(missing_ok=True)
+        if avant:
+            f.write_bytes(avant)
+    assert not studio.essai(studio.avec_kit(c.PAGE.replace("__E__", json.dumps(c.ETATS))))
+    r = instant.answer("Combien de protéines dans 200 g de poulet et 150 g de riz ?"); assert "riz" in r and "57 g si tout est pesé cru" in r and "64 g si" in r, r
+    assert "volaille" in instant.answer("Combien de protéines dans 200 g de poulet ?")
+    for q, m in (("Deux visiteurs se battent dans la salle d'attente, je fais quoi ?", "Alerte d'abord"), ("Deux visiteurs se disputent en salle d'attente, je fais quoi ?", "Séparez les regards"), ("Mon voisin fait du bruit le jour quand je dors, que dire ?", "Bonjour, je suis votre voisin"), ("Comment dormir le jour malgré le bruit de la rue ?", "Bouchons")):
+        assert m in (instant.answer(q) or ""), (q, instant.answer(q))
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

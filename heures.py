@@ -90,6 +90,8 @@ def hours_log(start: str, end: str, date: str = "", pause: int = 0, note: str = 
         j = auj - datetime.timedelta(1) if b <= a and datetime.datetime.now().hour * 60 + datetime.datetime.now().minute < a else auj      # nuit finie ce matin : commencée la veille
     if j > auj:
         return "Ce poste n'a pas encore commencé : il se note une fois fait."
+    if note and dit and not set(re.findall(r"[a-z]{4,}", plain(note))) <= set(re.findall(r"[a-z]{4,}", dit)):
+        note = ""      # « Garde de nuit aux urgences », jamais dit
     v = lire()
     f2 = lambda m: f"{m // 60 % 24:02d}:{m % 60:02d}"
     x = {"d": str(j), "a": f2(a), "b": f2(b), "p": int(pause) if str(pause).isdigit() and 0 < int(pause) < 180 else None, "c": re.sub(r"\s+", " ", str(note or "")).strip()[:120]}

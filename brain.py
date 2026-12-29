@@ -431,6 +431,7 @@ GROUPS = {
     "objectif": (("objectif", "suivi d", "epargne", "economiser", "tirelire", "progression", "avancement"), lambda n: n == "create_goal"),
     "fiches": (("fiche", "fiches", "flashcard", "memoriser", "apprendre par coeur", "revision", "reviser", "vocabulaire"), lambda n: n == "create_flashcards"),
     "cartes": (("invitation", "carte d'anniversaire", "carte de voeux", "anniversaire", "faire-part", "carte pour", "carte de remerciement"), lambda n: n == "create_card"),
+    "ecriture": (("ecrit", "ecriture", "mots", "roman", "chapitre", "manuscrit"), lambda n: n in ("writing_page", "writing_log")),
     "heures": (("heures", "travaille", "poste", "nuit", "garde", "pointage", "horaires"), lambda n: n in ("hours_page", "hours_log")),
     "courses": (("courses", "liste de course", "supermarche", "ingredients", "acheter"), lambda n: n in ("shopping_page", "shopping_add")),
     "journal": (("entrainement", "seance", "lutte", "muscu", "course", "couru", "footing", "boxe", "sparring", "sport"), lambda n: n in ("training_page", "training_log")),
@@ -584,7 +585,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -640,7 +641,7 @@ def _exec_outil(st, c):
     st.setdefault("ran", []).append(c["name"])
     if c["name"] == "plus_d_outils":
         return toolbox.more(str((c["args"] or {}).get("besoin", "")), tools.SPECS, st)
-    if c["name"] in CREE or c["name"] in ("application_add", "maintenance_log", "training_log", "hours_log"):
+    if c["name"] in CREE or c["name"] in ("application_add", "maintenance_log", "training_log", "hours_log", "writing_log"):
         import creator
         creator.CONNU.t = "\n".join(re.sub(r"^\s*\[[^\]]*\]\s*", "", m["content"]).split("\n[")[0] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str))
         creator.CONNU.q = re.sub(r"^\s*\[[^\]]*\]\s*", "", next((m["content"] for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")).split("\n[")[0]      # la dernière demande seule
@@ -870,7 +871,7 @@ def _call_model(st):
 
 # Résultats qui sont déjà une réponse lisible
 DIRECT = {"route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
-          "place_search", "train_search", "team_matches", "matchs_du_jour", "book_read", "job_search", "rent_search", "hours_log", "shopping_add", "training_log", "maintenance_log", "application_add", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
+          "place_search", "train_search", "team_matches", "matchs_du_jour", "book_read", "job_search", "rent_search", "writing_log", "hours_log", "shopping_add", "training_log", "maintenance_log", "application_add", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "finances_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status", "factures_list", "listing_generate"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
 AVIS = re.compile(r"\b(et|puis|ensuite|pourquoi|comment|dois|devrai[st]?|faut|puis-je|peux|laquelle|lequel|lesquel\w*|compar\w*|resume|meilleur\w*|"
@@ -894,7 +895,7 @@ def fichier_cree(out):
     if vu:      # le fichier existe : son vrai titre, sans date ni tirets
         nom = f"{vu['titre']}.{vu['nom'].rsplit('.', 1)[-1]}"
     return (f"C'est fait, monsieur : « {nom} », dans « Fichiers de Jarvis »" + (f", dossier {d.group(1)}" if d and d.group(1) else "") + ("." if vu else ". Dites « ouvre-le » pour le voir.")
-            + (" " + v.group(0) if v else "") + ("\n" + r.group(0) if (r := re.search(r"Retiré, car .+", out)) else ""))
+            + (" " + v.group(0) if v else "") + ("\n" + r.group(0) if (r := re.search(r"(?:Retiré, car|\d+ chapitres repris|Manuscrit «|Des chapitres sont) ?.+", out)) else ""))
 
 
 def lisible(st):
