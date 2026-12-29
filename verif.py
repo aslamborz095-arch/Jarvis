@@ -145,6 +145,8 @@ MEMOS += [
      "Évaluation franche de ses chances, sans pourcentage ni promesse : verdict en une phrase, trois atouts tirés de ce que tu sais de lui, deux freins réels, puis trois actions concrètes dans l'ordre. N'affirme pas sa nationalité ni son permis : dis ce qui change selon le cas."),
     (re.compile(r"(?=.*\b(?:message|sms|whatsapp|annonce\w*)\b)(?=.*\btarifs?\b)"),
      "Message prêt à copier : écris-le en entier, cinq lignes au plus. Tarif inconnu : [tarif]. Rien d'inventé (diplôme, durée, offre, ville). Il se termine par une question simple au client."),
+    (re.compile(r"(?=.*\b(?:accroches?|hooks?)\b)(?=.*\b(?:tiktok|instagram|reels?|livre|roman|video)\b)"),
+     "Donne trois accroches numérotées, douze mots au plus chacune, à dire dans les deux premières secondes, de trois styles différents (question, aveu, situation). Puis une ligne : laquelle tester d'abord et pourquoi. N'annonce jamais un livre comme disponible, sorti ou en vente si l'utilisateur ne l'a pas dit. N'invente ni personnage ni scène."),
     (re.compile(r"(?=.*\bscript\b)(?=.*\b(?:video|tiktok|reels?|short|youtube)\b)"),
      "Script vidéo : écris-le dans la réponse, prêt à tourner, sans fichier ni montage. Une ligne par plan : durée, ce qu'on voit, ce qu'on dit. Accroche dans les 2 premières secondes, phrases parlées de 12 mots au plus, total égal à la durée demandée, une seule demande à la fin."),
     (re.compile(r"(?=.*\b(?:checklist|check-?list|liste|valise|affaires|preparer|prevoir|emporter)\b)(?=.*\b(?:suisse|geneve|lausanne|valais|zurich)\b)(?!.*\b(?:emploi|candidature|entretien|lettre)\b)"),

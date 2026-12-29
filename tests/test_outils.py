@@ -1912,6 +1912,31 @@ def test_panneau_et_trajet():
     assert "médecin qui décide" in instant.answer("Un patient alcoolisé veut quitter les urgences avant d'avoir vu le médecin, qu'est-ce que je fais ?")
 
 
+def test_candidatures():
+    import brain, candidatures as c, creator, instant, studio, server, verif, panneau
+    f = c._fichier(); assert f == server._memo("Applis", c.NOM); avant = f.read_bytes() if f.is_file() else None
+    try:
+        f.unlink(missing_ok=True)
+        r = instant.answer("Fais-moi un tableau de suivi de mes candidatures en Suisse"); assert "vide" in r, r
+        assert "Aucune" in instant.answer("Où en sont mes candidatures ?")
+        creator.CONNU.t = creator.CONNU.q = "J'ai postulé chez Garde Exemple à Sion hier"
+        assert "Refusé" in c.application_add("Autre Société", status="Envoyée")
+        r = c.application_add("Garde Exemple", "Agent", "Sion", "Envoyée", "2026-12-01"); assert "11/12" in r and "ajoutée" in r, r
+        assert "Garde Exemple" in instant.answer("Où en sont mes candidatures ?").split("relancer")[1]
+        r = c.application_add("Garde exemple", status="Entretien"); assert "mise à jour" in r and "à noter" in r and len(c.lire()) == 1, r
+    finally:
+        creator.CONNU.t = creator.CONNU.q = ""
+        f.unlink(missing_ok=True)
+        if avant:
+            f.write_bytes(avant)
+    assert not studio.essai(studio.avec_kit(c.PAGE))
+    st = {"messages": [{"role": "user", "content": "[mardi 29/12/2026 04:20] Prépare un excel, tableau de suivi pour mes candidatures avec des couleurs"}]}
+    assert "applications_page" in brain.invented(st, {"name": "create_document", "args": {}})
+    assert "application_add" in [n[0] for n in brain.select_tools([{"role": "user", "content": "J'ai postulé chez Garde Exemple ce matin"}])]
+    assert "interlocuteur" in instant.answer("Une famille de quinze personnes veut entrer aux urgences pour voir un proche, comment je gère ?")
+    assert "trois accroches" in verif.memo("Écris-moi une accroche TikTok pour mon roman")
+
+
 def test_fausse_creation():
     import brain
     vrais, dits = (brain._call_model, brain.save_history), iter(["Le logigramme est prêt, monsieur.", "Votre schéma est créé."])

@@ -67,6 +67,7 @@ def create_sign(title: str, lines: list = None, kind: str = "consignes", price: 
     if genre == "vente":
         if len(titre) < 3 and ls:      # titre oublié : la première ligne nomme l'objet
             titre = ls.pop(0)
+        ls = [x for x in ls if not re.match(r"(?i)prix\b", x)]      # déjà écrit en grand
         ls = [y[:1].upper() + y[1:] for x in ls if (y := re.sub(rf"(?i)^{re.escape(titre)}\s*,?\s*|^(?:année|moteur|carburant)\s*:?\s*(?=\S)", "", x).strip())]
     if genre != "vente" and not ls:
         return "Il faut au moins une ligne de texte."
