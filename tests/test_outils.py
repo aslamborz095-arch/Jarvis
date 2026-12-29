@@ -3036,7 +3036,16 @@ def test_rien_de_personnel():
     code = "import perso,instant,pratique,contrat,entretien,brain,verif;assert perso.COMPLET==contrat.signataire()=='[Prénom et nom]' and perso.DE==\"de l'utilisateur\" and 'pneus' not in pratique.RELU and instant.answer('Quels pneus pour ma moto ?') is None and 'le 15' in instant.answer('Quel est le numéro du centre antipoison ?') and 'enregistré' in pratique.cinema_today();print('ok')"
     r = subprocess.run([sys.executable, "-c", code], cwd=base, capture_output=True, text=True, encoding="utf-8", env={**os.environ, "JARVIS_PERSO": str(TMP / "absent.json"), "PYTHONIOENCODING": "utf-8"})
     assert r.stdout.strip().endswith("ok"), r.stderr[-600:]
-    import perso, contrat, pratique
+    import perso, contrat, pratique, server, updater, threading
+    from starlette.testclient import TestClient
+    g = perso.FILE, threading.Timer; perso.FILE = TMP / "ecrit" / "perso.json"; threading.Timer = lambda *a, **k: types.SimpleNamespace(start=lambda: None)
+    try:
+        c = TestClient(server.app, base_url="http://127.0.0.1"); h = {"X-Jarvis-Token": server.TOKEN or ""}
+        assert c.post("/api/perso", json={"prenom": "Zoé"}, headers=h).json().get("ok") and json.loads(perso.FILE.read_text(encoding="utf-8"))["prenom"] == "Zoé"
+        assert c.post("/api/perso", json={"ville": "Lyon"}, headers=h).status_code == 400
+        assert c.get("/api/sync", headers=h).json()["de"] == "de Camille"
+    finally:
+        perso.FILE, threading.Timer = g
     assert contrat.signataire() == "Camille Exemple" and perso.DE == "de Camille" and pratique.vehicule("ma clio")[0] == "Clio" and "data/" in (base / ".gitignore").read_text()
 
 

@@ -557,7 +557,7 @@ def update_now(request: Request, x_jarvis_token: str = Header("")):
 def perso_set(d: dict, request: Request, x_jarvis_token: str = Header("")):
     """Ce qui concerne la personne (nom, ville, véhicules…), écrit dans data/perso.json, sur ce PC seulement ; relu au redémarrage."""
     auth(x_jarvis_token, request)
-    import threading, perso
+    import json, threading, perso
     if not d.get("prenom"):
         raise HTTPException(400, "Prénom manquant")
     perso.FILE.parent.mkdir(exist_ok=True)
