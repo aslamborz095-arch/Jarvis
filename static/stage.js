@@ -69,6 +69,17 @@
     a.href = c.genre === "3d" ? "/atelier" : c.genre === "appli" || c.genre === "site" ? lien(c, true) : lien(c); if (c.genre !== "3d") a.target = "_blank";
     return a;
   }
+  // Une marche à suivre se suit : toucher une étape la coche, le fil descend jusqu'à la suivante
+  function marche(u) {
+    u.classList.add("marche"); const L = [...u.children];
+    const vue = () => { const n = L.findIndex((x) => !x.classList.contains("fait")); L.forEach((x, i) => { x.classList.toggle("suit", i === n && n > 0); x.setAttribute("aria-checked", x.classList.contains("fait")); }); return n; };
+    L.forEach((li, i) => {
+      li.tabIndex = 0; li.setAttribute("role", "checkbox"); const v = svg('<path d="M6 12.500l4 4 8-9"/>'); v.classList.add("v"); li.prepend(v);
+      const coche = () => { const f = !li.classList.contains("fait"); L.forEach((x, j) => { if (f ? j <= i : j >= i) x.classList.toggle("fait", f); }); const n = vue(); if (n < 0) window.FX3D?.signal?.("ok"); else if (f) { window.FX3D?.signal?.("touche"); L[n].scrollIntoView({ block: "nearest", behavior: CALME ? "auto" : "smooth" }); } };
+      li.onclick = (e) => { if (e.target.closest("a") || String(getSelection())) return; coche(); };
+      li.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); coche(); } };
+    }); vue();
+  }
   const CALME = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const WALL = () => document.body.classList.contains("wallpaper");
 
@@ -123,6 +134,7 @@
       if (PUCE.test(corps[i]) || (court(corps[i]) && i + 1 < corps.length && court(corps[i + 1]))) {
         const puce = PUCE.test(corps[i]), u = el("ul", "s-l" + (corps[i].match(PUCE)?.[1] ? " num" : ""));
         for (let n = 0; i < corps.length && (puce ? PUCE.test(corps[i]) : court(corps[i])); i++, n++) { const li = riche(el("li"), corps[i].replace(PUCE, ""), true); li.style.setProperty("--i", Math.min(n, 12)); u.append(li); }
+        if (u.classList.contains("num") && u.children.length > 2) marche(u);
         k.append(u); continue;
       }
       k.append(riche(el("p", "s-p"), corps[i++]));

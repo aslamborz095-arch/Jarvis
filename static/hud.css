@@ -363,3 +363,11 @@ body.thinking .barre::before,body.thinking .barre::after{opacity:1;animation:tou
 
 /* ---------- Liaison perdue : tout pâlit, l'orbe se défait ---------- */
 .barre,.rail,.jour,.log,#hint{transition:opacity .8s,filter .8s}body.perdu .rail,body.perdu .jour,body.perdu .log{opacity:.4;filter:saturate(.2)}body.perdu #hint{visibility:hidden}body.perdu #state{color:#ffb454}
+
+/* ---------- Marche à suivre : on touche une étape, elle se coche, le fil descend ---------- */
+.s-l.marche li{padding:11px 0 11px 42px;cursor:pointer;outline:none;transition:color .35s;-webkit-tap-highlight-color:transparent}.s-l.marche li:first-child{border-top-color:transparent}
+.s-l.marche li::before{left:0;top:9px;width:26px;height:26px;border-radius:50%;box-sizing:border-box;border:1.5px solid color-mix(in srgb,var(--c) 45%,transparent);display:grid;place-items:center;font-size:14px;line-height:1;background:#06131b;z-index:1;transition:background .3s,border-color .3s,color .3s,box-shadow .3s}
+.s-l.marche li::after{content:"";position:absolute;left:12px;top:35px;bottom:-10px;width:2px;background:linear-gradient(#6fe3a8,#6fe3a8) 0 0/100% 0 no-repeat,color-mix(in srgb,var(--c) 16%,transparent);transition:background-size .45s cubic-bezier(.4,0,.2,1)}.s-l.marche li:last-child::after{display:none}
+.s-l.marche .v{position:absolute;z-index:2;left:3px;top:12px;width:20px;height:20px;fill:none;stroke:#04150d;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .3s .08s}
+.s-l.marche li.fait{color:#7f99a3}.s-l.marche li.fait b{color:#9fb6bf}.s-l.marche li.fait::before{background:#6fe3a8;border-color:#6fe3a8;color:transparent}.s-l.marche li.fait::after{background-size:100% 100%,auto}.s-l.marche li.fait .v{stroke-dashoffset:0}
+.s-l.marche li.suit{color:#fff}.s-l.marche li.suit::before{border-color:var(--c);box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 16%,transparent)}@media(hover:hover){.s-l.marche li:hover::before{border-color:var(--c)}}.s-l.marche li:focus-visible::before{box-shadow:0 0 0 3px var(--c)}

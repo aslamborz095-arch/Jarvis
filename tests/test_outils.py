@@ -3301,6 +3301,22 @@ def test_pages_a_jour():
     assert "auth(" in inspect.getsource(server.memo_version)
 
 
+def test_rentable():
+    import rentable as k, instant, studio, brain
+    g = studio.APPS, studio.vignette, brain._cartes; vus = []
+    studio.APPS, studio.vignette, brain._cartes = TMP / "rent", lambda *a: None, lambda n, r: vus.append(n)
+    try:
+        r = instant.answer("Combien de planners vendre à 7 euros pour gagner 500 euros par mois ?"); assert "à 7 €" in r and "Pour 500 €" in r and f"{-(-500 // k.net('planner', 7)):.0f} ventes" in r, r
+        h = (TMP / "rent" / k.NOM).read_text(encoding="utf-8"); assert '"but": 500' in h and '"prix": 7' in h and "__G__" not in h
+        assert "Ebook sur Amazon" in instant.answer("Mon ebook est-il rentable ?") and "Planner" in instant.answer("Comment calculer mon prix de revient pour un planner ?") and len(vus) == 3
+        assert abs(k.net("ebook", 4.99, 0) - 3.227) < .01 and "frais mangent presque tout" in instant.answer("Mon planner à 1 euro est-il rentable ?")
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    for q, m in (("Un enfant s'est coincé le doigt dans une porte, que faire ?", "bagues"), ("Un enfant s'est perdu aux urgences, que faire ?", "Enfant perdu"), ("Comment gérer un patient en crise psychotique ?", "voix vous disent"), ("Comment négocier un achat de moto d'occasion ?", "HistoVec"), ("Comment écrire la première page d'un roman ?", "déséquilibre"),
+                 ("Écris un message pour demander un avis à un client Etsy", "boutique m'aide"), ("Comment préparer mon chat à un déménagement en Suisse ?", "21 jours")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
