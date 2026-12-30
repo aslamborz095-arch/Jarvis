@@ -1070,6 +1070,7 @@ MOMENT = rf"(?:ce soir|cette nuit|ce matin|cet apres[- ]midi|(?:demain|apres[- ]
 QUAND = rf"(?:{MOMENT}|aujourd'hui|du jour|demain|apres[- ]demain|{DAYS}(?: prochain)?|(?:ce |le )?week[- ]?end|(?:de )?(?:la|cette) semaine|les prochains jours)"
 SON = r"(?:le |du )?(?:son|volume)"
 RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) for rx, f in [
+    (r"(?=.*\b(?:dormir|sommeil|dors)\b)(?=.*\b(?:en ete|l'ete|cet ete|juillet|aout)\b)(?!.*\b(?:bebe|enfant|chien|chat|camping)\b).{12,120}", _relu("dormir_chaleur")),
     (r"(?=.*\bmassage cardiaque\b)(?=.*\b(?:entrain\w*|m'entrainer|exercice|reviser|pratiquer|metronome|rythme)\b)(?!.*\brappel\w*\b).{10,120}", lambda m: __import__("coeur").direct(m.string) if not m.string.count("metronome") else __import__("pratique").premiers_secours("arret") + __import__("coeur").direct()),
     (rf"(?:(?:mets|met|regle|baisse|monte|passe) )?{SON}(?: du pc)? (?:a |sur )?(?P<n>\d{{1,3}}) ?%?", _pc("volume", "n")),
     (rf"(?:monte|augmente)(?: un peu)? {SON}(?: un peu)?|plus fort", _media("volume+", "Volume augmenté.")),
@@ -1147,6 +1148,13 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\bbatterie\b)(?=.*\b(?:moto|§M)\b)(?=.*\b(?:hiver|recharg\w*|charger|chargeur|entretenir|hivernage)\b)(?!.*(?:combien de temps|combien d'heures|prix|acheter|telephone|risques?|danger\w*|explos\w*|gonfl\w*|trop)).{12,120}", _relu("batterie")),
     (r"(?:(?:quelles? sont|donne(?:-moi| moi)?|quoi de neuf|c'est quoi) )?(?:les |l')?(?:dernieres? |recentes? )?(?:nouvelles|actualites?|actus?|infos?)(?: locales?)?(?: du jour)? (?:a |sur )?(?P<v>ici|dans ma ville|(?<= a )[a-z' -]{3,25})", _news_ville),
     (r"(?=.*\b(?:temps|meteo|conditions?|puis-je|je peux|bon jour)\b)(?=.*\b(?:faire de la moto|rouler (?:en|a) moto|sortir la moto|prendre la moto|balade (?:en|a) moto)\b)(?!.*(?:permis|assurance|prix|combien)).{12,110}", _moto_temps),
+    (r"(?=.*\b(?:clients?|eleves?)\b)(?=.*\b(?:coaching|coach|seances?)\b)(?=.*\b(?:trouver|attirer|decrocher|avoir|premiers?)\b)(?=.*\b(?:comment|ou|idees?|conseils?)\b)(?!.*\b(?:message|mail|annule|absent|suivi|tableau|tarif|prix)\b).{15,120}", _relu("clients_coaching")),
+    (r"(?=.*\b(?:stress|trac|angoisse|nerveux|pression)\b)(?=.*\b(?:competition|combat|tournoi|match)\b)(?=.*\b(?:avant|gerer|calmer|reduire|enlever)\b)(?!.*\b(?:entretien|roman|scene|dormir)\b).{12,120}", _relu("stress_competition")),
+    (r"(?=.*\b(?:visiteurs?|famille|proche|personne)\b)(?=.*\b(?:heures? de visite|hors des heures|apres les visites|visites? (?:terminees?|finies?))\b)(?!.*\b(?:mail|affiche|panneau|roman)\b).{15,140}", _relu("hors_visite")),
+    (r"(?=.*\bmots?[ -]cles?\b)(?=.*\b(?:kdp|amazon|livre|roman|ebook)\b)(?=.*\b(?:choisir|comment|quels?|trouver|conseils?)\b)(?!.*\b(?:propose|donne|ecris|liste)\b).{12,120}", _relu("mots_cles_kdp")),
+    (r"(?=.*\b(?:quand|moment|combien de temps avant|comment)\b)(?=.*\b(?:billets?|reserver)\b)(?=.*\b(?:trains?|tgv|sncf|ouigo)\b)(?=.*\b(?:cher|prix|acheter|reserver|economiser)\b)(?!.*\b(?:avion|bus|remboursement|annuler)\b).{12,120}", _relu("billet_train")),
+    (r"(?=.*\bampoules?\b)(?=.*\b(?:pieds?|talon|orteils?|mains?|chaussures?|percer)\b)(?!.*\b(?:phare|led|voiture|moto|plafond)\b).{10,110}", _relu("ampoule_pied")),
+    (r"(?=.*\b(?:combien|prix|coute|cout|tarif|frais|payer)\b)(?=.*\bpermis (?:de (?:travail|sejour)|[blg]\b))(?=.*\b(?:suisse|vaud|geneve|valais|permis [blg]\b))(?!.*\b(?:conduire|moto|voiture)\b).{12,120}", _relu("prix_permis_suisse")),
     (r"(?=.*(?:travail de nuit|de nuit|par nuit|nuits))(?=.*(?:duree|combien d'heures|heures? max\w*|combien de (?:jours de )?repos|temps de repos))(?=.*(?:travail|poste|hopital|service|semaine))(?!.*(?:suisse|geneve|vaud|bruit|voisin|drone|sommeil|dormir|prime|payee?s?|lutte|sport|bebe|enfant)).{15,120}", _relu("nuit")),
     (r"(?=.*\b(?:primes?|indemnites?|majoration)\b)(?=.*\b(?:de nuit|nuits?)\b)(?=.*\b(?:hopital|hospitali\w+|chu)\b)(?!.*(?:suisse|dimanche|taxi)).{15,120}", _relu("primenuit")),
     (r"(?=.*\b(?:fouill\w+|palp\w+|inspecter|ouvrir un sac)\b)(?=.*\b(?:agents?|vigile|securite|surete|j'ai le droit|ai-je le droit|puis-je|je peux)\b)(?!.*\b(?:suisse|geneve|vaud|police|policier|fichiers?|dossiers?|douane)\b).{15,130}", _relu("fouille")),
@@ -1567,6 +1575,8 @@ def answer(message):
     if (r := __import__("signature").demande(message)):
         return r
     if (r := __import__("montage").demande(message)):
+        return r
+    if (r := __import__("collage").demande(message)):
         return r
     if (r := __import__("compare").demande(message)):
         return r

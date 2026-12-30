@@ -3547,6 +3547,32 @@ def test_proteger_et_alphabet():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_collage():
+    import collage as k, instant
+    from PIL import Image
+    g = k.ROOT; k.ROOT = TMP / "Jarvis"; (k.ROOT / "Photos").mkdir(parents=True, exist_ok=True)
+    try:
+        T = [(800, 600), (600, 900), (1000, 500), (700, 700), (500, 900)]
+        P = [k.ROOT / "Photos" / f"vue{i}.png" for i in range(5)]
+        for i, (p, t) in enumerate(zip(P, T)):
+            Image.new("RGB", t, (40 * i + 40, 90, 200 - 30 * i)).save(p); os.utime(p, (1e9 + i, 1e9 + i))
+        r = instant.answer(f"Fais un avant après avec {P[0]} et {P[1]}"); assert "prêt" in r and "Originaux intacts" in r, r
+        r = instant.answer("Fais un collage carré de mes quatre dernières photos"); assert "4 photos, 1080 × 1080" in r, r
+        L = sorted((k.ROOT / "Images").glob("*.jpg")); assert len(L) == 2 and {Image.open(x).size for x in L} == {(1080, 1350), (1080, 1080)}
+        assert "que 5 photos" in instant.answer("Fais un collage de mes 9 dernières photos")
+        for n in range(2, 10):      # ni trou ni chevauchement, tout reste dans la feuille
+            Z = k.rangees([(1.5, .7, 1, 1.78)[i % 4] for i in range(n)], 1080, 1350)
+            assert len(Z) == n and all(x >= 0 and y >= 0 and x + l <= 1080 and y + h <= 1350 and l > 40 and h > 40 for x, y, l, h in Z), (n, Z)
+            assert sum(l * h for _, _, l, h in Z) > .85 * 1080 * 1350, n
+        assert k.photo_collage([str(P[0])]).startswith("Erreur") and k.demande("Fais un collage de vidéos") is None
+    finally:
+        k.ROOT = g
+    for q, m in (("Comment trouver des clients pour du coaching sportif à domicile ?", "Votre entourage"), ("Comment gérer le stress avant une compétition de lutte ?", "routine fixe"), ("Comment bien dormir en été quand je travaille de nuit ?", "Aérez"),
+                 ("Un visiteur veut entrer aux urgences hors des heures de visite, je réponds quoi ?", "soignant qui décide"), ("Comment choisir les mots-clés de mon livre sur Amazon KDP ?", "Sept cases"), ("Quel est le meilleur moment pour acheter un billet de train pas cher ?", "ouverture des ventes"),
+                 ("J'ai une ampoule au pied, je fais quoi ?", "ne la percez pas"), ("Combien coûte un permis de travail en Suisse et qui le demande ?", "65 francs")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

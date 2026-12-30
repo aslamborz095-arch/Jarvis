@@ -358,8 +358,8 @@ GROUPS = {
     "video": (("video", "vidéo", "tiktok", "reel", "short", "clip", "montage", "youtube", "youtu.be", "podcast", "audio", "enregistrement",
                "memo vocal", "mémo vocal", "transcri", "reunion", "réunion", "filme", "enregistre l'ecran", "enregistre l'écran"),
               lambda n: n in ("create_video", "video_edit", "generate_image", "media_summarize", "screen_record")),
-    "retouche": (("image", "photo", "detour", "détour", "fond", "redimension", "recadr", "filigrane", "compress", "logo", "miniature"),
-                 lambda n: n in ("image_edit", "generate_image", "image_look")),
+    "retouche": (("image", "photo", "detour", "détour", "fond", "redimension", "recadr", "filigrane", "compress", "logo", "miniature", "collage", "avant apres", "avant/apres"),
+                 lambda n: n in ("image_edit", "photo_collage", "generate_image", "image_look")),
     "traduction": (("tradui", "traduction", "interprete", "interprète", "en anglais", "en espagnol", "en russe", "en arabe", "en allemand",
                     "en chinois", "en turc", "en italien", "dis-le en", "comment on dit"),
                    lambda n: n in ("translate_speak", "interpreter_mode", "translate_document")),
@@ -612,7 +612,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"pdf_sign", "signature_page", "compare_documents", "teleprompter_show", "psycho_tests", "emergency_guide", "phrases_show", "profit_page", "handover_page", "cpr_show", "fire_drill", "swiss_budget", "interview_practice", "session_show", "mechanism_show", "visit_page", "menu_page", "posts_page", "posts_plan", "departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"photo_collage", "pdf_sign", "signature_page", "compare_documents", "teleprompter_show", "psycho_tests", "emergency_guide", "phrases_show", "profit_page", "handover_page", "cpr_show", "fire_drill", "swiss_budget", "interview_practice", "session_show", "mechanism_show", "visit_page", "menu_page", "posts_page", "posts_plan", "departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"video_edit", "creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 

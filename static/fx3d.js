@@ -154,6 +154,30 @@ const dixieme = (() => {
 })();
 function minuteur(fin, total) { dixieme.fin = fin; if (fin) dixieme.total = total; }
 
+// Le sol : une nappe de points sous l'orbe. Chaque question, chaque changement d'état, chaque mot dit y envoie une onde qui s'éloigne
+const sol = (() => {
+  const nx = LOW ? 84 : 120, nz = LOW ? 30 : 44, p = new Float32Array(nx * nz * 3); let i = 0;
+  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) { p[i++] = (x / (nx - 1) - 0.5) * 22; p[i++] = 0; p[i++] = 2.2 - Math.pow(z / (nz - 1), 1.35) * 15; }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { t: U.t, voix: U.voix, col: U.col, px: { value: 1 }, etat: U.etat, onde: { value: 40 }, vie: { value: 0 }, foyer: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float t, voix, px, onde, vie, foyer; uniform vec3 etat; varying float l;
+void main(){
+  vec3 p = position; float d = length(vec2(p.x - foyer, (p.z + 1.) * 1.15));
+  float front = exp(-pow((d - onde) * .95, 2.)) * exp(-onde * .13);                                  // l'onde s'éloigne et s'éteint
+  float parle = etat.z * voix * sin(d * 2.6 - t * 7.) * exp(-d * .2);                                // la voix fait des cercles
+  float ecoute = etat.x * sin(d * 2.2 + t * 4.) * exp(-d * .22) * (.35 + voix);                      // l'écoute les ramène vers l'orbe
+  float houle = sin(p.x * .7 + t * .5) * sin(p.z * .8 - t * .37);
+  float h = houle * .09 + front * .85 + parle * .55 + ecoute * .22; p.y += h;
+  vec4 m = modelViewMatrix * vec4(p, 1.); float loin = -m.z;
+  l = (.6 + .4 * houle + front * 1.9 + max(parle, 0.) * 2.6 + max(ecoute, 0.) * 1.8) * smoothstep(21., 11., loin) * smoothstep(11., 6., abs(p.x)) * smoothstep(0., .9, vie * 14. - d) * (.55 + .45 * exp(-d * .16));
+  gl_PointSize = px * (2.6 + front * 2.) * 13. / loin; gl_Position = projectionMatrix * m;
+}`,
+    fragmentShader: `uniform vec3 col; varying float l; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; gl_FragColor = vec4(mix(col, vec3(1.), clamp(l - .5, 0., .45)), (1. - d) * l); }` }));
+  m.frustumCulled = false; m.position.y = -3.35; scene.add(m); return m;
+})();
+let rond = 40;
+const vague = () => { if (!CALME) rond = 0.2; };
+
 // Mode ambiant : la journée entière en un cadran de 24 heures, minuit en bas, midi en haut. Le jour en doré, la nuit à peine visible, un point pour maintenant, un trait par rappel
 const jour24 = new THREE.Group(); cadran.add(jour24); jour24.visible = false;
 const J24 = { vu: 0, soleil: [], rappels: [], fait: "", mats: [] }, angle24 = (h) => -Math.PI / 2 - (h / 24) * Math.PI * 2;
@@ -292,9 +316,9 @@ let last = 0, t0 = performance.now(), touched = performance.now(), avant = "idle
 const poids = U.etat.value, but = new THREE.Vector3(), FLASH = { ok: 0x8dffc4, ko: 0xff5148 };
 // Réussite ou échec : bref, puis l'orbe reprend la couleur de son état
 function signal(quoi) {
-  if (quoi === "recu") { choc = -0.4; recu = CALME ? 0 : 1; touched = performance.now(); return; }      // une question vient d'entrer
+  if (quoi === "recu") { choc = -0.4; vague(); recu = CALME ? 0 : 1; touched = performance.now(); return; }      // une question vient d'entrer
   if (quoi === "touche") { touche = Math.min(1, touche + 0.34); touched = performance.now(); return; }      // chaque lettre tapée effleure la surface
-  humeur = quoi; fin = performance.now() + (quoi === "ko" ? 850 : 650); touched = performance.now(); if (quoi === "ok" && !CALME) { eclat = 0; choc = -0.4; } }
+  humeur = quoi; fin = performance.now() + (quoi === "ko" ? 850 : 650); touched = performance.now(); if (quoi === "ok") { eclat = CALME ? eclat : 0; choc = CALME ? choc : -0.4; vague(); } }
 U.naiss.value = CALME ? 1 : 0;
 for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = performance.now(); }, { passive: true });
 function frame(now) {
@@ -304,7 +328,7 @@ function frame(now) {
   if (!window.FX_SLEEP && !(LOW && idle && now - touched > 59000)) watchLag(now - last, goal + 8);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const t = (now - t0) / 1000, st = HUMEUR[FX.state] ? FX.state : "idle", lvl = FX.level || 0, k = Math.min(1, dt * 4);
-  if (st !== avant) { if (avant === "thinking") { for (const s of sats) s.on = 0; nSat = 0; } else if (st === "thinking") pense = 0; avant = st; choc = -0.4; }        // chaque changement d'état traverse l'orbe de haut en bas
+  if (st !== avant) { if (avant === "thinking") { for (const s of sats) s.on = 0; nSat = 0; } else if (st === "thinking") pense = 0; avant = st; choc = -0.4; vague(); }        // chaque changement d'état traverse l'orbe de haut en bas
   if (choc < 4) choc += dt * 3.4;
 
   const flash = now < fin, ko = flash && humeur === "ko" ? (fin - now) / 850 : 0;
@@ -353,6 +377,7 @@ function frame(now) {
   recu = Math.max(0, recu - dt * 1.7); touche = Math.max(0, touche - dt * 2.4);
   coeur.scale.setScalar(1.25 * souffle * (1 + recu * 1.1 + touche * 0.35 + bat * 0.75)); halo.scale.setScalar(6.4 * souffle * (1 + recu * .22 + bat * .2));
   bloom.strength = (LOW ? 0.55 : 0.65) + voix * 0.3;
+  if (rond < 40) rond += dt * (6.5 + rond * 0.35); { const u = sol.material.uniforms; u.onde.value = rond; u.px.value = ratio(); u.foyer.value = reactor.position.x; u.vie.value = CALME ? 1 : Math.min(1, u.vie.value + dt * 0.45); sol.visible = level < 3 && !FX.perdu; }
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;
 
   if (prise.id === null) { prise.ax += prise.vx * dt; prise.ay += prise.vy * dt; prise.vx *= Math.exp(-dt * 1.5); prise.vy *= Math.exp(-dt * 1.5); prise.ay += (Math.round(prise.ay / 6.2832) * 6.2832 - prise.ay) * Math.min(1, dt * 0.9); }      // l'élan s'éteint, l'orbe se redresse
