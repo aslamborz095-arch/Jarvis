@@ -371,3 +371,6 @@ body.thinking .barre::before,body.thinking .barre::after{opacity:1;animation:tou
 .s-l.marche .v{position:absolute;z-index:2;left:3px;top:12px;width:20px;height:20px;fill:none;stroke:#04150d;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .3s .08s}
 .s-l.marche li.fait{color:#7f99a3}.s-l.marche li.fait b{color:#9fb6bf}.s-l.marche li.fait::before{background:#6fe3a8;border-color:#6fe3a8;color:transparent}.s-l.marche li.fait::after{background-size:100% 100%,auto}.s-l.marche li.fait .v{stroke-dashoffset:0}
 .s-l.marche li.suit{color:#fff}.s-l.marche li.suit::before{border-color:var(--c);box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 16%,transparent)}@media(hover:hover){.s-l.marche li:hover::before{border-color:var(--c)}}.s-l.marche li:focus-visible::before{box-shadow:0 0 0 3px var(--c)}
+
+/* ---------- Les mots se matérialisent : lumière, puis encre ---------- */
+#say.typing::after{content:none}.mot{animation:mot .52s both cubic-bezier(.2,.7,.2,1)}@keyframes mot{0%{opacity:0;color:#fff;text-shadow:0 0 18px var(--accent),0 0 4px #fff}40%{opacity:1;color:#fff;text-shadow:0 0 14px var(--accent),0 0 2px #fff}100%{opacity:1;text-shadow:0 0 0 transparent}}

@@ -252,8 +252,22 @@ function typeOut(text, userText) {
   el.innerHTML = ""; el.classList.add("typing");
   if (userText) { const u = document.createElement("span"); u.className = "u"; u.textContent = "« " + userText + " »"; el.appendChild(u); }
   const t = document.createTextNode(""); el.appendChild(t);
-  let i = 0;
-  typer = setInterval(() => { t.data = text.slice(0, i += 2); if (i >= text.length) { clearInterval(typer); el.classList.remove("typing"); } }, 28);
+  if (CALME || document.hidden) { t.data = text; return el.classList.remove("typing"); }
+  const M = text.match(/\s*\S+/g) || [text], pas = Math.max(1, Math.round(M.length / 45)); let i = 0;      // deux secondes au plus, même pour un long texte
+  const mot = () => { i += pas; encre(t, M.slice(0, i).join("")); if (i >= M.length) { clearInterval(typer); el.classList.remove("typing"); } };
+  mot(); typer = setInterval(mot, 44);
+}
+// Chaque mot arrive en lumière, puis rejoint le texte : un seul nœud reste, celui que la voix éclaire phrase par phrase
+function encre(n, texte) {
+  const S = []; for (let e = n.nextSibling; e?.className === "mot"; e = e.nextSibling) S.push(e);
+  const vu = n.data + S.map((e) => e.textContent).join(""), vide = n.data === "…" || !vu;
+  if (CALME || document.hidden || (!vide && !texte.startsWith(vu)) || texte === "…") { S.forEach((e) => e.remove()); n.data = texte; return; }
+  if (vide) n.data = "";
+  let ici = S.at(-1) || n; const neufs = texte.slice(vide ? 0 : vu.length).match(/\s*\S+\s*?|\s+$/g) || [];
+  neufs.forEach((m, i) => {
+    const e = document.createElement("span"); e.className = "mot"; e.textContent = m; e.style.animationDelay = Math.min(i, 14) * 24 + "ms"; ici.after(e); ici = e;
+    e.onanimationend = () => { e.fini = 1; for (let p = n.nextSibling; p?.className === "mot" && p.fini; p = n.nextSibling) { n.data += p.textContent; p.remove(); } };
+  });
 }
 let lastAsked = "", lastWake = "";
 
@@ -406,7 +420,7 @@ function liveStart(userText) {
   player?.pause(); window.speechSynthesis?.cancel();
 }
 function liveAdd(piece) {
-  live.buf += piece; live.node.data = clean(live.buf);
+  live.buf += piece; encre(live.node, clean(live.buf).trimEnd());
   $("say").scrollTop = 1e9;
   for (let m; (m = live.buf.slice(live.said).match(/^[\s\S]*?[.!?…:](?=\s)|^[\s\S]*?\n/)); ) {   // phrase complète → voix tout de suite
     live.said += m[0].length;
@@ -415,11 +429,11 @@ function liveAdd(piece) {
 }
 function liveReset() {
   live.buf = ""; live.said = 0; live.q = []; live.gen++; live.busy = false;
-  if (live.node) live.node.data = "…";
+  if (live.node) encre(live.node, "…");
   player?.pause();
 }
 function liveEnd(text) {
-  live.on = false; if (live.node) live.node.data = text;
+  live.on = false; if (live.node) encre(live.node, text);
   $("say").classList.remove("typing");
 }
 function sayQueue(sentence) { if (!live.failed) { live.q.push(sentence); sayNext(); } }
@@ -464,7 +478,7 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", profit_page: "RENTABILITÉ", handover_page: "RELÈVE", handover_add: "RELÈVE", cpr_show: "MASSAGE CARDIAQUE", fire_drill: "EXERCICE INCENDIE", swiss_budget: "BUDGET SUISSE", interview_practice: "ENTRETIEN ORAL", session_show: "SÉANCE GUIDÉE", mechanism_show: "ANIMATION", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", phrases_show: "PHRASES UTILES", profit_page: "RENTABILITÉ", handover_page: "RELÈVE", handover_add: "RELÈVE", cpr_show: "MASSAGE CARDIAQUE", fire_drill: "EXERCICE INCENDIE", swiss_budget: "BUDGET SUISSE", interview_practice: "ENTRETIEN ORAL", session_show: "SÉANCE GUIDÉE", mechanism_show: "ANIMATION", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
   if (form) form.append("live", "1");

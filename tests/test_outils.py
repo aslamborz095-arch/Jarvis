@@ -3329,6 +3329,22 @@ def test_heures_sup():
     assert not c or ('id="fin"' in c and "pagereveal" in c)
 
 
+def test_langues():
+    import langues as k, instant, studio, brain
+    g = studio.APPS, studio.vignette, brain._cartes; vus = []
+    studio.APPS, studio.vignette, brain._cartes = TMP / "lang", lambda *a: None, lambda n, r: vus.append(n)
+    try:
+        assert all(len(x) == len(k.LANGUES) + 1 and all(x) for L in k.P.values() for x in L)
+        r = instant.answer("Donne-moi des phrases utiles en allemand pour l'hôpital"); assert "Wo haben Sie Schmerzen?" in r and vus == ["phrases_show"], r
+        h = (TMP / "lang" / k.NOM).read_text(encoding="utf-8"); assert '"de"' in h and "__P__" not in h and "__X__" not in h
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    for q, m in (("Une femme enceinte a des contractions dans la salle d'attente, que faire ?", "combien de semaines"), ("Un patient menace de se suicider aux urgences, que faire ?", "3114"), ("Comment faire un bon titre pour un planner Etsy ?", "moins de 15 mots"), ("Comment progresser en lutte debout ?", "Deux attaques"), ("Comment répondre à un recruteur suisse qui propose un salaire trop bas ?", "Salarium"),
+                 ("Qu'est-ce que je peux cuisiner avec des œufs et du riz ?", "Riz sauté"), ("Comment changer un pneu de voiture ?", "Calez la roue")):
+        assert m in (instant.answer(q) or ""), q
+    assert brain.coupee("1 œuf, 100 g de riz cu") and not brain.coupee("2 œufs, 100 g de riz") and not brain.coupee("3 séries, 2 min")
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
