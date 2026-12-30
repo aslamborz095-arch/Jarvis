@@ -230,7 +230,7 @@ function evolveCard(e) {
 const LABELS = { listening: "J'ÉCOUTE", thinking: "ANALYSE", speaking: "RÉPONSE", "": "EN VEILLE" };
 function setState(s, label) {
   document.body.classList.remove("listening", "thinking", "speaking");
-  if (s) document.body.classList.add(s);
+  if (s) { document.body.classList.add(s); reveille(); }
   if (window.FX) FX.state = s || "idle";
   const t = label || LABELS[s] || "EN VEILLE";
   if ($("state").textContent !== t) { $("state").classList.remove("neuf"); void $("state").offsetWidth; $("state").classList.add("neuf"); }
@@ -258,6 +258,23 @@ let lastAsked = "", lastWake = "";
   [tire(T), tire(P), tire(P)].forEach(([nom, q]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = nom; b.title = q; b.onclick = () => send(q); z.appendChild(b); });
   $("hint").appendChild(z);
 })();
+
+// ---------- Mode ambiant : trois minutes sans geste, l'interface s'efface, l'orbe reste avec l'heure et l'essentiel ----------
+let geste = Date.now(), heureV = 0;
+function reveille() {
+  geste = Date.now(); if (!document.body.classList.contains("repos")) return;
+  document.body.classList.remove("repos"); clearInterval(heureV); window.FX3D?.suivre?.(); window.FX3D?.signal?.("recu");
+}
+function endort() {
+  if (document.body.matches(".repos,.scene,.wallpaper,.booting,.listening,.thinking,.speaking") || CONV || $("input").value || document.querySelector(".modal:not([hidden])") || (rec || srec)) return;
+  const v = $("veille"), n = (e) => (e?.textContent || "").replace(/\s+/g, " ").trim(), m = $("meteo"), r = document.querySelector("#agenda p");
+  const h = () => { const d = new Date(); v.children[0].textContent = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); v.children[1].textContent = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
+  h(); clearInterval(heureV); heureV = setInterval(h, 5000);
+  v.children[2].textContent = [m.hidden ? "" : [m.querySelector("b"), m.querySelector("b + div")].map(n).filter(Boolean).join(", "), r ? "Prochain rappel : " + [n(r.querySelector("i")), n(r).slice(n(r.querySelector("i")).length)].filter(Boolean).join(" ") : ""].filter(Boolean).join("   ·   ");
+  document.body.classList.add("repos"); window.FX3D?.suivre?.();
+}
+for (const e of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(e, reveille, { passive: true });
+setInterval(() => { if (Date.now() - geste > 180000 && !document.hidden) endort(); }, 5000);
 
 // ---------- Conversation mains libres ----------
 let CONV = false;
@@ -436,7 +453,7 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", mechanism_show: "ANIMATION", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", session_show: "SÉANCE GUIDÉE", mechanism_show: "ANIMATION", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
   if (form) form.append("live", "1");

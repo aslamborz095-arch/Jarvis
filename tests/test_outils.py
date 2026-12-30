@@ -3174,6 +3174,21 @@ def test_mecanique():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_guide():
+    import guide as k, instant, studio, brain, types
+    g = studio.APPS, studio.vignette, brain._cartes; vus = []
+    studio.APPS, studio.vignette, brain._cartes = TMP / "guide", lambda *a: None, lambda n, r: vus.append(r)
+    try:
+        assert all(set(p["p"]) == set(k.DEBOUT) and all(len(p["p"][j]) == 3 for j in ("jp", "jl")) for p in k.POSES)
+        r = instant.answer("Quels étirements après une nuit debout ?"); assert "Mollets" in r and 'mode="e"' in (TMP / "guide" / k.NOM).read_text(encoding="utf-8"), r
+        r = instant.answer("Fais-moi un exercice de respiration pour dormir"); assert "cercle" in r and 'mode="r"' in (TMP / "guide" / k.NOM).read_text(encoding="utf-8")
+        n = len(vus); instant.answer("Il respire mal, que faire ?"); instant.answer("Quels étirements avant un footing ?"); assert len(vus) == n
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    for q, m in (("Comment réussir ma période d'essai en Suisse ?", "335b"), ("Que faire si je perds mes clés de moto ?", "Clé à puce"), ("Comment gérer une fuite de gaz à l'hôpital ?", "0 800 47 33 33"), ("Comment réagir si je suis contrôlé par la police à moto ?", "gants homologués"), ("Combien de temps pour récupérer après une compétition de lutte ?", "Lendemain")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

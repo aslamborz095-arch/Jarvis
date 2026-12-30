@@ -315,3 +315,11 @@ body.range #stage{animation:range .21s ease-in both}body.range #faisceau::before
 #s-corps .s-p.dit{border-radius:8px;box-shadow:-10px 0 0 color-mix(in srgb,var(--accent) 17%,transparent)}
 /* Accueil : les idées se posent l'une après l'autre */
 .idees button{animation:in .5s cubic-bezier(.2,.8,.2,1) both}.idees button:nth-child(2){animation-delay:.09s}.idees button:nth-child(3){animation-delay:.18s}
+
+/* ---------- Mode ambiant ---------- */
+header,.rail,.jour,.log,footer,#hint,#state,#say{transition:opacity .9s,color .35s}
+body.repos header,body.repos .rail,body.repos .jour,body.repos .log,body.repos footer,body.repos #hint,body.repos #state,body.repos #say{opacity:0;pointer-events:none;transition:opacity 1.4s}
+body.repos{cursor:none}body.repos main{left:0;padding:0 24px 21vh}body.repos #reactor{width:min(58vmin,560px)}body.repos #say,body.repos #hint{height:0;margin:0;overflow:hidden}
+#veille{position:fixed;inset:auto 0 0;z-index:3;padding:0 24px calc(6vh + env(safe-area-inset-bottom));text-align:center;opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .5s,transform .5s,visibility .5s;pointer-events:none}
+body.repos #veille{opacity:1;visibility:visible;transform:none;transition:opacity 1.8s .7s,transform 1.8s .7s cubic-bezier(.2,.8,.2,1),visibility 0s}
+#veille b{display:block;font:300 clamp(56px,11vmin,112px)/1 var(--head);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#cfe6ef}#veille span{display:inline-block;margin-top:10px;font-size:18px;color:#8fb0bf}#veille span::first-letter{text-transform:uppercase}#veille p{margin-top:6px;font-size:15px;color:#64828f}
