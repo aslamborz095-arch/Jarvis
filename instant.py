@@ -562,6 +562,8 @@ def _relu(k):
 
 def _sos(m):
     import pratique
+    if re.search(r"\b(?:chaleur|insolation|hyperthermie)\b", m.string):
+        return pratique.premiers_secours("chaleur")
     if re.search(r"\bascenseur\b", m.string) and re.search(r"\b(?:bloque|coince|panne|arrete)", m.string):
         return pratique.RELU["ascenseur_bloque"]
     q = m.group(0)
@@ -1250,6 +1252,14 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?:(?:peux tu |tu peux )?(?:me )?(?:fais|cree|prepare|ouvre|montre|genere|affiche)(?:[ -]moi)? )?(?:un |le |mon )?(?:journal|carnet|suivi) (?:d'|de l'|de |de mes |des )(?:entrainements?|seances?|sport)(?: (?:de (?:lutte|sport|muscu\w*)|pour noter mes seances|personnel))?", lambda m: __import__("journal").direct(m)),
     (r"(?:combien (?:de seances|de temps|d'heures)|(?:j'ai|ai je) fait combien (?:de seances|d'heures))(?: (?:de sport|d'entrainement|ai je fait|j'ai fait|je me suis entraine|me suis je entraine))* cette semaine", lambda m: __import__("journal").bilan()),
     (r"(?=.*\b(?:chiens?|chats?|animal|animaux)\b)(?=.*\b(?:voiture|vehicule)\b)(?=.*\b(?:laisse\w*|enferme\w*|seul|abandonne\w*|coince\w*|parking|chaleur)\b)(?!.*\b(?:voyage|transporter|trajet)\b).{15,140}", _relu("chien_voiture")),
+    (r"(?=.*\bentretien\b)(?=.*\b(?:simul\w*|entrain\w*|m'entrainer|passer|joue\w*|repet\w*|exerce\w*|oral|voix haute)\b)(?=.*\b(?:entretien (?:d'embauche|d'emploi|oral|a voix haute|en suisse|de surete|de securite)|embauche|recruteur|emploi|simul\w*|entraine[- ]moi|m'entrainer)\b)(?!.*\b(?:moto|voiture|vidange|polo|coupe|annuel|telephon\w*|visio|demain|rappel\w*|j'ai passe|mail|lettre)\b).{12,130}", lambda m: __import__("oral").direct(m.string)),
+    (r"(?=.*\bentretien\b)(?=.*\b(?:telephonique|telephone|par tel)\b)(?=.*\b(?:prepar\w*|conseils?|reussir|comment|embauche)\b)(?!.*\brappel\w*\b).{12,130}", _relu("entretien_tel")),
+    (r"(?=.*\b(?:helicoptere|helico|helistation|heliport)\b)(?=.*\b(?:securiser|securite|arrivee|atterri\w*|accueil\w*|consignes?|pose|que faire|comment)\b)(?!.*\b(?:drone|jouet|permis|prix|billet|roman)\b).{12,130}", _relu("helicoptere")),
+    (r"(?=.*\b(?:crevaison|creve|crever|pneu a plat|meche)\b)(?=.*\b(?:moto|scooter|§M)\b).{12,130}", _relu("crevaison_moto")),
+    (r"(?=.*\b(?:changer|remplacer|monter|mettre)\b)(?=.*\b(?:une roue|la roue|ma roue|roue de secours|roue crevee)\b)(?!.*\b(?:moto|velo|scooter|prix|coute|combien)\b).{12,120}", _relu("roue_voiture")),
+    (r"(?=.*\bbrut\b)(?=.*\bnet\b)(?=.*\b(?:difference|expliqu\w*|c'est quoi|comprendre|signifie)\b)(?!.*(?:\bsuisse\b|\bchf\b|\bfrancs?\b|\d{3,})).{12,120}", _relu("brut_net")),
+    (r"(?=.*\b(?:projection|passage|technique|bascule|tour) (?:de |a la )?(?:hanches?|tete[- ]hanche)\b)(?=.*\b(?:lutte|gréco|greco|comment|faire|reussir|travailler)\b)(?!.*\bjudo\b).{12,120}", _relu("hanche_lutte")),
+    (r"(?=.*\betsy\b)(?=.*\b(?:vendre plus|plus de ventes?|augmenter (?:mes|les) ventes|ameliorer (?:mes|les) ventes|vendre (?:davantage|mieux)|plus de planners?)\b)(?!.*\b(?:tags|titre|description|ecris|redige)\b).{12,120}", _relu("etsy_plus")),
     (r"(?=.*\b(?:etirements?|etirer|m'etirer|stretching)\b)(?!.*\b(?:enfants?|footing|courir|course|avant|cou|nuque|habitudes?|rappel\w*|tous les|note|ajoute|j'ai|grand ecart|lutte|seance de|programme|video|tiktok|epaules?|poignets?)\b).{8,110}", lambda m: __import__("guide").direct(m.string)),
     (r"(?=.*\b(?:respiration|respirer|coherence cardiaque)\b)(?=.*\b(?:exercices?|guidee?s?|dormir|calmer|detendre|coherence|seance|stress|relaxer|m'endormir)\b)(?!.*\b(?:ne respire|respire (?:plus|pas|mal)|habitudes?|rappel\w*|tous les|note|ajoute|crise|asthme|bebe|sous l'eau|apnee|poitrine|malaise)\b).{10,110}", lambda m: __import__("guide").direct(m.string)),
     (r"(?=.*\b(?:periode|temps) d'essai\b)(?=.*\b(?:suisse|geneve|lausanne|valais|sion|vaud)\b).{12,130}", _relu("essai_suisse")),
@@ -1271,6 +1281,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:menus?|repas)\b)(?=.*\b(?:semaine|7 jours|sept jours)\b)(?=.*\b(?:fais|cree|prepare|ouvre|montre|genere|affiche|propose|donne|planifie|refais|change|voir|veux|voudrais|menus?)\b)(?!.*\b(?:courses?|prix|coute\w*|budget|euros?|maigri\w*|perdre|perte|regime|minceur|calori\w*|seche|jeune|diabet\w*|cholesterol|allergi\w*|enfants?|famille|personnes|restaurant|cantine|comment|pourquoi|pdf|word|excel|kg|kilos?)\b).{8,140}", lambda m: __import__("repas").direct(m.string)),
     (r"(?:ouvre|montre|affiche)(?:[ -]moi)? (?:mes|les|mon|le) menus?", lambda m: __import__("repas").direct(m.string)),
     (r"(?:qu'est[ -]ce (?:que|qu'on|que je|qu'il y a)|que|quoi|on mange quoi|je mange quoi|c'est quoi le menu|quel est le menu|qu'y a-t-il).{0,30}?\b(?:mange\w*|menu|repas|diner|dejeuner)?\b.{0,20}?(?:ce soir|ce midi|demain(?: soir| midi| matin)?|aujourd'hui)", lambda m: __import__("repas").dis(m.string) if re.search(r"\b(?:mange|manger|menu|repas)\b", m.string) and not re.search(r"resto|restaurant|livr|sort", m.string) else None),
+    (r"(?=.*\b(?:coup de chaleur|coup de chaud|insolation|hyperthermie)\b)(?!.*\b(?:eviter|prevenir|chien|chat|animal)\b).{8,130}", lambda m: __import__("pratique").premiers_secours("chaleur")),
     (r"(?=.*\b(?:reaction|choc|crise|oedeme)\b)(?=.*\b(?:allergique|allergie|anaphylactique)\b)(?!.*\b(?:pollen|rhume|chat|chien)\b).{10,140}|(?=.*\banaphyla\w+).{8,120}", lambda m: __import__("pratique").premiers_secours("allergie")),
     (r"(?=.*\bpanne (?:d'|de |seche)?(?:essence|carburant)?\b)(?=.*\b(?:essence|carburant|seche)\b)(?=.*(?:\bmoto\b|§M))(?!.*\bpompe\b).{12,130}", _relu("panne_essence_moto")),
     (r"(?=.*\b(?:vole|vol|voler|voleur|volent)\b)(?=.*\b(?:materiel|hopital|urgences|service|magasin|patient)\b)(?=.*\b(?:comment|que faire|quoi faire|reagir|faire|gerer|dois)\b)(?!.*\b(?:moto|voiture|avion|assurance|ma|mon|mes|drone|m'a|on m')\b).{15,140}", _relu("vol_materiel")),

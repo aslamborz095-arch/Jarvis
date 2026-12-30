@@ -32,8 +32,13 @@
   }
   const outil = (txt, faire) => { const b = el(typeof faire === "string" ? "a" : "button", "", txt); if (typeof faire === "string") { b.href = faire; b.target = "_blank"; b.rel = "noopener"; } else b.onclick = faire; $("s-outils").append(b); return b; };
 
+  // Une création se matérialise : une trame d'hologramme se retire sous un trait de lumière
+  function materialise() {
+    if (CALME) return; $("stage").querySelector(".trame")?.remove();
+    const t = el("i", "trame"); t.append(el("b")); $("stage").append(t); setTimeout(() => t.remove(), 1700);
+  }
   function carte(c) {
-    if (WALL()) return;
+    if (WALL()) return; setTimeout(materialise, 0);
     window.FX3D?.signal?.("ok");
     const page = c.genre === "appli" || c.genre === "site";
     if (c.genre === "3d") { const k = ouvrir(c.titre); k.append(fiche(c)); return; }

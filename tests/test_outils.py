@@ -3189,6 +3189,25 @@ def test_guide():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_oral():
+    import oral as o, instant, studio, brain
+    g = studio.APPS, studio.vignette, brain._cartes; vus = []
+    studio.APPS, studio.vignette, brain._cartes = TMP / "oral", lambda *a: None, lambda n, r: vus.append(r)
+    lu = lambda: (TMP / "oral" / o.NOM).read_text(encoding="utf-8")
+    try:
+        assert "dont deux sur la Suisse" in instant.answer("Entraîne-moi à un entretien d'embauche en Suisse") and "Pourquoi la Suisse" in lu()
+        assert "six questions." in instant.answer("Simule un entretien d'embauche") and "Pourquoi la Suisse" not in lu()
+        n = len(vus)
+        for q in ("Rappelle-moi l'entretien d'embauche demain à 9h", "Quand faire l'entretien de ma voiture ?", "Comment préparer un entretien téléphonique ?"):
+            instant.answer(q)
+        assert len(vus) == n
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    for q, m in (("Que faire en cas de coup de chaleur à l'entraînement ?", "eau froide"), ("Il fait un malaise, coup de chaleur je crois", "eau froide"), ("Comment sécuriser l'arrivée d'un hélicoptère à l'hôpital ?", "par l'avant"), ("Comment réparer une crevaison de moto au bord de la route ?", "tubeless"), ("Comment changer une roue de voiture ?", "en croix"), ("Quelle différence entre salaire brut et net en France ?", "Net versé"),
+                 ("Comment préparer un entretien téléphonique ?", "debout"), ("Comment faire une projection de hanche en lutte ?", "interdite"), ("Comment vendre plus de planners sur Etsy ?", "quatre mois")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

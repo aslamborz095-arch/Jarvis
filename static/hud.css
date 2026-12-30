@@ -323,3 +323,14 @@ body.repos{cursor:none}body.repos main{left:0;padding:0 24px 21vh}body.repos #re
 #veille{position:fixed;inset:auto 0 0;z-index:3;padding:0 24px calc(6vh + env(safe-area-inset-bottom));text-align:center;opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .5s,transform .5s,visibility .5s;pointer-events:none}
 body.repos #veille{opacity:1;visibility:visible;transform:none;transition:opacity 1.8s .7s,transform 1.8s .7s cubic-bezier(.2,.8,.2,1),visibility 0s}
 #veille b{display:block;font:300 clamp(56px,11vmin,112px)/1 var(--head);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#cfe6ef}#veille span{display:inline-block;margin-top:10px;font-size:18px;color:#8fb0bf}#veille span::first-letter{text-transform:uppercase}#veille p{margin-top:6px;font-size:15px;color:#64828f}
+
+/* ---------- Matérialisation d'une création ---------- */
+.trame{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;border-radius:inherit}
+.trame::before{content:"";position:absolute;inset:0;transform-origin:50% 100%;animation:trame 1.25s .15s cubic-bezier(.45,.05,.3,1) both;background:repeating-linear-gradient(0deg,rgba(111,220,255,.13) 0 1px,transparent 1px 22px),repeating-linear-gradient(90deg,rgba(111,220,255,.1) 0 1px,transparent 1px 22px),#06141d}
+.trame b{position:absolute;left:0;right:0;top:0;height:100%;animation:rayon 1.25s .15s cubic-bezier(.45,.05,.3,1) both}
+.trame b::before{content:"";position:absolute;left:0;right:0;top:-70px;height:72px;background:linear-gradient(0deg,rgba(150,232,255,.5),rgba(111,220,255,.1) 34%,transparent);border-bottom:2px solid #c9f3ff}
+@keyframes trame{to{transform:scaleY(0)}}@keyframes rayon{88%{opacity:1}to{transform:translateY(100%);opacity:0}}
+/* ---------- Ciel selon l'heure ---------- */
+body{--ciel:#2b3f9c}body[data-ciel=aube]{--ciel:#f08a5a}body[data-ciel=jour]{--ciel:#2f9fd4}body[data-ciel=soir]{--ciel:#b45bc0}
+.vignette::after{content:"";position:absolute;inset:0;background:radial-gradient(90% 46% at 50% 108%,color-mix(in srgb,var(--ciel) 38%,transparent),transparent 72%);opacity:.55;transition:opacity 1.6s}
+body.repos .vignette::after{opacity:1}body.thinking .vignette::after,body.speaking .vignette::after{opacity:.25}
