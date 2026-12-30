@@ -9,7 +9,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 const FX = window.FX || (window.FX = { state: "idle", level: 0 });
 const MOBILE = matchMedia("(max-width:820px)").matches;
 const LOW = MOBILE || (navigator.hardwareConcurrency || 4) <= 4;
-const STATE_COL = { idle: 0x4fcfff, listening: 0xc4f0ff, thinking: 0xffa24a, speaking: 0x5cf0bc };
+const STATE_COL = { idle: 0x4fcfff, listening: 0xc4f0ff, thinking: 0xffa24a, speaking: 0x5cf0bc }, PERDU = 0x7d929c;
 
 let renderer;
 try {
@@ -234,11 +234,12 @@ function frame(now) {
   if (choc < 4) choc += dt * 3.4;
 
   const flash = now < fin, ko = flash && humeur === "ko" ? (fin - now) / 850 : 0;
-  tmpCol.setHex(flash ? FLASH[humeur] : STATE_COL[st]); if (!flash && st === "idle") tmpCol.offsetHSL(Math.sin(t * 0.11) * 0.025, 0, 0);      // en veille, la teinte dérive à peine
+  tmpCol.setHex(flash ? FLASH[humeur] : FX.perdu ? PERDU : STATE_COL[st]); if (!flash && st === "idle" && !FX.perdu) tmpCol.offsetHSL(Math.sin(t * 0.11) * 0.025, 0, 0);      // en veille, la teinte dérive à peine
   accent.lerp(tmpCol, Math.min(1, dt * (flash ? 12 : 3)));
   but.set(st === "listening" ? 1 : 0, st === "thinking" && !CALME ? 1 : 0, st === "speaking" ? 1 : 0); poids.lerp(but, Math.min(1, dt * 2.6));
   if (eclat < 1) eclat = Math.min(1, eclat + dt * 0.85); U.eclat.value = eclat;
-  if (U.naiss.value < 1) U.naiss.value = Math.min(1, U.naiss.value + dt * 0.55);
+  if (FX.perdu && !CALME) U.naiss.value += (0.52 + 0.07 * Math.sin(t * 0.9) - U.naiss.value) * Math.min(1, dt * 1.1);      // plus de liaison avec le PC : l'orbe se défait, il se reforme au retour
+  else if (U.naiss.value < 1) U.naiss.value = Math.min(1, U.naiss.value + dt * 0.55);
   for (const m of mats) m.color.copy(accent);
   amp += (HUMEUR[st][0] - amp) * k; vit += dt * (HUMEUR[st][1]);
   const v = st === "speaking" ? FX.voix != null ? 0.08 + FX.voix * 1.05 : 0.3 + 0.7 * Math.abs(Math.sin(t * 5.3) * Math.sin(t * 2.1 + 1)) : st === "listening" ? 0.1 + lvl * 1.3 : 0;

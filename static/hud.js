@@ -66,9 +66,17 @@ async function sync() {
   LS.set("jarvis_notes", d.notes || []); if (d.de) LS.set("jarvis_de", d.de); LS.set("jarvis_hist", d.history || []); LS.set("jarvis_brains", d.brains || []);
   if (d.groq_key) store.set("jarvis_groq", d.groq_key);
 }
+// PC éteint, redémarrage après une mise à jour, réseau coupé : cela se voit sur l'orbe, pas seulement sur une pastille
+let coupe = 0;
+function perdu(on) {
+  if (window.FX) FX.perdu = on; if (on === !!coupe) return;
+  document.body.classList.toggle("perdu", on);
+  if (on) { coupe = Date.now(); reveille(); setState(""); typeOut("Je ne joins plus le PC. Je me reforme dès qu'il répond."); }
+  else { const s = Math.round((Date.now() - coupe) / 1000); coupe = 0; window.FX3D?.signal?.("ok"); setState(""); typeOut(`Liaison rétablie, monsieur, après ${s < 90 ? s + " secondes" : Math.round(s / 60) + " minutes"}.`); }
+}
 function setSolo(on) {
   if (SOLO === on) return;
-  SOLO = on;
+  SOLO = on; perdu(on && !window.JarvisAndroid);
   if (on) {
     chip("st-net", "AUTONOME", "warn");
     const nb = LS.get("jarvis_brains", []).length || (store.get("jarvis_groq") ? 1 : 0);
@@ -232,7 +240,7 @@ function setState(s, label) {
   document.body.classList.remove("listening", "thinking", "speaking");
   if (s) { document.body.classList.add(s); reveille(); }
   if (window.FX) FX.state = s || "idle";
-  const t = label || LABELS[s] || "EN VEILLE";
+  const t = label || (!s && coupe ? "LIAISON PERDUE" : LABELS[s]) || "EN VEILLE";
   if ($("state").textContent !== t) { $("state").classList.remove("neuf"); void $("state").offsetWidth; $("state").classList.add("neuf"); }
   $("state").textContent = t; $("state").dataset.text = t;
 }

@@ -3161,7 +3161,7 @@ def test_mecanique():
     g = studio.APPS, studio.vignette, brain._cartes; vus = []
     studio.APPS, studio.vignette, brain._cartes = TMP / "meca", lambda *a: None, lambda n, r: vus.append(r)
     try:
-        for q, t in (("Explique-moi comment fonctionne un embrayage", "Embrayage"), ("Comment fonctionne un moteur 4 temps ?", "Moteur"), ("Comment marche un frein à disque ?", "Frein")):
+        for q, t in (("Explique-moi comment fonctionne un embrayage", "Embrayage"), ("Comment fonctionne un moteur 4 temps ?", "Moteur"), ("Comment marche un frein à disque ?", "Frein"), ("Comment démarrer une voiture avec des câbles ?", "Câbles")):
             r = instant.answer(q); assert r and "animation est ouverte" in r and t in vus[-1], (q, r)
         assert all("__" not in p.read_text(encoding="utf-8").split("</style>")[-1] for p in (TMP / "meca").glob("*.html")) and "Animations prêtes" in k.mechanism_show("turbo")
         n = len(vus)
@@ -3290,6 +3290,15 @@ def test_releve():
     for q, m in (("Une personne fait une overdose aux urgences, que faire ?", "Naloxone"), ("Comment bien transmettre les consignes à la relève ?", "main propre"), ("Quels papiers emporter pour un entretien d'embauche en Suisse ?", "casier"), ("Comment régler le guidon et les leviers de ma moto ?", "butée")):
         assert m in (instant.answer(q) or ""), q
     assert "Ne quittez pas le poste" in instant.answer("Mon collègue de la relève n'est pas là, que faire ?")
+
+
+def test_pages_a_jour():
+    import instant, server, inspect
+    for q, m in (("Comment réagir face à quelqu'un qui a une arme à feu aux urgences ?", "se cacher"), ("Mon chat a mangé du chocolat, que faire ?", "04 78 87 10 40"), ("Comment rester éveillé pendant une nuit de garde ?", "entre 3 et 5 heures"), ("Combien de temps pour bien récupérer entre deux séances de lutte ?", "48 heures"), ("Un patient a un couteau aux urgences, que faire ?", "Reculez")):
+        assert m in (instant.answer(q) or ""), q
+    assert "éveillé" not in (instant.answer("Comment ne pas m'endormir au volant ?") or "")
+    r = [x for x in server.app.routes if getattr(x, "path", "") == "/api/memo/{sub}/{name}"]; assert {"GET", "POST"} <= set().union(*[x.methods for x in r])
+    assert "auth(" in inspect.getsource(server.memo_version)
 
 
 def test_noms():

@@ -192,7 +192,15 @@ async def memo_app(sub: str, name: str, request: Request, x_jarvis_token: str = 
     f = _memo(sub, name)
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(b.decode("utf-8"), encoding="utf-8")
-    return {"ok": True}
+    return {"ok": True, "v": str(f.stat().st_mtime_ns)}
+
+
+@app.get("/api/memo/{sub}/{name}")
+def memo_version(sub: str, name: str, request: Request, x_jarvis_token: str = Header("")):
+    """Dernier changement des données : une page ouverte se recharge si une note est ajoutée à la voix ou depuis un autre appareil."""
+    auth(x_jarvis_token, request)
+    f = _memo(sub, name)
+    return {"v": str(f.stat().st_mtime_ns) if f.is_file() else ""}
 
 
 @app.get("/api/doc/{sub}/{name}")
