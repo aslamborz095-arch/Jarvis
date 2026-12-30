@@ -3477,6 +3477,28 @@ def test_montage_couleur():
     assert instant.answer("Comment tenir une conversation avec un patient délirant la nuit ?")
 
 
+def test_signature():
+    import signature as k, instant, brain, devices, studio
+    fitz = devices._need("fitz", "pymupdf"); g = k._fichier, brain._cartes, pathlib.Path.home, studio.APPS, studio.vignette; c = []
+    k._fichier, brain._cartes, studio.APPS, studio.vignette = lambda: TMP / "sig.json", lambda n, r: c.append(n), TMP / "sigapp", lambda *a: None
+    pathlib.Path.home = classmethod(lambda cls: TMP / "maison")
+    try:
+        d = fitz.open(); d.new_page(); p = d.new_page(); p.insert_text((80, 600), "Signature du locataire :"); f = TMP / "Bail essai.pdf"; d.save(f); d.close(); avant = f.read_bytes()
+        assert "tracez d'abord" in instant.answer(f"Signe le PDF {f}") and c == ["pdf_sign"]
+        (TMP / "sig.json").write_text(json.dumps({"signature": json.dumps({"t": [[[100, 200], [300, 100], [500, 250]], [[600, 200]]]})}), encoding="utf-8")
+        r = instant.answer(f"Signe le PDF {f}")
+        assert "page 2 sur 2, sous le mot" in r and f.read_bytes() == avant, r
+        s = next((TMP / "maison").rglob("*-signe.pdf")); d = fitz.open(s); L = d[1].get_drawings(); d.close()
+        assert L and L[0]["rect"].y0 > 600 and L[0]["rect"].x1 < 595, L
+        assert "bas à droite" in k.pdf_sign(str(f), 1, date=True) and k.pdf_sign(str(f), 9).startswith("Erreur")
+    finally:
+        k._fichier, brain._cartes, _, studio.APPS, studio.vignette = g; pathlib.Path.home = g[2]
+    assert k.demande("Signe avec moi un pacte de vie") is None and "pdf_sign" in __import__("tools").DANGEROUS
+    for q, m in (("Comment choisir un casque intégral pour débuter ?", "tour de tête"), ("Comment réussir une projection de bras en lutte ?", "biceps"), ("Combien de jours de congés j'ai si je travaille à mi-temps ?", "12,5 jours"), ("Comment enlever une tache de sang sur un uniforme ?", "Gants d'abord"),
+                 ("Comment lancer une boutique Etsy de zéro ?", "Trois produits"), ("Que dire à quelqu'un qui vient de perdre un proche aux urgences ?", "Je reste avec vous"), ("Comment réviser le SSIAP 2 en travaillant de nuit ?", "40 questions")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

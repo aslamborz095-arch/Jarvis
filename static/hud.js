@@ -393,7 +393,7 @@ async function speak(text) {
 window.speechSynthesis?.getVoices();
 
 // ---------- Ordres ----------
-const ACTIONS = { screen_task: "Piloter l'écran du PC (souris et clavier)", run_command: "Exécuter une commande sur le PC", write_file: "Écrire un fichier", gmail_send: "Envoyer un mail", calendar_delete: "Supprimer un rendez-vous",
+const ACTIONS = { pdf_sign: "Poser votre signature sur une copie de ce PDF", screen_task: "Piloter l'écran du PC (souris et clavier)", run_command: "Exécuter une commande sur le PC", write_file: "Écrire un fichier", gmail_send: "Envoyer un mail", calendar_delete: "Supprimer un rendez-vous",
   phone_sms: "Préparer un SMS", call_phone: "Appeler", pc_power: "Éteindre, redémarrer ou mettre en veille le PC", organize_folder: "Ranger un dossier", mcp_add: "Brancher un connecteur", evolution_apply: "Activer une amélioration" };
 function handle(res, voice = true) {
   if (/minut(?:eur|erie)|rappel|^Interface en /i.test(res.reply || "")) setTimeout(() => window.Scene?.jour?.(), 150);      // l'anneau du minuteur apparaît tout de suite
@@ -490,7 +490,7 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", video_edit: "MONTAGE VIDÉO", interface_color: "COULEUR", print_cost: "PRIX DE LA PIÈCE", compare_documents: "COMPARAISON", teleprompter_show: "PROMPTEUR", psycho_tests: "TESTS", emergency_guide: "URGENCE", phrases_show: "PHRASES UTILES", profit_page: "RENTABILITÉ", handover_page: "RELÈVE", handover_add: "RELÈVE", cpr_show: "MASSAGE CARDIAQUE", fire_drill: "EXERCICE INCENDIE", swiss_budget: "BUDGET SUISSE", interview_practice: "ENTRETIEN ORAL", session_show: "SÉANCE GUIDÉE", mechanism_show: "ANIMATION", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", pdf_sign: "SIGNATURE", signature_page: "SIGNATURE", video_edit: "MONTAGE VIDÉO", interface_color: "COULEUR", print_cost: "PRIX DE LA PIÈCE", compare_documents: "COMPARAISON", teleprompter_show: "PROMPTEUR", psycho_tests: "TESTS", emergency_guide: "URGENCE", phrases_show: "PHRASES UTILES", profit_page: "RENTABILITÉ", handover_page: "RELÈVE", handover_add: "RELÈVE", cpr_show: "MASSAGE CARDIAQUE", fire_drill: "EXERCICE INCENDIE", swiss_budget: "BUDGET SUISSE", interview_practice: "ENTRETIEN ORAL", session_show: "SÉANCE GUIDÉE", mechanism_show: "ANIMATION", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
   if (form) form.append("live", "1");
@@ -541,12 +541,25 @@ function envol() {
   }
   setTimeout(() => window.FX3D?.signal?.("recu"), 560);
 }
+// La réponse précédente n'est pas effacée : ses mots se détachent et rentrent dans l'orbe
+function rentre() {
+  const e = $("say"), b = $("reactor").getBoundingClientRect(), n = [...e.childNodes].find((x) => x.nodeType === 3 && x.data.trim());
+  if (!n || CALME || document.hidden || !b.width || document.body.classList.contains("scene") || !e.getClientRects().length) return;
+  const M = [...n.data.matchAll(/\S+/g)], pas = Math.ceil(M.length / 22), r = document.createRange(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, st = getComputedStyle(e), f = document.createDocumentFragment(), L = [];
+  for (let i = 0; i < M.length; i += pas) {
+    const q = M[Math.min(M.length - 1, i + pas - 1)]; r.setStart(n, M[i].index); r.setEnd(n, q.index + q[0].length); const p = r.getClientRects()[0]; if (!p?.width) continue;
+    const s = document.createElement("i"); s.className = "retour-mot"; s.textContent = M[i][0]; s.style.cssText = `left:${p.left}px;top:${p.top}px;font:${st.font};color:${st.color}`; f.append(s); L.push([s, p]);
+  }
+  document.body.append(f);
+  L.forEach(([s, p], i) => { const dx = cx - p.left - p.width / 2, dy = cy - p.top - p.height / 2, c = (i % 2 ? 1 : -1) * (18 + i * 2);
+    s.animate([{ transform: "none", opacity: .9 }, { transform: `translate(${dx * .45 + c}px,${dy * .4}px) scale(.8)`, opacity: .75, offset: .55 }, { transform: `translate(${dx}px,${dy}px) scale(.08)`, opacity: 0 }], { duration: 560, delay: i * 11, easing: "cubic-bezier(.5,0,.7,.4)", fill: "both" }).onfinish = () => s.remove(); });
+}
 async function send(text) {
   text = text.trim(); if (!text) return;
   if (CONV && /^(stop|arr[eê]te|merci jarvis|c'est tout|fin de la conversation)\b/i.test(text)) {
     CONV = false; $("btn-talk").classList.remove("on"); typeOut("Très bien, monsieur."); return speak("Très bien, monsieur.");
   }
-  lastAsked = text; line(text, "user"); window.Scene?.fermer(); envol(); setState("thinking"); typeOut("…", text); setTimeout(() => window.FX3D?.sujet?.(text), 480);      // l'orbe dessine ce qu'il a compris
+  lastAsked = text; line(text, "user"); rentre(); window.Scene?.fermer(); envol(); setState("thinking"); typeOut("…", text); setTimeout(() => window.FX3D?.sujet?.(text), 480);      // l'orbe dessine ce qu'il a compris
   try {
     if (SOLO) return handle(await soloAsk(text));
     const { res, streamed } = await askLive(text);

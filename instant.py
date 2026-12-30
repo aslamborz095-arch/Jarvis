@@ -721,6 +721,8 @@ def _crees(m):
 
 
 def _conges(m):
+    if re.search(r"\b(?:mi-temps|temps partiel|\d\d ?%|jours par semaine)", m.string):
+        return __import__("pratique").RELU["conges_partiel"]
     return ("Privé : 30 jours ouvrables par an, soit 5 semaines (2,5 par mois). Fonction publique, hôpital public compris : 25 jours ouvrés pour un temps plein sur 5 jours. "
             "À l'hôpital public, 1 jour de plus pour 3 à 5 jours pris hors du 1er mai au 31 octobre, 2 jours à partir de 6. Source : https://www.service-public.gouv.fr/particuliers/vosdroits/F488")
 
@@ -1342,6 +1344,13 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:avis|temoignage|recommandation)\b)(?=.*\b(?:clients?|eleves?)\b)(?=.*\b(?:demander|obtenir|avoir|recolter)\b)(?!.*\b(?:negatif|mauvais|etsy|faux|ecris|redige)\b).{12,110}", _relu("avis_client")),
     (r"(?=.*\bcarte (?:bancaire|bleue|de credit)\b)(?=.*\b(?:pirate\w*|fraude\w*|frauduleu\w*|utilisee|debit\w*|vole\w*|arnaque\w*|perdue?)\b)(?!.*\b(?:avalee?|roman|suisse)\b).{12,120}", _relu("carte_piratee")),
     (r"(?=.*\b(?:videos?|filmer)\b)(?=.*\b(?:telephone|smartphone|§T)\b)(?=.*\b(?:qualite|mieux|ameliorer|belles?|reussir|bien)\b)(?!.*\b(?:compresse\w*|transferer|envoyer|appel)\b).{12,120}", _relu("video_telephone")),
+    (r"(?:(?:ouvre|montre|affiche|cree|enregistre|change|modifie|trace)(?:[ -]moi)? )(?:la page de )?(?:ma |la )signature", lambda m: __import__("signature").direct()),
+    (r"(?=.*\bcasque\b)(?=.*\b(?:choisir|acheter|quel|prendre|taille)\b)(?=.*\b(?:moto|integral|modulable|§M|debuter)\b)(?!.*\b(?:audio|bluetooth|nettoyer|intercom|prix|combien)\b).{12,110}", _relu("choisir_casque")),
+    (r"(?=.*\b(?:projection|bras a la volee|passage de bras|arm throw)\b)(?=.*\b(?:bras|volee|epaule)\b)(?=.*\b(?:lutte|comment|reussir|faire|technique)\b)(?!.*\b(?:hanche|roman|scene|contre-attaque|defendre)\b).{12,110}", _relu("projection_bras")),
+    (r"(?=.*\bsang\b)(?=.*\b(?:tache\w*|enlever|laver|nettoyer|detacher)\b)(?=.*\b(?:uniforme|tenue|vetements?|chemise|pantalon|tissu|veste|drap|pull)\b)(?!.*\b(?:roman|scene|analyse|prise)\b).{10,110}", _relu("tache_sang")),
+    (r"(?=.*\betsy\b)(?=.*\b(?:lancer|ouvrir|creer|demarrer|commencer|debuter)\b)(?=.*\b(?:boutique|comment|zero|vendre)\b)(?!.*\b(?:titre|description|tags?|photo|frais|combien|avis|premiere vente)\b).{12,110}", _relu("etsy_debut")),
+    (r"(?=.*\b(?:perdre|perdu|deces|mort|decede\w*|deuil)\b)(?=.*\b(?:proche|famille|pere|mere|mari|femme|enfant|quelqu'un)\b)(?=.*\b(?:que dire|quoi dire|comment|parler|annoncer|soutenir)\b)(?=.*\b(?:urgences|hopital|famille|visiteur|quelqu'un)\b)(?!.*\b(?:roman|scene|cherche|introuvable|papiers|egare|mon |ma |j'ai)\b).{15,140}", _relu("deuil_urgences")),
+    (r"(?=.*\bssiap ?(?:2|deux)\b)(?=.*\b(?:reviser|preparer|reussir|passer|revision|examen)\b)(?!.*\b(?:fiches?|quiz|qcm|programme|semaines?|prix|combien)\b).{12,120}", _relu("ssiap2")),
     (r"(?=.*\b(?:gagner|passer|reussir|faire|rater|avant)\b)(?=.*\b(?:la|ma) pesee\b)(?!.*\b(?:rappel\w*|quand|heure)\b).{10,120}", _relu("poids")),
     (r"(?=.*\b(?:insulte\w*|injurie\w*|m'agresse verbalement|outrage)\b)(?=.*\b(?:visiteur|patient|famille|client|quelqu'un|homme|personne|on m'|m')\b)(?=.*\b(?:reagir|que faire|quoi faire|comment|repondre|gerer)\b)(?!.*\b(?:roman|scene|rapport|ecris|redige)\b).{12,130}", _relu("insulte")),
     (r"(?=.*\b(?:resilier|resiliation|preavis|quitter|donner conge|rendre)\b)(?=.*\b(?:bail|appartement|logement|location)\b)(?!.*\b(?:suisse|geneve|lausanne|valais|vaud|sion|ecris|redige|lettre|bailleur me|proprietaire me)\b).{12,130}", _relu("resilier_bail")),
@@ -1540,6 +1549,8 @@ def _regle(p):
 
 
 def answer(message):
+    if (r := __import__("signature").demande(message)):
+        return r
     if (r := __import__("montage").demande(message)):
         return r
     if (r := __import__("compare").demande(message)):
