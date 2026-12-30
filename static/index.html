@@ -115,7 +115,7 @@ if (!matchMedia("(prefers-reduced-motion:reduce)").matches) for (const n of ["pa
 <div id="cfg" class="modal" hidden>
   <div class="box reglages" role="dialog" aria-label="Réglages">
     <div class="r-tete"><h2>Réglages</h2><button id="cfg-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <nav class="r-nav"><button type="button" data-va="Moi" class=on>Moi</button><button type="button" data-va="Couleur">Couleur</button><button type="button" data-va="Voix">Voix</button><button type="button" data-va="Cerveaux">Cerveaux</button><button type="button" data-va="Micro">Micro</button><button type="button" data-va="Connecteurs">Connecteurs</button><button type="button" data-va="Claude">Claude</button><button type="button" data-va="Google">Google</button></nav>
+    <nav class="r-nav"><button type="button" data-va="Moi" class=on>Moi</button><button type="button" data-va="Couleur">Couleur</button><button type="button" data-va="Voix">Voix</button><button type="button" data-va="Cerveaux">Cerveaux</button><button type="button" data-va="Micro">Micro</button><button type="button" data-va="Connecteurs">Connecteurs</button><button type="button" data-va="Claude">Claude</button><button type="button" data-va="Google">Google</button><button type="button" data-va="Mises à jour">Mises à jour</button></nav>
     <section data-nom="Moi" class="moi">
     <p class="muted">Pour signer vos courriers, la météo, les trajets et les pleins. Gardé sur votre PC, jamais publié ; les IA en ligne qui vous répondent lisent votre nom et votre ville.</p>
     <div class="deux"><label>Prénom<input id="moi-prenom" autocomplete="off"></label><label>Nom<input id="moi-nom" autocomplete="off"></label></div>
@@ -174,6 +174,19 @@ if (!matchMedia("(prefers-reduced-motion:reduce)").matches) for (const n of ["pa
     <p id="g-status" class="muted">—</p>
     <textarea id="g-json" rows="3" spellcheck="false" placeholder="Collez ici le contenu du fichier client_secret….json"></textarea>
     <div class="btns"><button id="g-save" class="ghost">Enregistrer le fichier</button><button id="g-connect">Connecter Google</button></div>
+    </section>
+    <section data-nom="Mises à jour" hidden>
+    <p class="muted">Le dépôt de Jarvis est privé : votre PC a besoin d'un jeton GitHub en lecture seule pour se mettre à jour. Gardé sur ce PC, jamais montré à une IA.</p>
+    <ol class="muted" style="padding-left:20px;line-height:1.7;margin:12px 0">
+      <li>Ouvrez <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--c)">la page des jetons GitHub</a>.</li>
+      <li>Nom : Jarvis. Expiration : la plus longue proposée.</li>
+      <li>Repository access : Only select repositories, puis Jarvis.</li>
+      <li>Permissions : Contents et Actions, les deux en Read-only.</li>
+      <li>Generate token, copiez, collez ici.</li>
+    </ol>
+    <input id="depot-jeton" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+    <p id="depot-out" class="muted" role="status"></p>
+    <div class="btns"><button id="depot-ok" type="button">Vérifier et enregistrer</button></div>
     </section>
   </div>
 </div>

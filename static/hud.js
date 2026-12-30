@@ -685,6 +685,12 @@ document.querySelector(".r-nav").onclick = (e) => {
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("cfg").hidden) $("cfg").hidden = true; });
 $("cfg").addEventListener("pointerdown", (e) => { if (e.target.id === "cfg") $("cfg").hidden = true; });
 $("cfg-close").onclick = () => { $("cfg").hidden = true; };
+// ---------- Réglages : jeton des mises à jour ----------
+$("depot-ok").onclick = async () => {
+  const o = $("depot-out"); o.textContent = "Vérification auprès de GitHub…";
+  try { const r = await api("/api/depot", { method: "POST", body: JSON.stringify({ jeton: $("depot-jeton").value.trim() }) }); o.textContent = r.ok ? "Jeton enregistré. Votre PC se met à jour tout seul." : r.why; if (r.ok) $("depot-jeton").value = ""; }
+  catch (e) { o.textContent = "Erreur : " + e.message; }
+};
 // ---------- Réglages : couleur ----------
 (() => {
   const z = document.querySelector(".teintes"), K = window.Couleur; if (!z || !K) return;

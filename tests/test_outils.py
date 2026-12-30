@@ -871,9 +871,15 @@ def test_mise_a_jour():
         assert updater.check_and_apply(False, auto=True) and (base / "a.py").read_text() == "nouveau" and updater.current() == "b" * 40
         assert (base / "data" / "update_backup" / ("b" * 40) / "a.py").read_text() == "ancien"
         assert updater.tested("b" * 40, 0)[0]
+        assert "Authorization" not in updater.entetes()
+        os.environ["JARVIS_GITHUB_JETON"] = "x" * 30; vus = []
+        updater.httpx = types.SimpleNamespace(HTTPError=OSError, get=lambda u, **k: vus.append((u, (k.get("headers") or {}).get("Authorization"))) or (R(c=get("x/zip/" + "b" * 40).content) if "/zipball/" in u else get(u, **k)))
+        (base / "data" / "version.txt").write_text("vieux"); (base / "a.py").write_text("ancien"); cas.update(runs=[run("completed", "success")])
+        assert updater.check_and_apply(False) and (base / "a.py").read_text() == "nouveau" and all(u.startswith("https://api.github.com/") and a for u, a in vus) and len(vus) == 3, vus
+        os.environ.pop("JARVIS_GITHUB_JETON")
         cas.update(runs=[]); assert updater.tested("b" * 40, 30)[0]
     finally:
-        updater.httpx, habits.FOCUS["on"] = vrai, False
+        os.environ.pop("JARVIS_GITHUB_JETON", None); updater.httpx, habits.FOCUS["on"] = vrai, False
 
 
 def test_prix_lus_sur_la_page():
@@ -1814,7 +1820,7 @@ def test_reglages_etiquette():
     d = pathlib.Path(instant.__file__).parent / "static"; h = (d / "index.html").read_text(encoding="utf-8"); js = (d / "hud.js").read_text(encoding="utf-8")
     ids = set(re.findall(r'id="([\w-]+)"', h)); manque = {x for x in re.findall(r'\$\("((?:cfg|vx|br|mcp|g|c|ph)-[\w-]+)"\)', js)} - ids
     assert not manque, manque
-    bloc = h[h.index('id="cfg"'):]; assert bloc.count("<section data-nom=") == 8 and h.count("<section") == h.count("</section>") and h.count("<div") == h.count("</div>"), (h.count("<div"), h.count("</div>"))
+    bloc = h[h.index('id="cfg"'):]; assert bloc.count("<section data-nom=") == 9 and h.count("<section") == h.count("</section>") and h.count("<div") == h.count("</div>"), (h.count("<div"), h.count("</div>"))
     if studio.navigateur():
         r = papiers.create_label("Zoé Martin", "12 rue des Lilas, 21000 Dijon", mention="fragile"); assert "À compléter : votre adresse" in r and studio.cartes(r)[0]["titre"] == "Étiquette de colis, Zoé Martin", r
     for q, m in (("Combien de temps charger une batterie de moto avec un chargeur 1 ampère ?", "10 à 12 heures à 1 A"), ("Combien de temps pour charger une batterie de voiture de 60 Ah avec un chargeur de 4 ampères ?", "18 heures à 4 A"), ("Comment entretenir la batterie de ma moto en hiver ?", "maintien"),

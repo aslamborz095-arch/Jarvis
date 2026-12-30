@@ -3,6 +3,7 @@ name: Essai Windows
 on:
   push:
     branches: [main]
+    paths-ignore: ["android/**", "*.md", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +27,9 @@ jobs:
           New-Item -ItemType Directory -Force data | Out-Null
           git rev-parse HEAD | Set-Content -NoNewline data\version.txt
       - name: Mise à jour vers la dernière version
+        env: { JARVIS_GITHUB_JETON: "${{ github.token }}" }
         run: |
+          Copy-Item updater.py C:\jarvis\updater.py -Force   # l'ancien ne sait pas lire un dépôt privé
           cd C:\jarvis
           python -c "import updater; print(updater.check_and_apply(restart=False), updater.STATE)"
           python -c "import updater, sys; v = updater.current(); print(v); sys.exit(v != '${{ github.sha }}')"

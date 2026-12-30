@@ -561,6 +561,20 @@ def update_now(request: Request, x_jarvis_token: str = Header("")):
     return {"changed": changed, "status": updater.STATE["status"]}
 
 
+@app.post("/api/depot")
+def depot(d: dict, request: Request, x_jarvis_token: str = Header("")):
+    """Jeton GitHub en lecture seule pour les mises à jour d'un dépôt privé : vérifié, puis écrit dans .env."""
+    auth(x_jarvis_token, request)
+    import re
+    j = str(d.get("jeton") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_]{20,300}", j):
+        return {"ok": False, "why": "Ce n'est pas un jeton GitHub : il commence par github_pat_."}
+    if why := updater.essaie_jeton(j):
+        return {"ok": False, "why": why}
+    _set_env("JARVIS_GITHUB_JETON", j)
+    return {"ok": True}
+
+
 @app.post("/api/couleur")
 def couleur_set(d: dict, request: Request, x_jarvis_token: str = Header("")):
     auth(x_jarvis_token, request)

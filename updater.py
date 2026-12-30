@@ -11,6 +11,27 @@ KEEP = {".env", "data", ".venv", "jarvis.log", "install.log", "CODE-ACCES.txt", 
 STATE = {"version": None, "last_check": None, "status": "jamais vérifié"}
 
 
+def entetes():
+    """Dépôt privé : jeton GitHub en lecture seule, collé dans Réglages, gardé dans .env sur ce PC. Jamais affiché ni journalisé."""
+    j = os.getenv("JARVIS_GITHUB_JETON", "").strip()
+    return {"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {j}"} if j else {})}
+
+
+def essaie_jeton(j):
+    """Ce jeton lit-il le dépôt et ses essais ? → '' si oui, sinon la raison."""
+    h = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {j}"}
+    try:
+        a = httpx.get(f"https://api.github.com/repos/{REPO}/contents/updater.py", timeout=15, headers=h).status_code
+        if a == 401:
+            return "Jeton refusé par GitHub : mal copié ou expiré."
+        if a != 200:
+            return "Ce jeton ne voit pas le dépôt : choisissez le dépôt Jarvis et « Contents : Read-only »."
+        b = httpx.get(f"https://api.github.com/repos/{REPO}/actions/workflows/windows.yml/runs", timeout=15, params={"per_page": 1}, headers=h).status_code
+        return "" if b == 200 else "Il manque la permission « Actions : Read-only »."
+    except Exception as e:
+        return f"GitHub injoignable ({type(e).__name__}), réessayez."
+
+
 def current():
     try:
         return VERSION_FILE.read_text().strip()
@@ -38,7 +59,7 @@ def tested(sha, age_h):
         return True, ""
     try:
         r = httpx.get(f"https://api.github.com/repos/{REPO}/actions/workflows/windows.yml/runs", timeout=15,
-                      params={"head_sha": sha, "per_page": 5}, headers={"Accept": "application/vnd.github+json"})
+                      params={"head_sha": sha, "per_page": 5}, headers=entetes())
         runs = r.json().get("workflow_runs", []) if r.status_code == 200 else []
     except Exception:
         runs = []
@@ -89,10 +110,9 @@ def check_and_apply(restart=True, auto=False):
 def _check(restart, auto):
     STATE["last_check"] = time.strftime("%d/%m %H:%M")
     try:
-        r = httpx.get(f"https://api.github.com/repos/{REPO}/commits/{BRANCH}", timeout=15,
-                      headers={"Accept": "application/vnd.github+json"})
+        r = httpx.get(f"https://api.github.com/repos/{REPO}/commits/{BRANCH}", timeout=15, headers=entetes())
         if r.status_code != 200:
-            STATE["status"] = f"dépôt injoignable ({r.status_code})"
+            STATE["status"] = "dépôt privé : jeton GitHub à coller dans Réglages, Mises à jour" if r.status_code in (401, 404) else f"dépôt injoignable ({r.status_code})"
             return False
         info = r.json()
         sha = info["sha"]
@@ -122,7 +142,8 @@ def _check(restart, auto):
             return False
         for essai in (1, 2, 3):      # connexion du PC coupée en plein téléchargement le 30/12 : la version attendait un nouvel appel
             try:
-                z = httpx.get(f"https://codeload.github.com/{REPO}/zip/{sha}", timeout=300, follow_redirects=True)   # exactement la version essayée
+                prive = "Authorization" in entetes()      # exactement la version essayée ; httpx retire le jeton en suivant la redirection vers un autre site
+                z = httpx.get(f"https://api.github.com/repos/{REPO}/zipball/{sha}" if prive else f"https://codeload.github.com/{REPO}/zip/{sha}", timeout=300, follow_redirects=True, headers=entetes() if prive else None)
                 z.raise_for_status()
                 break
             except httpx.HTTPError as e:

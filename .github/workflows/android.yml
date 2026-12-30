@@ -1,7 +1,7 @@
 name: Appli Android Jarvis
 on:
   push:
-    paths: ["android/**", "static/**", ".github/workflows/android.yml"]
+    paths: ["android/**"]      # dépôt privé : temps de calcul compté ; pour l'interface, lancer à la main
   workflow_dispatch:
 permissions:
   contents: write
