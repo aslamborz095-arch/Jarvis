@@ -37,6 +37,7 @@
   }
   function fermer() {
     if ($("stage").hidden) return;
+    urgence(false);
     const fin = () => { $("stage").hidden = true; $("s-corps").replaceChildren(); document.body.classList.remove("scene", "range"); window.FX3D?.suivre?.(); };
     clearTimeout(part);
     if (CALME || document.hidden) return fin();
@@ -98,7 +99,19 @@
   const PUCE = /^\s*(?:[-*•–]|(\d{1,2})[.)])\s+/, METEO = /^(?:[-•]\s*)?(?:([^,:]{2,30}), )?([^:]{3,30}) : (.+?), entre (-?\d+) et (-?\d+) °C(?:, (\d+) % de risque de pluie)?/;
 
   // Renvoie true si la réponse mérite la scène (sinon elle reste en grand sous l'orbe)
+  // Premiers secours : l'interface passe en rouge, l'orbe bat, un chronomètre part de la demande
+  let chrono = 0;
+  function urgence(on) {
+    clearInterval(chrono); document.body.classList.toggle("urgence", on); if (window.FX && !!FX.urgence !== on) { FX.urgence = on; window.etat?.(); } $("stage").querySelector(".s-chrono")?.remove(); if (!on) return;
+    const d = Date.now(), c = el("span", "s-chrono", "0:00"); c.title = "Temps depuis la demande"; $("s-outils").before(c);
+    chrono = setInterval(() => { const s = Math.floor((Date.now() - d) / 1000); c.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 500);
+  }
   function reponse(res, demande) {
+    const r = montre(res, demande), u = r && /ne remplacent pas les consignes du 15/.test(res.riche || res.reply || "");
+    if (r) urgence(u); if (u && !res.cartes?.length) outil("Pas à pas", () => window.send?.("Ouvre le guide d'urgence"));
+    return r;
+  }
+  function montre(res, demande) {
     if (WALL() || !res) return false;
     if (res.cartes?.length) {
       if (res.cartes.length === 1) carte(res.cartes[0]);

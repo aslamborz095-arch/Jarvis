@@ -9,7 +9,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 const FX = window.FX || (window.FX = { state: "idle", level: 0 });
 const MOBILE = matchMedia("(max-width:820px)").matches;
 const LOW = MOBILE || (navigator.hardwareConcurrency || 4) <= 4;
-const STATE_COL = { idle: 0x4fcfff, listening: 0xc4f0ff, thinking: 0xffa24a, speaking: 0x5cf0bc }, PERDU = 0x7d929c;
+const STATE_COL = { idle: 0x4fcfff, listening: 0xc4f0ff, thinking: 0xffa24a, speaking: 0x5cf0bc }, PERDU = 0x7d929c, ALERTE = 0xff6a55;
 
 let renderer;
 try {
@@ -234,7 +234,7 @@ function frame(now) {
   if (choc < 4) choc += dt * 3.4;
 
   const flash = now < fin, ko = flash && humeur === "ko" ? (fin - now) / 850 : 0;
-  tmpCol.setHex(flash ? FLASH[humeur] : FX.perdu ? PERDU : STATE_COL[st]); if (!flash && st === "idle" && !FX.perdu) tmpCol.offsetHSL(Math.sin(t * 0.11) * 0.025, 0, 0);      // en veille, la teinte dérive à peine
+  tmpCol.setHex(flash ? FLASH[humeur] : FX.perdu ? PERDU : FX.urgence && st !== "listening" ? ALERTE : STATE_COL[st]); if (!flash && st === "idle" && !FX.perdu && !FX.urgence) tmpCol.offsetHSL(Math.sin(t * 0.11) * 0.025, 0, 0);      // en veille, la teinte dérive à peine
   accent.lerp(tmpCol, Math.min(1, dt * (flash ? 12 : 3)));
   but.set(st === "listening" ? 1 : 0, st === "thinking" && !CALME ? 1 : 0, st === "speaking" ? 1 : 0); poids.lerp(but, Math.min(1, dt * 2.6));
   if (eclat < 1) eclat = Math.min(1, eclat + dt * 0.85); U.eclat.value = eclat;
@@ -244,7 +244,9 @@ function frame(now) {
   amp += (HUMEUR[st][0] - amp) * k; vit += dt * (HUMEUR[st][1]);
   const v = st === "speaking" ? FX.voix != null ? 0.08 + FX.voix * 1.05 : 0.3 + 0.7 * Math.abs(Math.sin(t * 5.3) * Math.sin(t * 2.1 + 1)) : st === "listening" ? 0.1 + lvl * 1.3 : 0;
   voix += (v - voix) * Math.min(1, dt * (FX.voix != null ? 22 : 12));
-  U.t.value = t % 1000; U.vit.value = vit; U.amp.value = amp + touche * 0.05; U.voix.value = voix; U.onde.value = choc;
+  // Urgence : l'orbe bat comme un cœur, deux temps, 70 par minute
+  const ph = (t * 1.17) % 1, bat = FX.urgence && !CALME ? Math.exp(-Math.pow((ph - .12) * 15, 2)) + .6 * Math.exp(-Math.pow((ph - .34) * 13, 2)) : 0;
+  U.t.value = t % 1000; U.vit.value = vit; U.amp.value = amp + touche * 0.05 + bat * 0.07; U.voix.value = voix; U.onde.value = choc;
   U.px.value = ratio() * Math.max(0.55, reactor.scale.x) * innerHeight / 900 * (LOW ? 1.25 : 1);
 
   if (now < suivi || now > vu) { vu = now + 400; suivre1(); }      // le texte qui s'allonge déplace aussi l'orbe
@@ -267,7 +269,7 @@ function frame(now) {
   onde.scale.setScalar(1 + (1 - Math.pow(1 - eclat, 3)) * 1.15); onde.material.opacity = eclat < 1 ? (1 - eclat) * 0.8 : 0;
   const souffle = 1 + 0.05 * Math.sin(t * 1.5) + voix * 0.22;
   recu = Math.max(0, recu - dt * 1.7); touche = Math.max(0, touche - dt * 2.4);
-  coeur.scale.setScalar(1.25 * souffle * (1 + recu * 1.1 + touche * 0.35)); halo.scale.setScalar(6.4 * souffle * (1 + recu * .22));
+  coeur.scale.setScalar(1.25 * souffle * (1 + recu * 1.1 + touche * 0.35 + bat * 0.75)); halo.scale.setScalar(6.4 * souffle * (1 + recu * .22 + bat * .2));
   bloom.strength = (LOW ? 0.55 : 0.65) + voix * 0.3;
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;
 

@@ -3345,6 +3345,23 @@ def test_langues():
     assert brain.coupee("1 œuf, 100 g de riz cu") and not brain.coupee("2 œufs, 100 g de riz") and not brain.coupee("3 séries, 2 min")
 
 
+def test_urgence():
+    import urgence as k, instant, studio, brain
+    g = studio.APPS, studio.vignette, brain._cartes; vus = []
+    studio.APPS, studio.vignette, brain._cartes = TMP / "urg", lambda *a: None, lambda n, r: vus.append(n)
+    lu = lambda: (TMP / "urg" / k.NOM).read_text(encoding="utf-8")
+    try:
+        assert all(c[1] in k.N for n in k.N.values() for c in n["c"]) and {c[1] for n in k.N.values() for c in n["c"]} == set(k.N)      # aucun cul-de-sac, aucune page orpheline
+        assert "Guide d'urgence ouvert" in instant.answer("Ouvre le guide d'urgence") and 'if("debut"!=="debut")' in lu()
+        assert "Guide d'urgence" in instant.answer("Vite, un homme est par terre") and 'if("repond"!=="debut")' in lu() and vus == ["emergency_guide"] * 2
+        assert instant.answer("Aide-moi") is None or "urgence" not in instant.answer("Aide-moi")
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    for q, m in (("Un bébé s'étouffe, que faire ?", "avant-bras"), ("Un homme s'étouffe, que faire ?", "creux de l'estomac"), ("Que faire si je trouve de la drogue sur un patient ?", "Pas de fouille"), ("Comment enlever une tique ?", "deux ou trois tours"), ("Comment se défendre contre une saisie au poignet ?", "pouce"),
+                 ("Comment faire un virement vers la Suisse sans frais ?", "SEPA"), ("Quels sont les frais pour vendre un ebook sur Amazon ?", "70 %"), ("Comment bien dormir avant un entretien ?", "avant-dernière")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
