@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><script src="/static/couleur.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JARVIS — Atelier holographique</title><link rel="icon" href="/static/icon.svg">
 <script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.js"}}</script>
 <style>
@@ -10,14 +10,14 @@
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-300-normal.woff2) format("woff2");font-weight:300}
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-400-normal.woff2) format("woff2");font-weight:400}
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-500-normal.woff2) format("woff2");font-weight:500}
-:root{--c:#6fdcff;--ink:#e6f4fa;--mute:#8aa6b3;--line:rgba(140,205,230,.18);--glass:rgba(10,24,34,.86)}
+:root{--c:#6fdcff;--ink:#e6f4fa;--mute:#8aa6b3;--line:rgba(var(--rvl),.18);--glass:rgba(10,24,34,.86)}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#03080d;color:var(--ink);font:400 16px Saira,"Segoe UI",sans-serif}
 canvas#v{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas#v:active{cursor:grabbing}
 header{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) 14px 10px;pointer-events:none}
 header>*{pointer-events:auto}h1{font:300 26px Saira;color:var(--ink);margin:0;flex:1;pointer-events:none}
 button,a.b{font:500 14px Saira;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:13px;min-height:44px;padding:0 16px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-button:hover,a.b:hover{background:rgba(140,205,230,.12)}button:focus-visible,input:focus-visible,a.b:focus-visible{outline:2px solid #fff;outline-offset:1px}
+button:hover,a.b:hover{background:rgba(var(--rvl),.12)}button:focus-visible,input:focus-visible,a.b:focus-visible{outline:2px solid #fff;outline-offset:1px}
 button.on{background:var(--c);color:#01131b}button:disabled{opacity:.5;cursor:wait}
 #info{position:fixed;left:14px;top:74px;pointer-events:none;}
 #nom{font-size:19px;max-width:60vw;overflow-wrap:anywhere}#dim{color:var(--c);font-size:17px;font-variant-numeric:tabular-nums}#sub{color:var(--mute);font-size:14px}

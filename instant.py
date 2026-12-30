@@ -1284,7 +1284,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:combien de temps|combien d'heures|combien de jours|repos)\b)(?=.*\b(?:entre deux|entre 2|recuper\w*)\b)(?=.*\b(?:seances?|entrainements?)\b)(?!.*\b(?:serie|series|blessure|competition)\b).{15,130}", _relu("entre_seances")),
     (r"(?=.*\b(?:doigts?|main|phalange)\b)(?=.*\b(?:coince\w*|ecrase\w*|pince\w*|coup(?:e\w*|ures?)|entailles?|sectionne\w*|arrache\w*|ampute\w*)\b)(?!.*\b(?:roman|scene|ascenseur|levier|embrayage|cable|bague)\b).{12,130}", lambda m: __import__("pratique").premiers_secours("doigt")),
     (r"(?=.*(?:\brentab\w+|\bprix de revient|\bcombien de (?:ventes?|planners?|ebooks?|seances?)|\bmarge\b))(?=.*\b(?:planners?|ebooks?|livres?|romans?|etsy|kdp|amazon|seances?|coaching|ventes?|produits?|gagner|vendre)\b)(?!.*\b(?:maison|appartement|voiture|moto|immobilier|par semaine|perdre)\b).{12,140}", lambda m: __import__("rentable").direct(m.string)),
-    (r"(?=.*\b(?:psychoti\w*|psychose|hallucin\w*|delire\w*|entend des voix|bouffee delirante)\b)(?=.*\b(?:patient|visiteur|personne|homme|femme|quelqu'un|urgences)\b)(?=.*\b(?:que faire|comment|quoi faire|gerer|reagir|parler)\b)(?!.*\b(?:roman|scene|chaleur|fievre|chapitre)\b).{12,130}", _relu("delire")),
+    (r"(?=.*\b(?:psychoti\w*|psychose|hallucin\w*|delir\w*|entend des voix|bouffee delirante)\b)(?=.*\b(?:patient|visiteur|personne|homme|femme|quelqu'un|urgences)\b)(?=.*\b(?:que faire|comment|quoi faire|gerer|reagir|parler|conversation)\b)(?!.*\b(?:roman|scene|chaleur|fievre|chapitre)\b).{12,130}", _relu("delire")),
     (r"(?=.*\bnegoci\w+)(?=.*\b(?:moto|voiture|occasion|§M|§A)\b)(?!.*\b(?:vendre|vente|ma moto|ma voiture|mail|message|sms|ecris)\b).{12,120}", _relu("negocier_occasion")),
     (r"(?=.*\b(?:premiere page|premieres lignes|premiere phrase|incipit|debut|commencer)\b)(?=.*\b(?:roman|livre|chapitre|histoire)\b)(?=.*\b(?:comment|conseils?|reussir)\b).{12,120}", _relu("premiere_page")),
     (r"(?=.*\b(?:message|mot|mail|sms|texte|demander|demande)\b)(?=.*\bavis\b)(?=.*\b(?:etsy|planner|boutique)\b)(?!.*\b(?:negatif|repon\w+)\b).{12,130}", _relu("avis_etsy")),
@@ -1333,6 +1333,15 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:decrire|ecrire|description)\b)(?=.*\b(?:regards?|yeux)\b)(?!.*\b(?:decris|ecris|scene de)\b).{12,110}", _relu("regard_roman")),
     (r"(?=.*\b(?:mal de tete|mal a la tete|maux de tete|migraine)\b)(?=.*\b(?:que faire|quoi faire|comment|contre|passer|soulager|j'ai)\b)(?!.*\b(?:chute|coup|choc|cogne\w*|tombe\w*|enfant|bebe|enceinte|patient|roman)\b).{10,120}", _relu("mal_tete")),
     (r"(?=.*\bdeclar(?:er|ation)\b)(?=.*\b(?:auto-?entrepreneur|micro-?entreprise|micro-?entrepreneur|chiffre d'affaires)\b)(?=.*\b(?:comment|quand|ou|quoi|faut)\b).{15,130}", _relu("declarer_micro")),
+    (r"(?:(?:peux-tu |tu peux )?(?:mets?|passe|change|affiche|colore)(?:[ -]toi)? )(?:(?:l'interface|ton interface|l'ecran|l'orbe|la couleur|ta couleur|le theme|les couleurs|jarvis)(?: de (?:l'interface|l'orbe|jarvis))? )?(?:en |au |a la couleur )(?P<c>bleue?|or|dore|rouge|violet|mauve|verte?|rose|blanc)", lambda m: __import__("couleur").interface_color(m["c"]) if re.search(r"interface|ecran|orbe|couleur|theme|jarvis|toi", m.string) else None),
+    (r"(?:remets?|reviens a|remettre) (?:la |les )?couleurs? (?:d'origine|normales?|de base|par defaut|bleue?)", lambda m: __import__("couleur").interface_color("bleu")),
+    (r"(?:change (?:la |de )?couleurs?|quelles? couleurs? (?:peux-tu|tu peux|possibles?).*)(?: (?:de l'interface|de l'orbe))?", lambda m: __import__("couleur").interface_color("")),
+    (r"(?=.*\b(?:annoncer|dire|prevenir|parler de)\b)(?=.*\b(?:mon depart|ma demission|je pars|je quitte|demissionne)\b)(?=.*\b(?:chef|cadre|employeur|patron|responsable|superieur)\b)(?!.*\b(?:lettre|mail|ecris|redige)\b).{12,120}", _relu("annoncer_depart")),
+    (r"(?=.*\b(?:facture|consommation|consommer)\b)(?=.*\b(?:electricite|electrique|energie|chauffage)\b)(?=.*\b(?:baisser|reduire|moins|diminuer|economiser)\b)(?!.*\b(?:suisse|pc|telephone)\b).{12,120}", _relu("facture_elec")),
+    (r"(?=.*\b(?:suspense|tenir en haleine|cliffhanger|donner envie de tourner)\b)(?=.*\b(?:chapitre|roman|livre|scene|histoire)\b)(?=.*\b(?:comment|creer|finir|terminer|astuces?)\b)(?!.*\b(?:ecris|redige|video)\b).{12,120}", _relu("suspense")),
+    (r"(?=.*\b(?:avis|temoignage|recommandation)\b)(?=.*\b(?:clients?|eleves?)\b)(?=.*\b(?:demander|obtenir|avoir|recolter)\b)(?!.*\b(?:negatif|mauvais|etsy|faux|ecris|redige)\b).{12,110}", _relu("avis_client")),
+    (r"(?=.*\bcarte (?:bancaire|bleue|de credit)\b)(?=.*\b(?:pirate\w*|fraude\w*|frauduleu\w*|utilisee|debit\w*|vole\w*|arnaque\w*|perdue?)\b)(?!.*\b(?:avalee?|roman|suisse)\b).{12,120}", _relu("carte_piratee")),
+    (r"(?=.*\b(?:videos?|filmer)\b)(?=.*\b(?:telephone|smartphone|§T)\b)(?=.*\b(?:qualite|mieux|ameliorer|belles?|reussir|bien)\b)(?!.*\b(?:compresse\w*|transferer|envoyer|appel)\b).{12,120}", _relu("video_telephone")),
     (r"(?=.*\b(?:gagner|passer|reussir|faire|rater|avant)\b)(?=.*\b(?:la|ma) pesee\b)(?!.*\b(?:rappel\w*|quand|heure)\b).{10,120}", _relu("poids")),
     (r"(?=.*\b(?:insulte\w*|injurie\w*|m'agresse verbalement|outrage)\b)(?=.*\b(?:visiteur|patient|famille|client|quelqu'un|homme|personne|on m'|m')\b)(?=.*\b(?:reagir|que faire|quoi faire|comment|repondre|gerer)\b)(?!.*\b(?:roman|scene|rapport|ecris|redige)\b).{12,130}", _relu("insulte")),
     (r"(?=.*\b(?:resilier|resiliation|preavis|quitter|donner conge|rendre)\b)(?=.*\b(?:bail|appartement|logement|location)\b)(?!.*\b(?:suisse|geneve|lausanne|valais|vaud|sion|ecris|redige|lettre|bailleur me|proprietaire me)\b).{12,130}", _relu("resilier_bail")),
@@ -1531,6 +1540,8 @@ def _regle(p):
 
 
 def answer(message):
+    if (r := __import__("montage").demande(message)):
+        return r
     if (r := __import__("compare").demande(message)):
         return r
     if (r := __import__("prompteur").dictee(message)):

@@ -8,7 +8,7 @@ body,body *{font-family:Saira,system-ui,sans-serif!important;text-shadow:none!im
 body{background:#03080d!important;color:#e6f4fa!important;font-weight:400!important}
 h1{font-weight:300!important;letter-spacing:0!important;color:#e6f4fa!important}
 h2,button{letter-spacing:0!important;font-weight:500!important}
-.card{background:rgba(140,205,230,.05)!important;border:1px solid rgba(140,205,230,.16)!important;border-radius:14px!important;padding:14px 16px!important;backdrop-filter:none!important}
+.card{background:rgba(var(--rvl),.05)!important;border:1px solid rgba(var(--rvl),.16)!important;border-radius:14px!important;padding:14px 16px!important;backdrop-filter:none!important}
 .k{letter-spacing:0!important;text-transform:none!important}.bar i{box-shadow:none!important}
 button,input{border-radius:12px!important}
 .retour-j{display:inline-block;margin:0 0 14px;color:#7d9aa8;text-decoration:none;font-size:14px}.retour-j:hover{color:#e6f4fa}

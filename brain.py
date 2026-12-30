@@ -357,7 +357,7 @@ GROUPS = {
     "pdf": (("pdf", "fusionne", "scan", "qr", "qr code", "qrcode"), lambda n: n in ("pdf_tool", "qr_code")),
     "video": (("video", "vidéo", "tiktok", "reel", "short", "clip", "montage", "youtube", "youtu.be", "podcast", "audio", "enregistrement",
                "memo vocal", "mémo vocal", "transcri", "reunion", "réunion", "filme", "enregistre l'ecran", "enregistre l'écran"),
-              lambda n: n in ("create_video", "generate_image", "media_summarize", "screen_record")),
+              lambda n: n in ("create_video", "video_edit", "generate_image", "media_summarize", "screen_record")),
     "retouche": (("image", "photo", "detour", "détour", "fond", "redimension", "recadr", "filigrane", "compress", "logo", "miniature"),
                  lambda n: n in ("image_edit", "generate_image", "image_look")),
     "traduction": (("tradui", "traduction", "interprete", "interprète", "en anglais", "en espagnol", "en russe", "en arabe", "en allemand",
@@ -442,6 +442,7 @@ GROUPS = {
     "ecriture": (("ecrit", "ecriture", "mots", "roman", "chapitre", "manuscrit"), lambda n: n in ("writing_page", "writing_log")),
     "heures": (("heures", "travaille", "poste", "nuit", "garde", "pointage", "horaires"), lambda n: n in ("hours_page", "hours_log")),
     "psycho": (("psychotechnique", "tests de logique", "test de logique"), lambda n: n == "psycho_tests"),
+    "couleur": (("couleur", "interface", "theme"), lambda n: n == "interface_color"),
     "compare": (("compare", "comparer", "comparaison", "difference", "versions"), lambda n: n == "compare_documents"),
     "prompteur": (("prompteur", "teleprompteur"), lambda n: n == "teleprompter_show"),
     "urgence": (("guide d'urgence", "premiers secours", "par terre"), lambda n: n == "emergency_guide"),
@@ -611,7 +612,7 @@ def invented(st, c):
 
 
 CREE = {"compare_documents", "teleprompter_show", "psycho_tests", "emergency_guide", "phrases_show", "profit_page", "handover_page", "cpr_show", "fire_drill", "swiss_budget", "interview_practice", "session_show", "mechanism_show", "visit_page", "menu_page", "posts_page", "posts_plan", "departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
-MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
+MONTRE = CREE | {"video_edit", "creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
 def _cartes(nom, out):
@@ -911,7 +912,7 @@ TALK = re.compile(r"\b(?:quoi de neuf|bonjour|bonsoir|salut|coucou|ca va)\b")
 def fichier_cree(out):
     """« C:\\Users\\…\\x.docx. » → une phrase claire."""
     m = re.search(r"(?:créée?s?)[^:\n]*: (?:.*[\\/])?([^\\/\n]+\.\w{2,5})", out)
-    if not m or not re.match(r"(?:Document|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma|Liste|Planning|Suivi|Fiches|CV|Reçu|Étiquette)", out):
+    if not m or not re.match(r"(?:Document|Vidéo|Image|QR code|Page|Appli|Visuel|Présentation|Graphique|Quiz|Chrono|Carte mentale|Frise|Schéma|Liste|Planning|Suivi|Fiches|CV|Reçu|Étiquette)", out):
         return None
     if " dans votre calendrier" in out:      # la liste datée est la réponse
         return "C'est rangé, monsieur : " + out.split("\n", 1)[1]

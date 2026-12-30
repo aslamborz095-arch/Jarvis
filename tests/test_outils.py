@@ -1814,7 +1814,7 @@ def test_reglages_etiquette():
     d = pathlib.Path(instant.__file__).parent / "static"; h = (d / "index.html").read_text(encoding="utf-8"); js = (d / "hud.js").read_text(encoding="utf-8")
     ids = set(re.findall(r'id="([\w-]+)"', h)); manque = {x for x in re.findall(r'\$\("((?:cfg|vx|br|mcp|g|c|ph)-[\w-]+)"\)', js)} - ids
     assert not manque, manque
-    bloc = h[h.index('id="cfg"'):]; assert bloc.count("<section data-nom=") == 7 and h.count("<section") == h.count("</section>") and h.count("<div") == h.count("</div>"), (h.count("<div"), h.count("</div>"))
+    bloc = h[h.index('id="cfg"'):]; assert bloc.count("<section data-nom=") == 8 and h.count("<section") == h.count("</section>") and h.count("<div") == h.count("</div>"), (h.count("<div"), h.count("</div>"))
     if studio.navigateur():
         r = papiers.create_label("Zoé Martin", "12 rue des Lilas, 21000 Dijon", mention="fragile"); assert "À compléter : votre adresse" in r and studio.cartes(r)[0]["titre"] == "Étiquette de colis, Zoé Martin", r
     for q, m in (("Combien de temps charger une batterie de moto avec un chargeur 1 ampère ?", "10 à 12 heures à 1 A"), ("Combien de temps pour charger une batterie de voiture de 60 Ah avec un chargeur de 4 ampères ?", "18 heures à 4 A"), ("Comment entretenir la batterie de ma moto en hiver ?", "maintien"),
@@ -3440,6 +3440,35 @@ def test_cout3d():
     for q, m in (("Que faire si un patient s'enfuit des urgences ?", "droit de partir"), ("Comment freiner d'urgence à moto ?", "Débrayez"), ("Comment gagner de l'argent avec une imprimante 3D ?", "licence"), ("Comment changer une ampoule de phare de voiture ?", "Contact coupé"),
                  ("Comment décrire un regard dans un roman ?", "Pas elle"), ("Que faire contre le mal de tête après une nuit de travail ?", "monoxyde"), ("Comment déclarer mes revenus d'auto-entrepreneur ?", "2042-C-PRO")):
         assert m in (instant.answer(q) or ""), q
+
+
+def test_montage_couleur():
+    import montage as k, couleur, instant, brain, videomaker, subprocess, tools
+    assert [k.secondes(x) for x in ("1:20", "0:07.5", "1 min 20", "45 s", "12")] == [80, 7.5, 80, 45, 12]
+    L = k.groupes([{"word": w, "start": i * .4, "end": i * .4 + .35} for i, w in enumerate("Bonjour à tous. Aujourd'hui je vous montre une chute".split())])
+    assert L[0][2] == "Bonjour à tous." and all(len(x[2]) <= 24 for x in L) and L[0][1] <= L[1][0], L
+    f, g, c = couleur.FICHIER, (k.ROOT, k._trouve, brain._cartes), []
+    couleur.FICHIER, k.ROOT, brain._cartes = TMP / "couleur.json", TMP / "vid", lambda n, r: c.append(n)
+    try:
+        assert "en or" in instant.answer("Mets l'interface en or") and couleur.lire() == "or"
+        assert "en bleu" in instant.answer("Remets la couleur d'origine") and couleur.lire() == "bleu"
+        ff = videomaker._ffmpeg(); v = TMP / "Balade lac.mp4"
+        subprocess.run([ff, "-y", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=30:duration=4", "-f", "lavfi", "-i", "sine=duration=4", "-pix_fmt", "yuv420p", str(v)], capture_output=True, check=True)
+        k._trouve = lambda n: v
+        r = instant.answer("Coupe ma dernière vidéo de 0:01 à 0:03")
+        assert "2 secondes" in r and c == ["video_edit"], r
+        assert "4 secondes" in instant.answer("Mets la vidéo balade lac en vertical") and k._infos(ff, k.ROOT / "Balade lac-verticale.mp4")[1] == (1080, 1920)
+        assert "2 secondes" in k.video_edit("x", "accélérer", "2") and "4 secondes" in k.video_edit("x", "audio") and "8 secondes" in k.video_edit("a ; b", "coller")
+        assert v.is_file() and k.video_edit("x", "couper", "0:09 - 0:12").startswith("Erreur")
+        (k.ROOT / "t.ass").write_text(k._ass([(0, 1, "Bonjour à tous")], 640, 360), encoding="utf-8")
+        k._run([ff, "-y", "-i", str(v), "-vf", "ass=t.ass", "-t", "1", "s.mp4"], cwd=k.ROOT)
+    finally:
+        couleur.FICHIER, (k.ROOT, k._trouve, brain._cartes) = f, g
+    assert k.demande("Fais une vidéo sur la lutte") is None and instant.answer("Mets la table en rouge") is None
+    for q, m in (("Comment annoncer mon départ à mon chef ?", "première phrase"), ("Comment faire baisser ma facture d'électricité ?", "comparateur.energie-info.fr"), ("Comment créer du suspense à la fin d'un chapitre ?", "question précise"), ("Comment demander un avis à un client satisfait ?", "relance"),
+                 ("Que faire si ma carte bancaire est piratée ?", "0 892 705 705"), ("Comment améliorer la qualité de mes vidéos au téléphone ?", "Lumière")):
+        assert m in (instant.answer(q) or ""), q
+    assert instant.answer("Comment tenir une conversation avec un patient délirant la nuit ?")
 
 
 def test_noms():

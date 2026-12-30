@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Jarvis — Créations</title>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><script src="/static/couleur.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Jarvis — Créations</title>
 <style>
 /* Passage d'un espace à l'autre : l'ancien s'éloigne, le nouveau arrive de l'orbe */
 @view-transition{navigation:auto}
@@ -8,12 +8,12 @@
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-400-normal.woff2) format("woff2");font-weight:400}
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-500-normal.woff2) format("woff2");font-weight:500}
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-300-normal.woff2) format("woff2");font-weight:300}
-:root{--c:#6fdcff;--ink:#e6f4fa;--mute:#7d9aa8;--line:rgba(140,205,230,.16)}*{box-sizing:border-box;margin:0}
+:root{--c:#6fdcff;--ink:#e6f4fa;--mute:#7d9aa8;--line:rgba(var(--rvl),.16)}*{box-sizing:border-box;margin:0}
 body{background:#03080d;color:var(--ink);font:400 15px/1.5 Saira,system-ui,sans-serif;min-height:100vh;padding:28px clamp(16px,4vw,56px) 60px}
 header{display:flex;flex-wrap:wrap;align-items:end;gap:18px 28px;margin-bottom:26px}h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1;flex:1;min-width:240px}
 a{color:inherit}.retour{color:var(--mute);text-decoration:none;font-size:14px;display:block;margin-bottom:14px}.retour:hover{color:var(--ink)}
-input{height:44px;width:min(280px,100%);padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(140,205,230,.05);color:var(--ink);font:inherit;outline:0}input:focus{border-color:var(--c)}
-nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:22px}nav button{height:40px;padding:0 15px;border:0;border-radius:12px;background:none;color:var(--mute);font:inherit;cursor:pointer}nav button:hover{color:var(--ink)}nav .on{background:rgba(111,220,255,.15);color:var(--c)}
+input{height:44px;width:min(280px,100%);padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(var(--rvl),.05);color:var(--ink);font:inherit;outline:0}input:focus{border-color:var(--c)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:22px}nav button{height:40px;padding:0 15px;border:0;border-radius:12px;background:none;color:var(--mute);font:inherit;cursor:pointer}nav button:hover{color:var(--ink)}nav .on{background:rgba(var(--rvb),.15);color:var(--c)}
 html{color-scheme:dark;scrollbar-width:thin;scrollbar-color:#2a4654 #03080d}.att .vue{animation:att 1.4s ease-in-out infinite alternate}.att h2,.att small{display:block;height:13px;border-radius:5px;background:#0b1a24;width:70%}.att small{width:38%;margin-top:9px}@keyframes att{to{opacity:.45}}@media(prefers-reduced-motion:reduce){.att .vue{animation:none}}
 #g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:24px 20px}
 article{position:relative}article>a{display:block;text-decoration:none}.vue{display:grid;place-items:center;aspect-ratio:16/10.7;border-radius:14px;overflow:hidden;background:#0b1a24;border:1px solid var(--line);transition:border-color .2s}a:hover .vue,a:focus-visible .vue{border-color:var(--c)}

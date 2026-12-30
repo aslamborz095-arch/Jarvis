@@ -255,7 +255,7 @@ def jour(request: Request, x_jarvis_token: str = Header("")):
     import time, proactive
     if time.time() - _JOUR[0] > 1200 or not _JOUR[1]:
         _JOUR[:] = [time.time(), proactive.weather()]
-    return {"meteo": _JOUR[1], "minuteurs": proactive.timers(), "rappels": [x.lstrip("- ").strip() for x in proactive.reminders_list().splitlines() if x.strip() and not x.startswith("Aucun") and "— minuteur de " not in x][:3],
+    return {"meteo": _JOUR[1], "minuteurs": proactive.timers(), "couleur": __import__("couleur").lire(), "rappels": [x.lstrip("- ").strip() for x in proactive.reminders_list().splitlines() if x.strip() and not x.startswith("Aucun") and "— minuteur de " not in x][:3],
             "taches": [x.lstrip("- ").strip() for x in proactive.tasks_list().splitlines() if x.strip() and not x.startswith("Aucun")][:4]}
 
 
@@ -559,6 +559,12 @@ def update_now(request: Request, x_jarvis_token: str = Header("")):
     if changed:
         threading.Timer(2, updater._restart).start()
     return {"changed": changed, "status": updater.STATE["status"]}
+
+
+@app.post("/api/couleur")
+def couleur_set(d: dict, request: Request, x_jarvis_token: str = Header("")):
+    auth(x_jarvis_token, request)
+    return {"reply": __import__("couleur").interface_color(str(d.get("nom") or "")), "couleur": __import__("couleur").lire()}
 
 
 @app.get("/api/perso")

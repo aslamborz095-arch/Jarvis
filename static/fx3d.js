@@ -9,7 +9,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 const FX = window.FX || (window.FX = { state: "idle", level: 0 });
 const MOBILE = matchMedia("(max-width:820px)").matches;
 const LOW = MOBILE || (navigator.hardwareConcurrency || 4) <= 4;
-const STATE_COL = { idle: 0x4fcfff, listening: 0xc4f0ff, thinking: 0xffa24a, speaking: 0x5cf0bc }, PERDU = 0x7d929c, ALERTE = 0xff6a55;
+const K = window.Couleur || {}, STATE_COL = { idle: K.d3 || 0x4fcfff, listening: 0xc4f0ff, thinking: K.chaud3 || 0xffa24a, speaking: K.dit3 || 0x5cf0bc }, PERDU = 0x7d929c, ALERTE = 0xff6a55;
 
 let renderer;
 try {
@@ -342,4 +342,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, signal, outil, sujet, minuteur, get level() { return level; } };
+window.FX3D = { place, suivre, signal, outil, sujet, minuteur, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };

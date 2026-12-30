@@ -2,14 +2,14 @@
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-300-normal.woff2) format("woff2");font-weight:300}
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-400-normal.woff2) format("woff2");font-weight:400}
 @font-face{font-family:Saira;src:url(/static/fonts/saira-latin-500-normal.woff2) format("woff2");font-weight:500}
-:root{--c:#6fdcff;--ink:#e6f4fa;--mute:#8aa6b3;--line:rgba(140,205,230,.16);--ok:#6fe3b4;--mal:#ff9a8a;--act:#ffc46b;color-scheme:dark}
+:root{--c:#6fdcff;--ink:#e6f4fa;--mute:#8aa6b3;--line:rgba(var(--rvl),.16);--ok:#6fe3b4;--mal:#ff9a8a;--act:#ffc46b;color-scheme:dark}
 *{box-sizing:border-box;margin:0}html{scrollbar-width:thin;scrollbar-color:#2b4653 #03080d;background:#03080d}
 body{color:var(--ink);font:400 16px/1.5 Saira,system-ui,sans-serif;max-width:1180px;margin:auto;padding:30px 40px 70px}
 a.retour{color:var(--mute);text-decoration:none;font-size:15px}a.retour:hover{color:var(--ink)}
 h1{font-weight:300;font-size:clamp(34px,5vw,52px);line-height:1.1;margin:10px 0 26px}h2{font-weight:500;font-size:20px;margin-bottom:4px}
-form{display:flex;gap:10px;margin-bottom:12px}input{flex:1;min-width:0;font:inherit;color:var(--ink);background:rgba(140,205,230,.05);border:1px solid var(--line);border-radius:14px;padding:13px 18px}input::placeholder{color:var(--mute)}
+form{display:flex;gap:10px;margin-bottom:12px}input{flex:1;min-width:0;font:inherit;color:var(--ink);background:rgba(var(--rvl),.05);border:1px solid var(--line);border-radius:14px;padding:13px 18px}input::placeholder{color:var(--mute)}
 input:focus-visible,button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--c);outline-offset:3px}
-button{font:500 15px/1 Saira,sans-serif;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);padding:10px 16px;cursor:pointer}button:hover{background:rgba(140,205,230,.1)}
+button{font:500 15px/1 Saira,sans-serif;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);padding:10px 16px;cursor:pointer}button:hover{background:rgba(var(--rvl),.1)}
 form button{background:var(--c);border-color:var(--c);color:#04121a;border-radius:14px;padding:0 24px}form button:hover{background:#a5e8ff}
 #info{color:var(--mute);font-size:15px;min-height:1.5em;margin-bottom:30px}
 .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:26px 60px;align-items:start}section+section{margin-top:40px}.vide{color:var(--mute);padding:12px 0;max-width:46ch}
