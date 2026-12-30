@@ -5,7 +5,7 @@ images → PDF (scans, photos de documents), PDF → images, nombre de pages.
 qr_code : QR code PNG (lien, texte, Wi-Fi, contact) dans Documents\\Jarvis\\Images.
 Les originaux ne sont jamais modifiés.
 """
-import os, pathlib, time
+import os, pathlib, re, time
 
 ROOT = pathlib.Path.home() / "Documents" / "Jarvis"
 
@@ -130,6 +130,36 @@ def pdf_tool(action: str, files: str, value: str = ""):
     with open(out, "wb") as f:
         w.write(f)
     return f"PDF créé : {out} ({len(w.pages)} page(s), {out.stat().st_size // 1024} Ko)\n(lien téléphone : /api/doc/PDF/{out.name})"
+
+
+PROTEGE = re.compile(r"^\s*(?:jarvis[, ]+)?(?:peux[- ]tu )?(?:prot[èe]ge[rz]?|verrouille[rz]?|mets un mot de passe (?:sur|à|a))\s+(?:(?:le|mon|ce|la|ma)\s+)?(?:(?:pdf|document|fichier)\s+)?(.{3,80}?)(?:\s+(?:avec|par) un mot de passe)?\s*[.!?]*$", re.I)
+
+
+def proteger_demande(message):
+    """« Protège le PDF contrat » : copie chiffrée, mot de passe créé ici, jamais montré à une IA ni gardé."""
+    t = re.sub(r"^\s*\[[^\]]*\]\s*", "", message or "").strip()
+    m = PROTEGE.match(t)
+    if not m or not re.search(r"(?i)\bpdf\b|mot de passe", t) or re.search(r"(?i)\b(?:comment|etsy|puis|et)\b", t):
+        return None
+    import pctools, tools
+    nom = re.sub(r"(?i)\.pdf$", "", m[1].strip("«»\"' "))
+    if re.search(r"[\\/]", nom):
+        p = tools._path(nom + ".pdf")
+    else:
+        L = [x for x in tools.find_files(nom, ext="pdf", limit=5).splitlines()[1:] if x.strip()]
+        p = pathlib.Path(L[0]) if L else None
+    if not p or not p.is_file():
+        return f"Je ne trouve pas le PDF « {nom} »."
+    from pypdf import PdfReader
+    if PdfReader(p).is_encrypted:
+        return f"« {p.name} » a déjà un mot de passe."
+    mdp = pctools.password_generate(4, "phrase").split(" (")[0]
+    r = pdf_tool("proteger", str(p), mdp)
+    if not r.startswith("PDF créé"):
+        return r
+    out = r.split(" : ", 1)[1].split(".pdf")[0] + ".pdf"
+    return (f"Copie protégée : « {pathlib.Path(out).name} », dans « Fichiers de Jarvis », dossier PDF.\nMot de passe, à noter maintenant : {mdp} (phrase de passe, non enregistrée)\n"
+            "Donnez-le à l'autre personne par un autre moyen que le fichier : PDF par mail, mot de passe par SMS. L'original reste sans mot de passe.")
 
 
 def qr_code(content: str, kind: str = "lien", name: str = ""):

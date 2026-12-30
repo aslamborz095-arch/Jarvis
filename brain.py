@@ -757,9 +757,13 @@ ANGLAIS = re.compile(r"\b(?:the|and|never|use|for|of|is|are|to|this|that|you|sho
 ETRANGER = re.compile(r"[ãõñßøåłęśżğşčěřžůőűțșđáíóú]|\b(?:você|não|obrigado|usted|también|gracias|bitte|danke|nicht|with|your|please|however|therefore)\b", re.I)
 
 
+# lettre d'un autre alphabet au milieu d'un mot français (« Aug\u05deentez », vu le 30/12)
+MELANGE = re.compile(r"[A-Za-zÀ-ÿ][\u0370-\u1dff\u3040-\ud7ff]|[\u0370-\u1dff\u3040-\ud7ff][A-Za-zÀ-ÿ]")
+
+
 def pas_francais(st, text):
     """Les petits modèles gratuits glissent du portugais ou de l'anglais (« certidão de antecedentes », entretien d'embauche du 25/12)."""
-    sus = lambda t: bool(ETRANGER.search(t)) or len(set(re.findall(r"(?m)^\W*(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b", t))) >= 3 or len(set(x.lower() for x in ANGLAIS.findall(t))) >= 2
+    sus = lambda t: bool(ETRANGER.search(t)) or bool(MELANGE.search(t)) or len(set(re.findall(r"(?m)^\W*(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b", t))) >= 3 or len(set(x.lower() for x in ANGLAIS.findall(t))) >= 2
     if st.get("sub") or st.get("redit") or not sus(text):
         return False
     vu = " ".join(str(m.get("content") or "") for m in st["messages"][-8:])

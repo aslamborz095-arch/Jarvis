@@ -1359,6 +1359,11 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\bbaiser\b)(?=.*\b(?:roman|scene|ecrire|chapitre|livre)\b)(?=.*\b(?:comment|conseils?|reussir)\b).{12,110}", _relu("baiser_roman")),
     (r"(?=.*\b(?:lutte|lutter|au sol)\b)(?=.*\b(?:dessous|sur le dos|ponte?|tombe|a plat ventre)\b)(?=.*\b(?:sortir|sortie|relever|defendre|echapper|comment)\b)(?!.*\b(?:bagarre|agression)\b).{12,120}", _relu("sortie_dessous")),
     (r"(?=.*\b(?:me suit|suivie?|me suivre|me suivent)\b)(?=.*\b(?:rue|nuit|voiture|quelqu'un|homme|inconnu)\b)(?=.*\b(?:que faire|quoi faire|comment|reagir)\b)(?!.*\b(?:instagram|tiktok|reseaux?|abonnes?|clients?|roman|scene)\b).{12,110}", _relu("suivi_rue")),
+    (r"(?=.*\bpdf\b)(?=.*\bmot de passe\b)(?=.*\b(?:comment|mettre|proteger|ajouter)\b)(?!.*\b(?:enlever|retirer|oublie|perdu)\b).{12,100}", lambda m: "Je m'en charge, monsieur : dites « protège le PDF » suivi de son nom.\n1. Je crée une copie chiffrée. L'original ne change pas.\n2. Je vous donne un mot de passe facile à dicter. Notez-le : je ne le garde pas, et sans lui le PDF ne s'ouvre plus.\n3. Envoyez le PDF et le mot de passe par deux chemins différents : mail pour l'un, SMS pour l'autre.\n\nPour un bulletin de paie, une pièce d'identité ou un contrat envoyés par mail, faites-le toujours."),
+    (r"(?=.*\b(?:patient|visiteur|homme|personne|quelqu'un)\b)(?=.*\b(?:menace\w*|va|veut|essaie)\b)(?=.*\b(?:se jeter sur|frapper|agresser|attaquer|taper)\b)(?=.*\b(?:infirmi\w*|soignant\w*|medecin|collegue|personnel|aide-soignant\w*)\b)(?!.*\b(?:roman|scene|plainte)\b).{15,140}", _relu("proteger_soignant")),
+    (r"(?=.*\b(?:nuit|nocturne|dans le noir)\b)(?=.*\b(?:moto|§M|motard)\b)(?=.*\b(?:rouler|conduire|securite|conseils?|trajet)\b)(?!.*\b(?:travail\w*|vol\w*|bruit|garde)\b).{12,110}", _relu("moto_nuit")),
+    (r"(?=.*\b(?:mechant|antagoniste|vilain|anti-heros)\b)(?=.*\b(?:roman|livre|histoire|chapitre|credible|ecrire|creer)\b)(?=.*\b(?:comment|conseils?|credible|reussir)\b)(?!.*\b(?:ecris|redige)\b).{12,110}", _relu("mechant_roman")),
+    (r"(?=.*\bcdd\b)(?=.*\binterim\w*\b)(?!.*\bsuisse\b).{8,110}", _relu("cdd_interim")),
     (r"(?=.*\b(?:gagner|passer|reussir|faire|rater|avant)\b)(?=.*\b(?:la|ma) pesee\b)(?!.*\b(?:rappel\w*|quand|heure)\b).{10,120}", _relu("poids")),
     (r"(?=.*\b(?:insulte\w*|injurie\w*|m'agresse verbalement|outrage)\b)(?=.*\b(?:visiteur|patient|famille|client|quelqu'un|homme|personne|on m'|m')\b)(?=.*\b(?:reagir|que faire|quoi faire|comment|repondre|gerer)\b)(?!.*\b(?:roman|scene|rapport|ecris|redige)\b).{12,130}", _relu("insulte")),
     (r"(?=.*\b(?:resilier|resiliation|preavis|quitter|donner conge|rendre)\b)(?=.*\b(?:bail|appartement|logement|location)\b)(?!.*\b(?:suisse|geneve|lausanne|valais|vaud|sion|ecris|redige|lettre|bailleur me|proprietaire me)\b).{12,130}", _relu("resilier_bail")),
@@ -1557,6 +1562,8 @@ def _regle(p):
 
 
 def answer(message):
+    if (r := __import__("pdftools").proteger_demande(message)):
+        return r
     if (r := __import__("signature").demande(message)):
         return r
     if (r := __import__("montage").demande(message)):

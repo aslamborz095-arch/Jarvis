@@ -3526,6 +3526,27 @@ def test_lenteur():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_proteger_et_alphabet():
+    import pdftools as k, instant, brain, server, proactive
+    from fpdf import FPDF; from pypdf import PdfReader
+    d = FPDF(); d.set_font("Helvetica", size=12); d.add_page(); d.text(20, 20, "Bulletin"); f = TMP / "Paie essai.pdf"; d.output(str(f)); g = k.ROOT; k.ROOT = TMP / "pdfp"
+    try:
+        r = instant.answer(f"Protège le PDF {f}"); mdp = re.search(r"maintenant : (\S+) \(", r)[1]; p = next((TMP / "pdfp").rglob("*-protege*.pdf"))
+        x = PdfReader(p); assert x.is_encrypted and not x.decrypt("faux") and x.decrypt(mdp) and "Bulletin" in x.pages[0].extract_text() and mdp not in brain.discret(r)
+    finally:
+        k.ROOT = g
+    assert k.proteger_demande("Protège mes planners PDF sur Etsy") is None and k.proteger_demande("Protège la moto") is None
+    st = {"messages": [{"role": "user", "content": "Comment rouler de nuit ?"}]}
+    assert brain.pas_francais(dict(st), "Aug\u05deentez vos distances.") and not brain.pas_francais(dict(st), "Augmentez vos distances, 20 °C, « été » à l'œil.")
+    v, proactive.sun = proactive.sun, lambda *a: "Lever à 8 h 41, coucher à 17 h 09."; server._SOL[:] = ["", []]
+    try:
+        assert server._soleil() == [8.68, 17.15]
+    finally:
+        proactive.sun = v; server._SOL[:] = ["", []]
+    for q, m in (("Un patient menace de se jeter sur un infirmier, je fais quoi ?", "Faites sortir le soignant"), ("Comment rouler de nuit à moto en sécurité ?", "30 mètres"), ("Comment écrire un méchant crédible dans un roman ?", "limite"), ("Quelle différence entre un CDD et un intérim ?", "L'agence"), ("Comment mettre un mot de passe sur un PDF ?", "protège le PDF")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

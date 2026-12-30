@@ -154,6 +154,24 @@ const dixieme = (() => {
 })();
 function minuteur(fin, total) { dixieme.fin = fin; if (fin) dixieme.total = total; }
 
+// Mode ambiant : la journée entière en un cadran de 24 heures, minuit en bas, midi en haut. Le jour en doré, la nuit à peine visible, un point pour maintenant, un trait par rappel
+const jour24 = new THREE.Group(); cadran.add(jour24); jour24.visible = false;
+const J24 = { vu: 0, soleil: [], rappels: [], fait: "", mats: [] }, angle24 = (h) => -Math.PI / 2 - (h / 24) * Math.PI * 2;
+const arc24 = (h1, h2, r, larg, col, op) => { const n = Math.max(2, Math.ceil((h2 - h1) * 8)), m = new THREE.Mesh(new THREE.RingGeometry(r - larg / 2, r + larg / 2, n, 1, angle24(h2), ((h2 - h1) / 24) * Math.PI * 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.userData.op = op; J24.mats.push(m.material); m.material.userData.op = op; jour24.add(m); return m; };
+let maintenant = null;
+function dessine24() {
+  for (const m of [...jour24.children]) { jour24.remove(m); m.geometry.dispose?.(); m.material.dispose(); } J24.mats = [];
+  const [a, b] = J24.soleil.length === 2 ? J24.soleil : [0, 0]; arc24(0, 24, 3.2, 0.012, 0x6f93a6, 0.35); if (b > a) arc24(a, b, 3.2, 0.05, 0xffc46b, 0.85);
+  for (let h = 0; h < 24; h += 3) arc24(h - 0.035, h + 0.035, h % 6 ? 3.12 : 3.09, h % 6 ? 0.05 : 0.11, 0xbfe0ec, 0.6);
+  for (const h of J24.rappels) arc24(h - 0.07, h + 0.07, 3.33, 0.13, 0x8dffc4, 0.95);
+  maintenant = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); maintenant.scale.setScalar(0.55); maintenant.material.userData.op = 1; J24.mats.push(maintenant.material); jour24.add(maintenant);
+}
+function journee(soleil, rappels) {
+  const H = (rappels || []).map((x) => +x.slice(0, 2) + +x.slice(3, 5) / 60).filter((x) => x >= 0 && x < 24), k = JSON.stringify([soleil, H]); if (k === J24.fait) return;
+  J24.fait = k; J24.soleil = soleil || []; J24.rappels = H; dessine24();
+}
+dessine24();
+
 // Poussière lointaine
 const N = LOW ? 260 : 700, pos = new Float32Array(N * 3);
 for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 26; pos[i * 3 + 1] = (Math.random() - 0.5) * 15; pos[i * 3 + 2] = -9 + Math.random() * 11; }
@@ -328,6 +346,8 @@ function frame(now) {
   { const D = dixieme, r = Math.max(0, D.fin - now), p = Math.min(1, r / D.total), a = Math.PI / 2 + p * Math.PI * 2, fort = r < 10500 && r > 0 ? 0.55 + 0.45 * Math.cos((r % 1000) / 1000 * 6.2832) : 1;
     D.vu += ((D.fin ? 1 : 0) - D.vu) * Math.min(1, dt * 3); D.vide.visible = D.plein.visible = D.tete.visible = D.vu > 0.01; D.vide.material.opacity = 0.14 * D.vu; D.plein.material.opacity = D.vu * fort; D.plein.geometry.setDrawRange(0, Math.ceil(p * 120) * 2);
     D.tete.position.set(Math.cos(a) * 3.18, Math.sin(a) * 3.18, 0); D.tete.material.opacity = D.vu * (D.fin ? 0.9 * fort : 0); }
+  { const on = document.body.classList.contains("repos") && !dixieme.fin; J24.vu += ((on ? 1 : 0) - J24.vu) * Math.min(1, dt * (on ? 0.9 : 5)); jour24.visible = J24.vu > 0.01;
+    if (jour24.visible) { const d = new Date(), a = angle24(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600); maintenant.position.set(Math.cos(a) * 3.2, Math.sin(a) * 3.2, 0); for (const m of J24.mats) m.opacity = m.userData.op * J24.vu; if (!CALME) maintenant.scale.setScalar(0.5 + 0.07 * Math.sin(t * 1.4)); } }
   onde.scale.setScalar(1 + (1 - Math.pow(1 - eclat, 3)) * 1.15); onde.material.opacity = eclat < 1 ? (1 - eclat) * 0.8 : 0;
   const souffle = 1 + 0.05 * Math.sin(t * 1.5) + voix * 0.22;
   recu = Math.max(0, recu - dt * 1.7); touche = Math.max(0, touche - dt * 2.4);
@@ -342,4 +362,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, signal, outil, sujet, minuteur, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };
+window.FX3D = { place, suivre, signal, outil, sujet, minuteur, journee, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };

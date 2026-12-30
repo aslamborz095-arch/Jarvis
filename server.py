@@ -248,6 +248,22 @@ def carnets_api(request: Request, x_jarvis_token: str = Header("")):
 _JOUR = [0.0, ""]
 
 
+_SOL = ["", []]
+
+
+def _soleil():
+    """Lever et coucher du jour, en heures (8.7, 17.1) ; relu une fois par jour."""
+    import re, time, proactive
+    j = time.strftime("%Y-%m-%d")
+    if _SOL[0] != j:
+        try:
+            h = re.findall(r"(\d{1,2}) ?(?:h|:) ?(\d{2})", proactive.sun("", "") or "")[:2]
+            _SOL[:] = [j, [round(int(a) + int(b) / 60, 2) for a, b in h]] if len(h) == 2 else ["", _SOL[1]]
+        except Exception as e:
+            print(f"[jour] soleil : {type(e).__name__}", flush=True)
+    return _SOL[1]
+
+
 @app.get("/api/jour")
 def jour(request: Request, x_jarvis_token: str = Header("")):
     """Panneau « Aujourd'hui » : météo (relue toutes les 20 min), prochains rappels, tâches. Sans IA."""
@@ -255,7 +271,7 @@ def jour(request: Request, x_jarvis_token: str = Header("")):
     import time, proactive
     if time.time() - _JOUR[0] > 1200 or not _JOUR[1]:
         _JOUR[:] = [time.time(), proactive.weather()]
-    return {"meteo": _JOUR[1], "minuteurs": proactive.timers(), "couleur": __import__("couleur").lire(), "rappels": [x.lstrip("- ").strip() for x in proactive.reminders_list().splitlines() if x.strip() and not x.startswith("Aucun") and "— minuteur de " not in x][:3],
+    return {"meteo": _JOUR[1], "minuteurs": proactive.timers(), "soleil": _soleil(), "auj": [x["when"][11:16] for x in proactive.pending() if x["when"][:10] == time.strftime("%Y-%m-%d") and not x["text"].startswith("minuteur de ")][:12], "couleur": __import__("couleur").lire(), "rappels": [x.lstrip("- ").strip() for x in proactive.reminders_list().splitlines() if x.strip() and not x.startswith("Aucun") and "— minuteur de " not in x][:3],
             "taches": [x.lstrip("- ").strip() for x in proactive.tasks_list().splitlines() if x.strip() and not x.startswith("Aucun")][:4]}
 
 
