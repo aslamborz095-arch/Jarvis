@@ -3265,6 +3265,33 @@ def test_coeur():
     assert instant.answer("Comment gagner ma pesée sans danger ?")
 
 
+def test_releve():
+    import releve as k, instant, studio, brain, creator
+    g = studio.APPS, studio.vignette, brain._cartes, k._fichier; vus = []
+    studio.APPS, studio.vignette, brain._cartes, k._fichier = TMP / "rel", lambda *a: None, lambda n, r: vus.append(n), lambda: TMP / "rel" / "d.json"
+    try:
+        assert "Consigne" not in (r := instant.answer("Note pour la relève : porte B bloquée, puis dis-moi que la technique est prévenue")) and "matériel" in r and "puis dis-moi que la technique" in r, r
+        assert "à surveiller" in instant.answer("dis à la relève que le box 4 est agité")
+        assert "à surveiller" in instant.answer("Ajoute à la relève : visiteur du box 4 à surveiller")
+        brain._TLS.essai = []
+        try:
+            n = len(k.lire()["n"]); assert "rien n'est gardé" in instant.answer("Note pour la relève : ronde faite") and len(k.lire()["n"]) == n
+        finally:
+            brain._TLS.essai = None
+        r = instant.answer("Ma relève"); assert "Matériel :" in r and "- " in r and "handover_page" in vus, r
+        creator.CONNU.t = "ajoute au cahier que la radio 3 grésille"
+        try:
+            assert "Refusé" in k.handover_add("Patient violent maîtrisé, police appelée") and "Noté" in k.handover_add("La radio 3 grésille")
+        finally:
+            creator.CONNU.t = ""
+        assert "note" in k.bilan()
+    finally:
+        studio.APPS, studio.vignette, brain._cartes, k._fichier = g
+    for q, m in (("Une personne fait une overdose aux urgences, que faire ?", "Naloxone"), ("Comment bien transmettre les consignes à la relève ?", "main propre"), ("Quels papiers emporter pour un entretien d'embauche en Suisse ?", "casier"), ("Comment régler le guidon et les leviers de ma moto ?", "butée")):
+        assert m in (instant.answer(q) or ""), q
+    assert "Ne quittez pas le poste" in instant.answer("Mon collègue de la relève n'est pas là, que faire ?")
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

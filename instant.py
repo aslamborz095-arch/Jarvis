@@ -1255,6 +1255,11 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?:(?:peux tu |tu peux )?(?:me )?(?:fais|cree|prepare|ouvre|montre|genere|affiche)(?:[ -]moi)? )?(?:un |le |mon )?(?:journal|carnet|suivi) (?:d'|de l'|de |de mes |des )(?:entrainements?|seances?|sport)(?: (?:de (?:lutte|sport|muscu\w*)|pour noter mes seances|personnel))?", lambda m: __import__("journal").direct(m)),
     (r"(?:combien (?:de seances|de temps|d'heures)|(?:j'ai|ai je) fait combien (?:de seances|d'heures))(?: (?:de sport|d'entrainement|ai je fait|j'ai fait|je me suis entraine|me suis je entraine))* cette semaine", lambda m: __import__("journal").bilan()),
     (r"(?=.*\b(?:chiens?|chats?|animal|animaux)\b)(?=.*\b(?:voiture|vehicule)\b)(?=.*\b(?:laisse\w*|enferme\w*|seul|abandonne\w*|coince\w*|parking|chaleur)\b)(?!.*\b(?:voyage|transporter|trajet)\b).{15,140}", _relu("chien_voiture")),
+    (r"(?=.*\b(?:overdose|surdose)\b)(?!.*\b(?:roman|scene|chapitre|ecris|redige)\b).{8,130}", lambda m: __import__("pratique").premiers_secours("overdose")),
+    (r"(?:(?:ouvre|montre|affiche|fais|prepare|lis|donne)(?:[ -]moi)? )?(?:la |ma |mon |le )?(?:cahier de )?(?:releve|passation)(?: de (?:nuit|ce matin|ce soir))?|(?:qu'est-ce que|que) (?:j'ai|je dois|dois-je) (?:a )?(?:transmettre|dire) a la releve", lambda m: __import__("releve").direct()),
+    (r"(?=.*\b(?:transmettre|passer|faire|reussir|preparer)\b)(?=.*\b(?:releve|passation)\b)(?=.*\bcomment\b)(?!.*\b(?:pas|absent\w*|retard)\b).{12,120}", _relu("faire_releve")),
+    (r"(?=.*\b(?:papiers?|documents?|emporter|apporter|prendre)\b)(?=.*\bentretien\b)(?=.*\b(?:suisse|embauche|geneve|lausanne|sion|valais|vaud)\b)(?!.*\b(?:moto|voiture|visio|telephonique)\b)(?=.*\b(?:quels?|que|quoi|liste)\b).{12,130}", _relu("papiers_entretien")),
+    (r"(?=.*\b(?:regler|reglage|ajuster|position)\b)(?=.*\b(?:leviers?|guidon|commandes)\b)(?=.*\b(?:moto|§M)\b).{12,120}", _relu("leviers_moto")),
     (r"(?=.*\b(?:gagner|passer|reussir|faire|rater|avant)\b)(?=.*\b(?:la|ma) pesee\b)(?!.*\b(?:rappel\w*|quand|heure)\b).{10,120}", _relu("poids")),
     (r"(?=.*\b(?:insulte\w*|injurie\w*|m'agresse verbalement|outrage)\b)(?=.*\b(?:visiteur|patient|famille|client|quelqu'un|homme|personne|on m'|m')\b)(?=.*\b(?:reagir|que faire|quoi faire|comment|repondre|gerer)\b)(?!.*\b(?:roman|scene|rapport|ecris|redige)\b).{12,130}", _relu("insulte")),
     (r"(?=.*\b(?:resilier|resiliation|preavis|quitter|donner conge|rendre)\b)(?=.*\b(?:bail|appartement|logement|location)\b)(?!.*\b(?:suisse|geneve|lausanne|valais|vaud|sion|ecris|redige|lettre|bailleur me|proprietaire me)\b).{12,130}", _relu("resilier_bail")),
@@ -1452,6 +1457,8 @@ def _regle(p):
 
 
 def answer(message):
+    if (r := __import__("releve").dictee(message)):
+        return r
     if len(message) > 220:
         return None
     # « mets un rappel demain à 9 h pour X, puis dis-moi mes rappels » : le second ordre partait dans le texte du rappel

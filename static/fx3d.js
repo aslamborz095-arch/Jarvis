@@ -192,9 +192,27 @@ setTimeout(place, 50); setTimeout(place, 2200);
 // ---------- Parallaxe (souris / gyroscope) ----------
 let px = 0, py = 0;
 addEventListener("pointermove", (e) => { px = e.clientX / innerWidth - 0.5; py = e.clientY / innerHeight - 0.5; });
+// ---------- On attrape l'orbe : il tourne sous le doigt ou la souris, garde son élan, puis se calme ----------
+const prise = { id: null, x: 0, y: 0, t: 0, vx: 0, vy: 0, ax: 0, ay: 0, loin: 0, muet: 0 }, orbe = document.getElementById("reactor");
+if (orbe && !CALME) {
+  orbe.style.touchAction = "none";
+  orbe.addEventListener("pointerdown", (e) => { if (e.button) return; Object.assign(prise, { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0, loin: 0 }); });
+  addEventListener("pointermove", (e) => {
+    if (e.pointerId !== prise.id) return;
+    const dx = e.clientX - prise.x, dy = e.clientY - prise.y, n = performance.now(), dt = Math.max(0.008, (n - prise.t) / 1000), f = 5 / orbe.offsetWidth;
+    prise.loin += Math.abs(dx) + Math.abs(dy); if (prise.loin < 9) return;      // un simple appui reste un appui
+    if (!orbe.classList.contains("pris")) { orbe.classList.add("pris"); try { orbe.setPointerCapture(e.pointerId); } catch {} }
+    prise.ax += dx * f; prise.ay += dy * f; prise.vx = prise.vx * 0.5 + Math.max(-14, Math.min(14, dx * f / dt)) * 0.5; prise.vy = prise.vy * 0.5 + Math.max(-14, Math.min(14, dy * f / dt)) * 0.5;
+    prise.x = e.clientX; prise.y = e.clientY; prise.t = n; touche = Math.min(1, touche + 0.05);
+  });
+  const lache = (e) => { if (e.pointerId !== prise.id) return; prise.id = null; prise.muet = prise.loin >= 9 ? performance.now() + 400 : 0; if (performance.now() - prise.t > 90) prise.vx = prise.vy = 0; setTimeout(() => { orbe.classList.remove("pris"); }, 0); if (prise.loin >= 9 && Math.hypot(prise.vx, prise.vy) > 3) choc = -0.4; };
+  addEventListener("pointerup", lache); addEventListener("pointercancel", lache);
+  addEventListener("click", (e) => { if ((prise.id !== null && prise.loin >= 9 || performance.now() < prise.muet) && orbe.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);      // faire tourner n'ouvre pas le micro
+}
 addEventListener("deviceorientation", (e) => { if (e.gamma != null) { px = Math.max(-.5, Math.min(.5, e.gamma / 90)); py = Math.max(-.5, Math.min(.5, (e.beta - 45) / 90)); } });
 
 // ---------- Animation ----------
+const penche = { x: 0, y: 0 }, boule = new THREE.Group(); reactor.add(boule); boule.add(peau, filaments, noyau);      // seuls les volumes tournent, le cadran reste en face
 const tmpCol = new THREE.Color(), HUMEUR = { idle: [0.1, 0.55], listening: [0.075, 0.9], thinking: [0.17, 2.6], speaking: [0.12, 1.3] };
 let last = 0, t0 = performance.now(), touched = performance.now(), avant = "idle", choc = 9, amp = 0.1, vit = 0.55, voix = 0, eclat = 1, fin = 0, humeur = "", tourne = 1, recu = 0, pense = 0, touche = 0;
 const poids = U.etat.value, but = new THREE.Vector3(), FLASH = { ok: 0x8dffc4, ko: 0xff5148 };
@@ -252,8 +270,10 @@ function frame(now) {
   bloom.strength = (LOW ? 0.55 : 0.65) + voix * 0.3;
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;
 
-  reactor.rotation.y += (px * 0.5 - reactor.rotation.y) * Math.min(1, dt * 3);
-  reactor.rotation.x += (py * 0.35 - reactor.rotation.x) * Math.min(1, dt * 3);
+  if (prise.id === null) { prise.ax += prise.vx * dt; prise.ay += prise.vy * dt; prise.vx *= Math.exp(-dt * 1.5); prise.vy *= Math.exp(-dt * 1.5); prise.ay += (Math.round(prise.ay / 6.2832) * 6.2832 - prise.ay) * Math.min(1, dt * 0.9); }      // l'élan s'éteint, l'orbe se redresse
+  penche.x += (py * 0.35 - penche.x) * Math.min(1, dt * 3); penche.y += (px * 0.5 - penche.y) * Math.min(1, dt * 3);
+  reactor.rotation.y = penche.y; reactor.rotation.x = penche.x;
+  boule.rotation.y = prise.ax; boule.rotation.x = prise.ay;
   composer.render();
 }
 requestAnimationFrame(frame);

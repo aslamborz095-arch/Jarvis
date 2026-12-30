@@ -132,6 +132,14 @@
     return true;
   }
   $("s-fermer").onclick = fermer;
+  // Téléphone : la fiche suit le doigt et rentre dans l'orbe si on la tire vers le bas
+  { const S = $("stage"), T = S.querySelector(".s-tete"); let y0 = null, d = 0, t0 = 0;
+    T.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" || e.target.closest("button,a")) return; y0 = e.clientY; d = 0; t0 = performance.now(); try { T.setPointerCapture(e.pointerId); } catch {} });
+    T.addEventListener("pointermove", (e) => { if (y0 === null) return; d = e.clientY - y0; S.classList.add("tire"); S.style.translate = "0 " + (d > 0 ? d : d / 6) + "px"; S.style.opacity = Math.max(0.35, 1 - Math.max(0, d) / 420); });
+    const fin = (e) => { if (y0 === null) return; const v = d / Math.max(1, performance.now() - t0); y0 = null; S.classList.remove("tire"); const f = e.type === "pointerup" && (d > 110 || (d > 30 && v > 0.55)); if (f) fermer(); setTimeout(() => { S.style.translate = S.style.opacity = ""; }, f ? 215 : 0); };
+    T.addEventListener("pointerup", fin); T.addEventListener("pointercancel", fin);
+    const C = $("s-corps"), bas = () => S.classList.toggle("suite", !S.classList.contains("plein") && C.scrollHeight - C.scrollTop - C.clientHeight > 12);
+    C.addEventListener("scroll", bas, { passive: true }); new ResizeObserver(bas).observe(C); new MutationObserver(() => requestAnimationFrame(bas)).observe(C, { childList: true, subtree: true }); }
   addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });
   window.Scene = { reponse, carte, fermer, fiche, ciel, GENRE, svg };
 
@@ -141,7 +149,7 @@
       const r = await fetch("/api/jour", { headers: { "X-Jarvis-Token": jeton() } }); if (!r.ok) return;
       const d = await r.json(), m = (d.meteo || "").match(/: (-?\d+) °C, (.+?), entre (-?\d+) et (-?\d+) °C, (\d+) %/), z = $("meteo");
       z.hidden = !m;
-      if (m) { const t = el("div"); t.append(el("b", "", m[1] + "°"), el("div", "", `${m[2]}, pluie ${m[5]} %`)); z.replaceChildren(ciel(m[2]), t); }
+      if (m) { const t = el("div"); t.append(el("b", "", m[1] + "°"), el("div", "", /pluie|averse|bruine/.test(m[2]) ? `${m[2]}, ${m[5]} %` : `${m[2]}, pluie ${m[5]} %`)); z.replaceChildren(ciel(m[2]), t); }
       const a = $("agenda"); a.replaceChildren();
       const bloc = (nom, l, f) => { if (l?.length) { a.append(el("h3", "", nom)); l.forEach((x) => a.append(f(x))); } };
       bloc("Rappels", d.rappels, (x) => { const g = x.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d) — (.+)$/), p = el("p"); if (g) { const j = new Date(+g[1], g[2] - 1, +g[3]), auj = j.toDateString() === new Date().toDateString(); p.append(el("i", "", (auj ? "" : `${g[3]}/${g[2]} `) + `${+g[4]} h ${g[5]}`), g[6]); } else p.append(x); return p; });
