@@ -120,9 +120,16 @@ def _check(restart, auto):
         if auto and age < 72 and busy():
             STATE["status"] = f"{sha[:7]} prête, attend la fin : {busy()}"
             return False
-        z = httpx.get(f"https://codeload.github.com/{REPO}/zip/{sha}", timeout=300,   # exactement la version essayée
-                      follow_redirects=True)
-        z.raise_for_status()
+        for essai in (1, 2, 3):      # connexion du PC coupée en plein téléchargement le 30/12 : la version attendait un nouvel appel
+            try:
+                z = httpx.get(f"https://codeload.github.com/{REPO}/zip/{sha}", timeout=300, follow_redirects=True)   # exactement la version essayée
+                z.raise_for_status()
+                break
+            except httpx.HTTPError as e:
+                if essai == 3:
+                    raise
+                print(f"[maj] téléchargement coupé, essai {essai + 1} : {type(e).__name__}", flush=True)
+                time.sleep(5 * essai)
         before = _req_hash()
         bdir = BASE / "data" / "update_backup" / sha
         shutil.rmtree(BASE / "data" / "update_backup", ignore_errors=True)   # on ne garde que la dernière

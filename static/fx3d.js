@@ -196,11 +196,12 @@ addEventListener("deviceorientation", (e) => { if (e.gamma != null) { px = Math.
 
 // ---------- Animation ----------
 const tmpCol = new THREE.Color(), HUMEUR = { idle: [0.1, 0.55], listening: [0.075, 0.9], thinking: [0.17, 2.6], speaking: [0.12, 1.3] };
-let last = 0, t0 = performance.now(), touched = performance.now(), avant = "idle", choc = 9, amp = 0.1, vit = 0.55, voix = 0, eclat = 1, fin = 0, humeur = "", tourne = 1, recu = 0, pense = 0;
+let last = 0, t0 = performance.now(), touched = performance.now(), avant = "idle", choc = 9, amp = 0.1, vit = 0.55, voix = 0, eclat = 1, fin = 0, humeur = "", tourne = 1, recu = 0, pense = 0, touche = 0;
 const poids = U.etat.value, but = new THREE.Vector3(), FLASH = { ok: 0x8dffc4, ko: 0xff5148 };
 // Réussite ou échec : bref, puis l'orbe reprend la couleur de son état
 function signal(quoi) {
   if (quoi === "recu") { choc = -0.4; recu = CALME ? 0 : 1; touched = performance.now(); return; }      // une question vient d'entrer
+  if (quoi === "touche") { touche = Math.min(1, touche + 0.34); touched = performance.now(); return; }      // chaque lettre tapée effleure la surface
   humeur = quoi; fin = performance.now() + (quoi === "ko" ? 850 : 650); touched = performance.now(); if (quoi === "ok" && !CALME) { eclat = 0; choc = -0.4; } }
 U.naiss.value = CALME ? 1 : 0;
 for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = performance.now(); }, { passive: true });
@@ -224,7 +225,7 @@ function frame(now) {
   amp += (HUMEUR[st][0] - amp) * k; vit += dt * (HUMEUR[st][1]);
   const v = st === "speaking" ? FX.voix != null ? 0.08 + FX.voix * 1.05 : 0.3 + 0.7 * Math.abs(Math.sin(t * 5.3) * Math.sin(t * 2.1 + 1)) : st === "listening" ? 0.1 + lvl * 1.3 : 0;
   voix += (v - voix) * Math.min(1, dt * (FX.voix != null ? 22 : 12));
-  U.t.value = t % 1000; U.vit.value = vit; U.amp.value = amp; U.voix.value = voix; U.onde.value = choc;
+  U.t.value = t % 1000; U.vit.value = vit; U.amp.value = amp + touche * 0.05; U.voix.value = voix; U.onde.value = choc;
   U.px.value = ratio() * Math.max(0.55, reactor.scale.x) * innerHeight / 900 * (LOW ? 1.25 : 1);
 
   if (now < suivi || now > vu) { vu = now + 400; suivre1(); }      // le texte qui s'allonge déplace aussi l'orbe
@@ -246,8 +247,8 @@ function frame(now) {
   const n = attente.geometry.index.count, part = Math.min(1, pense / 30); attente.geometry.setDrawRange(Math.floor((1 - part) * n / 6) * 6, n);      // se remplit dans le sens des aiguilles
   onde.scale.setScalar(1 + (1 - Math.pow(1 - eclat, 3)) * 1.15); onde.material.opacity = eclat < 1 ? (1 - eclat) * 0.8 : 0;
   const souffle = 1 + 0.05 * Math.sin(t * 1.5) + voix * 0.22;
-  recu = Math.max(0, recu - dt * 1.7);
-  coeur.scale.setScalar(1.25 * souffle * (1 + recu * 1.1)); halo.scale.setScalar(6.4 * souffle * (1 + recu * .22));
+  recu = Math.max(0, recu - dt * 1.7); touche = Math.max(0, touche - dt * 2.4);
+  coeur.scale.setScalar(1.25 * souffle * (1 + recu * 1.1 + touche * 0.35)); halo.scale.setScalar(6.4 * souffle * (1 + recu * .22));
   bloom.strength = (LOW ? 0.55 : 0.65) + voix * 0.3;
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;
 

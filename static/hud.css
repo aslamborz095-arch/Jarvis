@@ -348,3 +348,8 @@ html.passage #reactor{view-transition-name:orbe;background:radial-gradient(circl
 /* ---------- Nombres comparables : une barre derrière la valeur ---------- */
 #s-corps td.barre-v{position:relative;padding-left:9px;isolation:isolate}
 td.barre-v::before{content:"";position:absolute;z-index:-1;left:0;top:5px;bottom:5px;width:calc((100% - 14px)*var(--v));border-radius:4px;background:linear-gradient(90deg,rgba(111,220,255,.24),rgba(111,220,255,.09));transform-origin:0 50%;animation:barre-v .8s calc(var(--i,0)*45ms + .25s) cubic-bezier(.2,.8,.2,1) both}@keyframes barre-v{from{transform:scaleX(0)}}
+
+/* ---------- La barre travaille avec l'orbe : une lueur en fait le tour pendant la réflexion ---------- */
+.barre{position:relative}.barre::before,.barre::after{content:"";position:absolute;left:0;top:0;width:84px;height:3px;border-radius:3px;pointer-events:none;opacity:0;transition:opacity .5s;background:linear-gradient(90deg,transparent,var(--or,#ffb454) 75%,#fff);box-shadow:16px 0 18px -2px color-mix(in srgb,var(--or,#ffb454) 65%,transparent);offset-path:inset(0 round 22px);offset-anchor:50% 50%;offset-rotate:auto}
+body.thinking .barre::before,body.thinking .barre::after{opacity:1;animation:tour 3.2s linear infinite}body.thinking .barre::after{animation-delay:-1.6s}@keyframes tour{to{offset-distance:100%}}
+@media(prefers-reduced-motion:reduce){body.thinking .barre::before,body.thinking .barre::after{animation:none;opacity:0}}

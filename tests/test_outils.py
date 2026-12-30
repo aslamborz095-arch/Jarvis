@@ -3241,6 +3241,30 @@ def test_feu():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_coeur():
+    import coeur as k, instant, studio, brain, updater, httpx, inspect
+    g = studio.APPS, studio.vignette, brain._cartes; vus = []
+    studio.APPS, studio.vignette, brain._cartes = TMP / "coeur", lambda *a: None, lambda n, r: vus.append(r)
+    lu = lambda: (TMP / "coeur" / k.NOM).read_text(encoding="utf-8")
+    try:
+        r = instant.answer("Comment faire un massage cardiaque ?"); assert "Appelez le 15" in r and "Métronome ouvert" in r and 'choisir("m")' in lu(), r
+        assert "entraînement est ouvert" in instant.answer("Entraîne-moi au massage cardiaque") and 'choisir("e")' in lu()
+        assert "Appelez le 15" in instant.answer("Lance le métronome du massage cardiaque")
+        n = len(vus); instant.answer("Il fait un malaise, que faire ?"); assert len(vus) == n
+        f = k.cpr_show; k.cpr_show = lambda *a: 1 / 0
+        try:
+            assert "Appelez le 15" in instant.answer("Il ne respire plus, arrêt cardiaque, que faire ?")
+        finally:
+            k.cpr_show = f
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    assert "for essai in (1, 2, 3)" in inspect.getsource(updater._check)
+    for q, m in (("Comment réagir si un visiteur m'insulte ?", "première vague"), ("Comment résilier mon bail en France ?", "zone tendue"), ("Quel entretien pour les plaquettes de frein de ma moto ?", "2 mm"), ("Comment protéger mes planners PDF contre la copie ?", "e-Soleau"), ("Comment se présenter à un nouveau client de coaching ?", "décidé maintenant"),
+                 ("Que faire en cas de coupure de courant à l'hôpital ?", "groupes électrogènes"), ("Comment économiser l'essence en voiture ?", "110 au lieu de 130"), ("Comment trouver l'inspiration pour un roman ?", "huitième")):
+        assert m in (instant.answer(q) or ""), q
+    assert instant.answer("Comment gagner ma pesée sans danger ?")
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

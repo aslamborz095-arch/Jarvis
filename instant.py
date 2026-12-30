@@ -569,6 +569,8 @@ def _sos(m):
     q = m.group(0)
     k = ("commotion" if "commotion" in q else "etouffement" if re.search(r"etouff|avale de travers", q) else "arret" if re.search(r"arret cardiaque|respire (?:plus|pas)|massage", q) else "saignement" if re.search(r"saign|hemorrag", q) else "brul" in q and "brulure"
          or "malaise")
+    if k == "arret":
+        return pratique.premiers_secours(k) + __import__("coeur").direct()
     return pratique.premiers_secours(k)
 
 
@@ -1049,6 +1051,7 @@ MOMENT = rf"(?:ce soir|cette nuit|ce matin|cet apres[- ]midi|(?:demain|apres[- ]
 QUAND = rf"(?:{MOMENT}|aujourd'hui|du jour|demain|apres[- ]demain|{DAYS}(?: prochain)?|(?:ce |le )?week[- ]?end|(?:de )?(?:la|cette) semaine|les prochains jours)"
 SON = r"(?:le |du )?(?:son|volume)"
 RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) for rx, f in [
+    (r"(?=.*\bmassage cardiaque\b)(?=.*\b(?:entrain\w*|m'entrainer|exercice|reviser|pratiquer|metronome|rythme)\b)(?!.*\brappel\w*\b).{10,120}", lambda m: __import__("coeur").direct(m.string) if not m.string.count("metronome") else __import__("pratique").premiers_secours("arret") + __import__("coeur").direct()),
     (rf"(?:(?:mets|met|regle|baisse|monte|passe) )?{SON}(?: du pc)? (?:a |sur )?(?P<n>\d{{1,3}}) ?%?", _pc("volume", "n")),
     (rf"(?:monte|augmente)(?: un peu)? {SON}(?: un peu)?|plus fort", _media("volume+", "Volume augmenté.")),
     (rf"(?:baisse|diminue)(?: un peu)? {SON}(?: un peu)?|moins fort", _media("volume-", "Volume baissé.")),
@@ -1252,6 +1255,15 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?:(?:peux tu |tu peux )?(?:me )?(?:fais|cree|prepare|ouvre|montre|genere|affiche)(?:[ -]moi)? )?(?:un |le |mon )?(?:journal|carnet|suivi) (?:d'|de l'|de |de mes |des )(?:entrainements?|seances?|sport)(?: (?:de (?:lutte|sport|muscu\w*)|pour noter mes seances|personnel))?", lambda m: __import__("journal").direct(m)),
     (r"(?:combien (?:de seances|de temps|d'heures)|(?:j'ai|ai je) fait combien (?:de seances|d'heures))(?: (?:de sport|d'entrainement|ai je fait|j'ai fait|je me suis entraine|me suis je entraine))* cette semaine", lambda m: __import__("journal").bilan()),
     (r"(?=.*\b(?:chiens?|chats?|animal|animaux)\b)(?=.*\b(?:voiture|vehicule)\b)(?=.*\b(?:laisse\w*|enferme\w*|seul|abandonne\w*|coince\w*|parking|chaleur)\b)(?!.*\b(?:voyage|transporter|trajet)\b).{15,140}", _relu("chien_voiture")),
+    (r"(?=.*\b(?:gagner|passer|reussir|faire|rater|avant)\b)(?=.*\b(?:la|ma) pesee\b)(?!.*\b(?:rappel\w*|quand|heure)\b).{10,120}", _relu("poids")),
+    (r"(?=.*\b(?:insulte\w*|injurie\w*|m'agresse verbalement|outrage)\b)(?=.*\b(?:visiteur|patient|famille|client|quelqu'un|homme|personne|on m'|m')\b)(?=.*\b(?:reagir|que faire|quoi faire|comment|repondre|gerer)\b)(?!.*\b(?:roman|scene|rapport|ecris|redige)\b).{12,130}", _relu("insulte")),
+    (r"(?=.*\b(?:resilier|resiliation|preavis|quitter|donner conge|rendre)\b)(?=.*\b(?:bail|appartement|logement|location)\b)(?!.*\b(?:suisse|geneve|lausanne|valais|vaud|sion|ecris|redige|lettre|bailleur me|proprietaire me)\b).{12,130}", _relu("resilier_bail")),
+    (r"(?=.*\bplaquettes?\b)(?=.*\b(?:moto|scooter|§M)\b)(?!.*\b(?:prix|acheter|combien)\b).{12,120}", _relu("plaquettes_moto")),
+    (r"(?=.*\b(?:proteger|protection|empecher|vole\w*|copie\w*|pirat\w*|partage)\b)(?=.*\b(?:planners?|pdf|ebooks?|fichiers?|produits? numeriques?)\b)(?=.*\b(?:etsy|copie\w*|vole\w*|pirat\w*|revend\w*|partage)\b)(?!.*\b(?:mot de passe|antivirus|ordinateur|sauvegarde)\b).{12,130}", _relu("proteger_pdf")),
+    (r"(?=.*\b(?:presenter|premiere? (?:seance|rendez-vous|rencontre|contact)|nouveau client)\b)(?=.*\b(?:client|coaching|eleve)\b)(?=.*\b(?:comment|reussir|preparer|conseils?|dire)\b)(?!.*\b(?:etsy|ecris|redige|sms|bio|trouver|affiche)\b).{12,130}", _relu("premier_client")),
+    (r"(?=.*\b(?:coupure|panne) (?:de |d')?(?:courant|electricite|electrique)\b)(?=.*\b(?:hopital|urgences|service|travail|poste)\b).{12,130}", _relu("coupure_courant")),
+    (r"(?=.*\b(?:economiser|consommer moins|reduire|baisser)\b)(?=.*\b(?:essence|carburant|consommation|gazole)\b)(?!.*\b(?:eau|electri\w*|chauffage|gaz)\b).{12,120}", _relu("eco_conduite")),
+    (r"(?=.*\b(?:inspiration|page blanche|plus d'idees?|bloque\w*)\b)(?=.*\b(?:roman|livre|ecrire|ecriture|chapitre)\b).{12,120}", _relu("inspiration_roman")),
     (r"(?=.*\b(?:exercice|simulateur|simul\w*|entrain\w*|m'entrainer|jeu|pratiquer)\b)(?=.*\b(?:incendie|extincteurs?|eteindre un feu|feu)\b)(?!.*\b(?:rappel\w*|artifice|roman|camp|foret|roger|evacuation|quand|date)\b).{10,120}", lambda m: __import__("feu").direct(m.string)),
     (r"(?=.*\bextincteurs?\b)(?=.*\b(?:quel|quels|lequel|choisir|utiliser|differences?|types?|classes?|comment|sur)\b)(?!.*\b(?:prix|acheter|verification|controle|obligatoire|combien|suisse|poids)\b).{10,120}", _relu("extincteur")),
     (r"(?=.*\b(?:fouiller?|fouille|controler|inspecter|verifier)\b)(?=.*\b(?:sacs?|bagages?)\b)(?=.*\b(?:entree|hopital|visiteurs?|comment|poste|evenement|accueil)\b)(?!.*\b(?:suisse|aeroport|police|douane|mon sac)\b).{12,130}", _relu("fouille_sac")),
