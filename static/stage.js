@@ -106,6 +106,14 @@
     const d = Date.now(), c = el("span", "s-chrono", "0:00"); c.title = "Temps depuis la demande"; $("s-outils").before(c);
     chrono = setInterval(() => { const s = Math.floor((Date.now() - d) / 1000); c.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 500);
   }
+  // Des pourcentages à la suite (« Mémoire : 94 % ») se lisent d'un regard : un anneau chacun, qui se remplit ; rouge si c'est une ressource presque épuisée
+  const jauge = (l) => l.match(/^\s*(?:[-•] )?([A-ZÀ-Ý][^:|]{1,26}) ?: (\d{1,3}(?:[.,]\d)?) ?%\.?$/);
+  function anneau([, nom, x], i) {
+    const v = Math.min(100, parseFloat(x.replace(",", "."))), d = el("div"), s = svg('<circle cx="12" cy="12" r="10"/><circle class="a" cx="12" cy="12" r="10" pathLength="100" transform="rotate(-90 12 12)"/>'), b = el("b", "", x + " %");
+    const r = /m[ée]moire|processeur|disque|stockage/i.test(nom) ? v : /batterie|autonomie/i.test(nom) ? 100 - v : 0; d.className = r >= 85 ? "haut" : r >= 70 ? "moyen" : ""; d.style.setProperty("--v", v); d.style.setProperty("--i", i); d.append(s, b, el("span", "", nom.trim()));
+    if (!CALME && !document.hidden) { const t0 = performance.now() + i * 120, pas = (t) => { const p = Math.min(1, Math.max(0, (t - t0) / 1000)); b.textContent = Math.round(v * (1 - Math.pow(1 - p, 3))) + " %"; if (p < 1 && b.isConnected) requestAnimationFrame(pas); else b.textContent = x + " %"; }; setTimeout(() => requestAnimationFrame(pas), 0); }
+    return d;
+  }
   function reponse(res, demande) {
     const r = montre(res, demande), u = r && /ne remplacent pas les consignes du 15/.test(res.riche || res.reply || "");
     if (r) urgence(u); if (u && !res.cartes?.length) outil("Pas à pas", () => window.send?.("Ouvre le guide d'urgence"));
@@ -138,12 +146,15 @@
     const tete = /[:?]\s*$/.test(corps[0] || "") && corps.length > 1 ? corps.shift().replace(/\s*:\s*$/, "").replace(/\*\*/g, "") : demande || "Réponse";
     const k = ouvrir(tete.length > 110 ? demande || "Réponse" : tete);
     for (let i = 0; i < corps.length; ) {
+      if (jauge(corps[i]) && corps[i + 1] && jauge(corps[i + 1])) {
+        const g = el("div", "s-jauges"); for (let n = 0; i < corps.length && jauge(corps[i]); i++, n++) g.append(anneau(jauge(corps[i]), n)); k.append(g); continue;
+      }
       if (/^\s*\|/.test(corps[i])) {
         const t = el("table"), ligne = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((x) => x.trim());
         for (let n = 0; i < corps.length && /^\s*\|/.test(corps[i]); i++) { if (/^[\s|:-]+$/.test(corps[i])) continue; const tr = el("tr"); tr.style.setProperty("--i", Math.min(n, 12)); ligne(corps[i]).forEach((x) => { const c = riche(el(n ? "td" : "th"), x); if (n && /^(libre|pris)$/.test(x)) c.className = x; tr.append(c); }); t.append(tr); n++; }
         barres(t); k.append(t); continue;
       }
-      const court = (l) => !PUCE.test(l) && l.length < 170 && !/^\s*\|/.test(l) && corps.length > 3;
+      const court = (l) => !PUCE.test(l) && !jauge(l) && l.length < 170 && !/^\s*\|/.test(l) && corps.length > 3;
       if (PUCE.test(corps[i]) || (court(corps[i]) && i + 1 < corps.length && court(corps[i + 1]))) {
         const puce = PUCE.test(corps[i]), u = el("ul", "s-l" + (corps[i].match(PUCE)?.[1] ? " num" : ""));
         for (let n = 0; i < corps.length && (puce ? PUCE.test(corps[i]) : court(corps[i])); i++, n++) { const li = riche(el("li"), corps[i].replace(PUCE, ""), true); li.style.setProperty("--i", Math.min(n, 12)); u.append(li); }

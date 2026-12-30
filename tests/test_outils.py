@@ -3499,6 +3499,24 @@ def test_signature():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_lenteur():
+    import lenteur as k, instant, brain, psutil, tools
+    r = instant.answer("Mon PC rame, que faire ?")
+    assert re.search(r"^Mémoire : \d+ %$", r, re.M) and re.search(r"^Disque : \d+ %$", r, re.M) and "1. " in r, r
+    g = k._programmes, psutil.virtual_memory
+    k._programmes, psutil.virtual_memory = lambda: {"Firefox": [1500, 3, {"firefox.exe"}], "Chrome": [1100, 2, {"chrome.exe"}], "Dropbox": [290, 0, {"dropbox.exe"}], "Claude": [800, 5, {"claude.exe"}]}, lambda: types.SimpleNamespace(percent=94)
+    try:
+        r = k.pc_slow()
+        assert "presque pleine" in r and "1. Dites « ferme Firefox » : 1,5 Go rendus." in r and "ferme Dropbox » : 290 Mo rendus." in r and "ferme Claude" not in r and "Un seul navigateur" in r, r
+    finally:
+        k._programmes, psutil.virtual_memory = g
+    assert instant.answer("Ferme la porte") is None and "Je ne ferme pas" in k.close_app("explorer") and "Je ne ferme pas" in k.close_app("claude") and "close_app" in tools.DANGEROUS
+    assert "n'est pas ouvert" in instant.answer("Ferme Bambu Studio")
+    for q, m in (("Comment préparer un entretien pour un poste de sûreté en Suisse ?", "certificats de travail"), ("Quel petit-déjeuner après une nuit de travail ?", "Deux œufs"), ("Comment écrire un premier baiser dans un roman ?", "retarde"),
+                 ("Comment sortir d'une situation en dessous en lutte ?", "coudes serrés"), ("Que faire si on me suit dans la rue la nuit ?", "114")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

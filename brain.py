@@ -442,6 +442,7 @@ GROUPS = {
     "ecriture": (("ecrit", "ecriture", "mots", "roman", "chapitre", "manuscrit"), lambda n: n in ("writing_page", "writing_log")),
     "heures": (("heures", "travaille", "poste", "nuit", "garde", "pointage", "horaires"), lambda n: n in ("hours_page", "hours_log")),
     "psycho": (("psychotechnique", "tests de logique", "test de logique"), lambda n: n == "psycho_tests"),
+    "lenteur": (("rame", "lent", "lenteur", "ralenti", "bloque", "ferme", "memoire vive"), lambda n: n in ("pc_slow", "close_app")),
     "couleur": (("couleur", "interface", "theme"), lambda n: n == "interface_color"),
     "compare": (("compare", "comparer", "comparaison", "difference", "versions"), lambda n: n == "compare_documents"),
     "prompteur": (("prompteur", "teleprompteur"), lambda n: n == "teleprompter_show"),
@@ -896,7 +897,7 @@ def _call_model(st):
 
 
 # Résultats qui sont déjà une réponse lisible
-DIRECT = {"print_cost", "name_ideas", "route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
+DIRECT = {"pc_slow", "print_cost", "name_ideas", "route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
           "place_search", "train_search", "team_matches", "matchs_du_jour", "book_read", "job_search", "rent_search", "client_log", "writing_log", "hours_log", "shopping_add", "training_log", "maintenance_log", "application_add", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "finances_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status", "factures_list", "listing_generate"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
