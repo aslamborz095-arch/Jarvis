@@ -59,15 +59,19 @@ def teleprompter_show(text=""):
         studio.vignette(p, studio.APERCUS / f"{p.stem}.png")
     except Exception as e:
         print(f"[prompteur] vignette : {type(e).__name__} {e}", flush=True)
-    return f"Suivi créé : {p}"
+    return f"Suivi créé : {p}" + (f"\nTexte : {_duree(text)}" if text else "")
+
+
+def _duree(text):
+    n = len(re.findall(r"\w+(?:['’-]\w+)*", text or ""))
+    d = round(n / 140 * 60)
+    return f"{n} mots, environ {f'{d} secondes' if d < 60 else f'{d // 60} min {d % 60:02d}'}. Touchez « Lancer »."
 
 
 def direct(text=""):
     import brain
     brain._cartes("teleprompter_show", teleprompter_show(text))
-    n = len(re.findall(r"\w+(?:['’-]\w+)*", text or ""))
-    d = round(n / 140 * 60)
-    return (f"Texte dans le prompteur, monsieur : {n} mots, environ {f'{d} secondes' if d < 60 else f'{d // 60} min {d % 60:02d}'}. Touchez « Lancer »." if n else
+    return (f"Texte dans le prompteur, monsieur : {_duree(text)}" if text else
             "Le prompteur est ouvert, monsieur. Collez un texte, ou dites « mets ce texte dans le prompteur : … ». Pour l'écrire avec moi : « écris un script de 30 secondes sur… et mets-le dans le prompteur ».")
 
 

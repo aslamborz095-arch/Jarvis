@@ -166,7 +166,24 @@
     const C = $("s-corps"), bas = () => S.classList.toggle("suite", !S.classList.contains("plein") && C.scrollHeight - C.scrollTop - C.clientHeight > 12);
     C.addEventListener("scroll", bas, { passive: true }); new ResizeObserver(bas).observe(C); new MutationObserver(() => requestAnimationFrame(bas)).observe(C, { childList: true, subtree: true }); }
   addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });
-  window.Scene = { reponse, carte, fermer, fiche, ciel, GENRE, svg };
+  window.Scene = { reponse, carte, fermer, fiche, ciel, GENRE, svg, jour: () => jour() };
+
+  // ---------- Minuteur : un anneau se vide autour de l'orbe, le temps restant s'affiche dessous ----------
+  let compte = null, tic = 0, vus = "";
+  function minuteur(l) {
+    const m = l?.[0]; if (!m) { if (compte && compte.fin > performance.now() + 1500) finMinuteur(false); return; }      // annulé
+    compte = { nom: m.nom, total: m.total * 1000, fin: performance.now() + m.reste * 1000, autres: l.length - 1 }; clearInterval(tic); tic = setInterval(battre, 200); battre();
+  }
+  function battre() {
+    if (!compte) return; const r = compte.fin - performance.now(); if (r <= 0) return finMinuteur(true);
+    const s = Math.ceil(r / 1000), h = Math.floor(s / 3600), n = (h ? h + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") : Math.floor(s / 60)) + ":" + String(s % 60).padStart(2, "0");
+    if (n === vus) return; vus = n; const z = $("compte"); if (z.hidden) { z.hidden = false; window.FX3D?.suivre?.(); } z.classList.toggle("presque", s <= 10); z.replaceChildren(el("b", "", n), ...(compte.autres ? [el("small", "", `et ${compte.autres} autre${compte.autres > 1 ? "s" : ""}`)] : []));
+    if (s <= 5) window.FX3D?.signal?.("touche"); window.FX3D?.minuteur?.(compte.fin, compte.total);
+  }
+  function finMinuteur(ok) {
+    clearInterval(tic); compte = null; vus = ""; window.FX3D?.minuteur?.(0, 1); const z = $("compte"); z.classList.remove("presque");
+    if (ok) { window.FX3D?.signal?.("ok"); z.replaceChildren(el("b", "", "Terminé")); } setTimeout(() => { if (!compte) { z.hidden = true; window.FX3D?.suivre?.(); } }, ok ? 8000 : 0); if (ok) setTimeout(jour, 9000);
+  }
 
   // ---------- Panneau « Aujourd'hui » ----------
   async function jour() {
@@ -175,6 +192,7 @@
       const d = await r.json(), m = (d.meteo || "").match(/: (-?\d+) °C, (.+?), entre (-?\d+) et (-?\d+) °C, (\d+) %/), z = $("meteo");
       z.hidden = !m; if (m) document.body.dataset.temps = GENRES[CIEL.findIndex(([r]) => r.test(m[2].toLowerCase()))]; else delete document.body.dataset.temps;      // pluie, neige, brume… passent aussi derrière l'orbe
       if (m) { const t = el("div"); t.append(el("b", "", m[1] + "°"), el("div", "", /pluie|averse|bruine/.test(m[2]) ? `${m[2]}, ${m[5]} %` : `${m[2]}, pluie ${m[5]} %`)); z.replaceChildren(ciel(m[2]), t); }
+      minuteur(d.minuteurs);
       const a = $("agenda"); a.replaceChildren();
       const bloc = (nom, l, f) => { if (l?.length) { a.append(el("h3", "", nom)); l.forEach((x) => a.append(f(x))); } };
       bloc("Rappels", d.rappels, (x) => { const g = x.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d) — (.+)$/), p = el("p"); if (g) { const j = new Date(+g[1], g[2] - 1, +g[3]), auj = j.toDateString() === new Date().toDateString(); p.append(el("i", "", (auj ? "" : `${g[3]}/${g[2]} `) + `${+g[4]} h ${g[5]}`), g[6]); } else p.append(x); return p; });

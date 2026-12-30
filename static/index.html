@@ -66,6 +66,7 @@ if (!matchMedia("(prefers-reduced-motion:reduce)").matches) for (const n of ["pa
 <main>
   <button id="reactor" aria-label="Parler à Jarvis"><canvas id="core"></canvas></button>
   <div id="state" data-text="EN VEILLE">EN VEILLE</div>
+  <div id="compte" role="timer" hidden></div>
   <div id="say" aria-live="polite"></div>
   <div id="hint">Touchez l'orbe pour parler</div>
   <i id="faisceau" aria-hidden="true"></i>

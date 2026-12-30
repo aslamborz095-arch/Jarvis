@@ -319,6 +319,20 @@ def timer(secondes, texte):
     return f"Minuteur de {texte} lancé : fin à {dt:%H:%M:%S}."
 
 
+def timers():
+    """Minuteurs en cours : secondes restantes et durée totale, pour l'anneau autour de l'orbe."""
+    now, L = datetime.datetime.now(), []
+    for x in _load():
+        if not x.get("done") and x["text"].startswith("minuteur de "):
+            try:
+                f, d = datetime.datetime.fromisoformat(x["when"]), datetime.datetime.fromisoformat(x["cree"])
+            except (KeyError, ValueError):
+                continue
+            if f > now:
+                L.append({"nom": x["text"][12:].removesuffix(" terminé"), "reste": round((f - now).total_seconds(), 1), "total": max(1, round((f - d).total_seconds()))})
+    return sorted(L, key=lambda x: x["reste"])
+
+
 def timer_stop():
     r = _load(); g = [x for x in r if not x.get("done") and x["text"].startswith("minuteur de ")]
     _save([x for x in r if x not in g])

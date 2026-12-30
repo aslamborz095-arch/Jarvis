@@ -255,7 +255,7 @@ def jour(request: Request, x_jarvis_token: str = Header("")):
     import time, proactive
     if time.time() - _JOUR[0] > 1200 or not _JOUR[1]:
         _JOUR[:] = [time.time(), proactive.weather()]
-    return {"meteo": _JOUR[1], "rappels": [x.lstrip("- ").strip() for x in proactive.reminders_list().splitlines() if x.strip() and not x.startswith("Aucun")][:3],
+    return {"meteo": _JOUR[1], "minuteurs": proactive.timers(), "rappels": [x.lstrip("- ").strip() for x in proactive.reminders_list().splitlines() if x.strip() and not x.startswith("Aucun") and "— minuteur de " not in x][:3],
             "taches": [x.lstrip("- ").strip() for x in proactive.tasks_list().splitlines() if x.strip() and not x.startswith("Aucun")][:4]}
 
 

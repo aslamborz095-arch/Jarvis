@@ -442,6 +442,7 @@ GROUPS = {
     "ecriture": (("ecrit", "ecriture", "mots", "roman", "chapitre", "manuscrit"), lambda n: n in ("writing_page", "writing_log")),
     "heures": (("heures", "travaille", "poste", "nuit", "garde", "pointage", "horaires"), lambda n: n in ("hours_page", "hours_log")),
     "psycho": (("psychotechnique", "tests de logique", "test de logique"), lambda n: n == "psycho_tests"),
+    "compare": (("compare", "comparer", "comparaison", "difference", "versions"), lambda n: n == "compare_documents"),
     "prompteur": (("prompteur", "teleprompteur"), lambda n: n == "teleprompter_show"),
     "urgence": (("guide d'urgence", "premiers secours", "par terre"), lambda n: n == "emergency_guide"),
     "langues": (("phrases utiles", "en allemand", "en anglais", "en italien", "en espagnol", "en arabe", "ne parle pas francais"), lambda n: n == "phrases_show"),
@@ -609,7 +610,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"teleprompter_show", "psycho_tests", "emergency_guide", "phrases_show", "profit_page", "handover_page", "cpr_show", "fire_drill", "swiss_budget", "interview_practice", "session_show", "mechanism_show", "visit_page", "menu_page", "posts_page", "posts_plan", "departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"compare_documents", "teleprompter_show", "psycho_tests", "emergency_guide", "phrases_show", "profit_page", "handover_page", "cpr_show", "fire_drill", "swiss_budget", "interview_practice", "session_show", "mechanism_show", "visit_page", "menu_page", "posts_page", "posts_plan", "departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 
@@ -921,7 +922,7 @@ def fichier_cree(out):
     if vu:      # le fichier existe : son vrai titre, sans date ni tirets
         nom = f"{vu['titre']}.{vu['nom'].rsplit('.', 1)[-1]}"
     return (f"C'est fait, monsieur : « {nom} », dans « Fichiers de Jarvis »" + (f", dossier {d.group(1)}" if d and d.group(1) else "") + ("." if vu else ". Dites « ouvre-le » pour le voir.")
-            + (" " + v.group(0) if v else "") + ("\n" + r.group(0) if (r := re.search(r"(?:Retiré, car|\d+ chapitres repris|Manuscrit «|Des chapitres sont|\d+ objectifs? noté) ?.+", out)) else ""))
+            + (" " + v.group(0) if v else "") + ("\n" + r.group(0) if (r := re.search(r"(?:Retiré, car|\d+ chapitres repris|Manuscrit «|Des chapitres sont|\d+ objectifs? noté|Texte :|Résultat :) ?[\s\S]+", out)) else ""))
 
 
 def lisible(st):

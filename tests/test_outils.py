@@ -3391,6 +3391,31 @@ def test_prompteur():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_comparer():
+    import compare as k, instant, studio, brain, proactive
+    h, N, c = k.analyse("Le loyer est de 320 € par mois. Bail de 3 ans.\nLe chat est accepté.", "Le loyer est de 350 € par mois. Bail de 3 ans.\nUne cave est comprise dans le prix.")
+    assert [(a, b) for a, b, _ in N] == [("320 €", "350 €")] and c == {"ajout": 1, "retrait": 1, "change": 1, "pareil": 1} and "<del>320</del><ins>350</ins>" in h, (N, c)
+    assert "&lt;b&gt;" in k.analyse("", "Un <b> ici")[0]
+    g = studio.APPS, studio.vignette, brain._cartes; vus = []
+    studio.APPS, studio.vignette, brain._cartes = TMP / "cmp", lambda *a: None, lambda n, r: vus.append(n)
+    a, b = TMP / "bail-a.txt", TMP / "bail-b.txt"; a.write_text("Durée : 3 mois.", encoding="utf-8"); b.write_text("Durée : 6 mois.", encoding="utf-8")
+    try:
+        r = instant.answer(f"Compare les documents {a} et {b}")
+        assert "3 mois devient 6 mois" in r and vus == ["compare_documents"], r
+        assert k.demande("Compare les contrats de travail en France et en Suisse") is None and k.demande("Compare trois offres d'emploi") is None
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    avant = proactive._load(); proactive.timer(90, "90 secondes")
+    try:
+        t = [x for x in proactive.timers() if x["total"] == 90]
+        assert t and 80 < t[0]["reste"] <= 90, t
+    finally:
+        proactive._save(avant)
+    for q, m in (("Un homme refuse de montrer ses papiers à l'entrée de l'hôpital, je peux le bloquer ?", "jamais l'exiger"), ("Que faire en cas de coupure profonde à la main ?", "15"), ("Comment expliquer mon départ en Suisse en entretien ?", "Vous restez"),
+                 ("Que faire si je trouve un objet perdu au travail ?", "métal jaune"), ("Comment éviter les blessures à l'épaule en lutte ?", "coudes au corps"), ("Comment enlever l'humidité dans une voiture ?", "tapis"), ("Combien de temps se garde du poulet cuit au frigo ?", "Trois jours")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

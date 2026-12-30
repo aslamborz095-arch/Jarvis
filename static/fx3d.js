@@ -146,6 +146,14 @@ function outil() { touched = performance.now(); const s = sats[nSat++ % sats.len
 // Temps écoulé : un arc fait le tour du cadran en trente secondes
 const attente = cercle(2.98, 0, Math.PI / 2 - Math.PI * 2, Math.PI * 2, 0.035); cadran.add(attente); attente.geometry.setDrawRange(0, 0);
 
+// Minuteur : cent vingt traits autour du cadran, qui s'éteignent un à un dans le sens des aiguilles
+const dixieme = (() => {
+  const p = []; for (let i = 0; i < 120; i++) { const a = Math.PI / 2 + ((i + 0.5) / 120) * Math.PI * 2, l = i % 10 ? 0.13 : 0.22; p.push(Math.cos(a) * 3.12, Math.sin(a) * 3.12, 0, Math.cos(a) * (3.12 + l), Math.sin(a) * (3.12 + l), 0); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); const m = (o) => add(new THREE.LineBasicMaterial({ color: accent, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const vide = new THREE.LineSegments(g.clone(), m(0)), plein = new THREE.LineSegments(g, m(0)), tete = lueur(0); tete.scale.setScalar(0.5); cadran.add(vide, plein, tete); return { vide, plein, tete, fin: 0, total: 1, vu: 0 };
+})();
+function minuteur(fin, total) { dixieme.fin = fin; if (fin) dixieme.total = total; }
+
 // Poussière lointaine
 const N = LOW ? 260 : 700, pos = new Float32Array(N * 3);
 for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 26; pos[i * 3 + 1] = (Math.random() - 0.5) * 15; pos[i * 3 + 2] = -9 + Math.random() * 11; }
@@ -317,6 +325,9 @@ function frame(now) {
   if (st === "thinking") pense += dt; else if (pense > 0 && attente.material.opacity < 0.02) pense = 0;
   attente.material.opacity += ((st === "thinking" && pense > 1.5 ? 0.75 : 0) - attente.material.opacity) * k;
   const n = attente.geometry.index.count, part = Math.min(1, pense / 30); attente.geometry.setDrawRange(Math.floor((1 - part) * n / 6) * 6, n);      // se remplit dans le sens des aiguilles
+  { const D = dixieme, r = Math.max(0, D.fin - now), p = Math.min(1, r / D.total), a = Math.PI / 2 + p * Math.PI * 2, fort = r < 10500 && r > 0 ? 0.55 + 0.45 * Math.cos((r % 1000) / 1000 * 6.2832) : 1;
+    D.vu += ((D.fin ? 1 : 0) - D.vu) * Math.min(1, dt * 3); D.vide.visible = D.plein.visible = D.tete.visible = D.vu > 0.01; D.vide.material.opacity = 0.14 * D.vu; D.plein.material.opacity = D.vu * fort; D.plein.geometry.setDrawRange(0, Math.ceil(p * 120) * 2);
+    D.tete.position.set(Math.cos(a) * 3.18, Math.sin(a) * 3.18, 0); D.tete.material.opacity = D.vu * (D.fin ? 0.9 * fort : 0); }
   onde.scale.setScalar(1 + (1 - Math.pow(1 - eclat, 3)) * 1.15); onde.material.opacity = eclat < 1 ? (1 - eclat) * 0.8 : 0;
   const souffle = 1 + 0.05 * Math.sin(t * 1.5) + voix * 0.22;
   recu = Math.max(0, recu - dt * 1.7); touche = Math.max(0, touche - dt * 2.4);
@@ -331,4 +342,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, signal, outil, sujet, get level() { return level; } };
+window.FX3D = { place, suivre, signal, outil, sujet, minuteur, get level() { return level; } };

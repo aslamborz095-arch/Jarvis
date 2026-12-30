@@ -1216,7 +1216,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\ba2\b)(?=.*\b(?:permis (?:moto )?a|et a|et le a|au a)\b)(?=.*\b(?:tableau|compar\w*|differences?)\b)(?!.*\b(?:suisse|a1|b|excel|word|pdf)\b).{12,120}", _relu("a2_a_tableau")),
     (r"(?=.*\bcameras?(?: pietons?| individuelles?| corporelles?)\b)(?=.*\b(?:agents?|securite|surete|droit|regles?|porter|hopital)\b)(?!.*\b(?:police|gendarmes?|acheter|prix|moto)\b).{12,140}", _relu("camera_pieton")),
     (r"(?=.*\b(?:voiture|moteur|§A)\b)(?=.*\b(?:claque\w*|cliquet\w*|tac tac)\b)(?=.*\b(?:froid|demarrage|matin)\b)(?!.*\b(?:portiere|direction|virage|boite)\b).{12,140}", _relu("claquement")),
-    (r"(?=.*\b(?:conserv\w*|gard\w*|se garde|reste)\b)(?=.*\b(?:pates|plat|plats|restes|riz)\b)(?=.*\b(?:frigo|refrigerateur)\b)(?=.*\b(?:combien|temps|jours)\b).{12,120}", _relu("restes")),
+    (r"(?=.*\b(?:conserv\w*|gard\w*|se garde|reste)\b)(?=.*\b(?:pates|plat|plats|restes|riz|poulet|viande|poisson|soupe|legumes)\b)(?=.*\b(?:frigo|refrigerateur)\b)(?=.*\b(?:combien|temps|jours)\b).{12,120}", _relu("restes")),
     (r"(\d{1,2}) seances? (?:de \w+ )?(?:par semaine )?a (\d{1,3}) ?(?:euros?|e)\b.{0,60}|.{4,60}\b(\d{1,2}) seances? (?:de \w+ )?(?:par semaine )?a (\d{1,3}) ?(?:euros?|e)\b.{0,60}", lambda m: _seances(m)),
     (r"(?=.*\b(?:zone|entrer|passer|acces|service)\b)(?=.*\b(?:dit|disant|pretend|affirme|pretendant)\b)(?=.*\b(?:medecin|docteur|infirmier|infirmiere|chirurgien)\b)(?=.*\b(?:quoi|comment|reagir|dois)\b).{15,150}", _relu("zone_medecin")),
     (r"(?=.*\b(?:ampoule|phare|feu)\b)(?=.*\b(?:changer|remplacer|grille|grillee|marche plus|eclaire plus)\b)(?=.*\b(?:moto|§M)\b)(?!.*\b(?:buee|voiture|§A|clignotant|arriere|stop)\b).{12,110}", _relu("phare_moto")),
@@ -1282,7 +1282,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:chat|chaton|chien|chiot|lapin)\b)(?=.*\b(?:mange|avale|leche|ingere|empoisonn\w*|intoxi\w*)\b)(?=.*\b(?:que faire|quoi faire|chocolat|medicament|doliprane|paracetamol|lys|oignon|raisins?|javel|antigel|raticide|plante|poison|empoisonn\w*|intoxi\w*)\b)(?!.*\b(?:roman|histoire|croquettes)\b).{12,130}", _relu("animal_poison")),
     (r"(?=.*\b(?:rester eveille|tenir (?:toute )?la nuit|ne pas (?:m')?endormir|tenir eveille|coup de barre|lutter contre le sommeil)\b)(?!.*\b(?:volant|conduire|route|conduisant)\b).{10,120}", _relu("rester_eveille")),
     (r"(?=.*\b(?:combien de temps|combien d'heures|combien de jours|repos)\b)(?=.*\b(?:entre deux|entre 2|recuper\w*)\b)(?=.*\b(?:seances?|entrainements?)\b)(?!.*\b(?:serie|series|blessure|competition)\b).{15,130}", _relu("entre_seances")),
-    (r"(?=.*\b(?:doigts?|main|phalange)\b)(?=.*\b(?:coince\w*|ecrase\w*|pince\w*|coupe\w*|sectionne\w*|arrache\w*|ampute\w*)\b)(?!.*\b(?:roman|scene|ascenseur|levier|embrayage|cable|bague)\b).{12,130}", lambda m: __import__("pratique").premiers_secours("doigt")),
+    (r"(?=.*\b(?:doigts?|main|phalange)\b)(?=.*\b(?:coince\w*|ecrase\w*|pince\w*|coup(?:e\w*|ures?)|entailles?|sectionne\w*|arrache\w*|ampute\w*)\b)(?!.*\b(?:roman|scene|ascenseur|levier|embrayage|cable|bague)\b).{12,130}", lambda m: __import__("pratique").premiers_secours("doigt")),
     (r"(?=.*(?:\brentab\w+|\bprix de revient|\bcombien de (?:ventes?|planners?|ebooks?|seances?)|\bmarge\b))(?=.*\b(?:planners?|ebooks?|livres?|romans?|etsy|kdp|amazon|seances?|coaching|ventes?|produits?|gagner|vendre)\b)(?!.*\b(?:maison|appartement|voiture|moto|immobilier|par semaine|perdre)\b).{12,140}", lambda m: __import__("rentable").direct(m.string)),
     (r"(?=.*\b(?:psychoti\w*|psychose|hallucin\w*|delire\w*|entend des voix|bouffee delirante)\b)(?=.*\b(?:patient|visiteur|personne|homme|femme|quelqu'un|urgences)\b)(?=.*\b(?:que faire|comment|quoi faire|gerer|reagir|parler)\b)(?!.*\b(?:roman|scene|chaleur|fievre|chapitre)\b).{12,130}", _relu("delire")),
     (r"(?=.*\bnegoci\w+)(?=.*\b(?:moto|voiture|occasion|§M|§A)\b)(?!.*\b(?:vendre|vente|ma moto|ma voiture|mail|message|sms|ecris)\b).{12,120}", _relu("negocier_occasion")),
@@ -1320,6 +1320,11 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:lutte|lutter)\b)(?=.*\b(?:seul|sans partenaire|sans adversaire|a la maison|chez moi)\b)(?=.*\b(?:progresser|entrainer|entraine|entrainement|travailler|exercices?|seance)\b)(?!.*\b(?:semaines?|programme|page|appli|minutes)\b).{12,120}", _relu("lutte_seul")),
     (r"(?=.*\b(?:titres?|accroches?)\b)(?=.*\b(?:tiktok|reels?|shorts?|videos?)\b)(?=.*\b(?:comment|trouver|bon|accrocheur)\b)(?!.*\b(?:propose|donne|ecris|idees?|\d+)\b).{12,110}", _relu("titre_video")),
     (r"(?=.*\b(?:surchauffe\w*|chauffe trop|temperature (?:moteur|dans le rouge|monte))\b)(?=.*\b(?:voiture|moteur|§A|auto)\b)(?!.*\b(?:pc|ordinateur|moto|§M)\b).{12,110}", _relu("surchauffe")),
+    (r"(?=.*\b(?:papiers|piece d'identite|carte d'identite|identite)\b)(?=.*\b(?:refuse\w*|montrer|demander|controler|exiger|bloquer)\b)(?=.*\b(?:hopital|urgences|entree|visiteur|agent|patient|homme|personne)\b)(?!.*\b(?:police m'|policier|gendarme|moto|perdu|vole|roman|scene|suisse)\b).{15,150}", _relu("papiers_refus")),
+    (r"(?=.*\b(?:objets?|portefeuille|telephone|sac|bijou\w*) (?:perdus?|trouves?|oublies?)\b)(?=.*\b(?:travail|hopital|urgences|service|couloir|trouve)\b)(?=.*\b(?:que faire|quoi faire|comment|je trouve|je fais)\b)(?!.*\b(?:suspect|colis|j'ai perdu|mon |ma |abandonne)\b).{15,130}", _relu("objet_trouve")),
+    (r"(?=.*\b(?:expliquer|justifier|dire|repondre|presenter|pourquoi)\b)(?=.*\bsuisse\b)(?=.*\b(?:entretien|recruteur|embauche)\b)(?!.*\b(?:combien|salaire|permis|questions?|tenue|mail|lettre)\b).{15,130}", _relu("pourquoi_suisse")),
+    (r"(?=.*\bepaules?\b)(?=.*\b(?:blessures?|blesser|proteger|prevenir|luxation|renforcer|solides?)\b)(?!.*\b(?:deboite\w*|luxee|que faire|j'ai mal|douleur)\b).{12,110}", _relu("epaule")),
+    (r"(?=.*\b(?:humidite|humide|moisi\w*|odeur d'humidite)\b)(?=.*\b(?:voiture|habitacle|§A)\b)(?!.*\b(?:phares?|optiques?|prix|vendre)\b).{12,110}", _relu("humidite_voiture")),
     (r"(?=.*\b(?:gagner|passer|reussir|faire|rater|avant)\b)(?=.*\b(?:la|ma) pesee\b)(?!.*\b(?:rappel\w*|quand|heure)\b).{10,120}", _relu("poids")),
     (r"(?=.*\b(?:insulte\w*|injurie\w*|m'agresse verbalement|outrage)\b)(?=.*\b(?:visiteur|patient|famille|client|quelqu'un|homme|personne|on m'|m')\b)(?=.*\b(?:reagir|que faire|quoi faire|comment|repondre|gerer)\b)(?!.*\b(?:roman|scene|rapport|ecris|redige)\b).{12,130}", _relu("insulte")),
     (r"(?=.*\b(?:resilier|resiliation|preavis|quitter|donner conge|rendre)\b)(?=.*\b(?:bail|appartement|logement|location)\b)(?!.*\b(?:suisse|geneve|lausanne|valais|vaud|sion|ecris|redige|lettre|bailleur me|proprietaire me)\b).{12,130}", _relu("resilier_bail")),
@@ -1518,6 +1523,8 @@ def _regle(p):
 
 
 def answer(message):
+    if (r := __import__("compare").demande(message)):
+        return r
     if (r := __import__("prompteur").dictee(message)):
         return r
     if (r := __import__("releve").dictee(message)):
