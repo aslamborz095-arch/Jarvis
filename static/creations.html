@@ -21,25 +21,40 @@ article{position:relative}article>a{display:block;text-decoration:none}.vue{disp
 h2{font-size:15.5px;font-weight:500;margin:10px 40px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}small{color:var(--mute);font-size:13px}
 .x{position:absolute;right:0;bottom:6px;width:36px;height:36px;border:0;border-radius:10px;background:none;color:#55717e;font:20px/1 system-ui;cursor:pointer}.x:hover{color:#ff5a6e;background:rgba(255,90,110,.1)}
 .sur{width:auto;padding:0 12px;font:inherit;font-size:13px;color:#ff8a98;background:rgba(255,90,110,.14)}#vide{color:var(--mute);max-width:46ch}
-</style><link rel="stylesheet" href="/static/orbe.css"></head><body>
+</style><style>
+/* La vignette touchée grandit jusqu'à devenir la page ; au retour elle reprend sa place */
+::view-transition-group(creation){animation-duration:.5s;animation-timing-function:cubic-bezier(.3,.85,.2,1)}::view-transition-old(creation),::view-transition-new(creation){height:100%;width:100%;object-fit:cover;object-position:top;animation-duration:.3s}
+article.vient{animation:vient .5s calc(var(--i)*38ms) both cubic-bezier(.2,.8,.2,1)}@keyframes vient{from{opacity:0;transform:translateY(22px) scale(.97)}}
+article>a{perspective:700px}.vue{position:relative;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s ease-out,border-color .2s,box-shadow .25s}.vue::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(170,235,255,.24),transparent 58%)}
+@media(hover:hover){a:hover .vue{box-shadow:0 18px 40px -18px rgba(80,190,240,.5)}a:hover .vue::after{opacity:1}}nav button small{margin-left:7px;opacity:.7}
+@media(prefers-reduced-motion:reduce){article.vient{animation:none}.vue{transform:none!important}::view-transition-group(creation),::view-transition-old(creation),::view-transition-new(creation){animation:none}}
+</style><link rel="stylesheet" href="/static/orbe.css"><link rel="expect" href="#fin" blocking="render"></head><body>
 <header><div style="flex:1;min-width:240px"><a class="retour" href="/"><i class="mini"></i>Retour à Jarvis</a><h1>Créations</h1></div><input id="q" type="search" placeholder="Chercher" aria-label="Chercher"></header>
 <nav id="f"></nav><div id="g"></div><p id="vide" hidden></p>
 <script>
 const jeton=(()=>{try{return window.JarvisAndroid?.kvGet?.("jarvis_token")||localStorage.getItem("jarvis_token")||""}catch{return ""}})(),H={"X-Jarvis-Token":jeton},$=i=>document.getElementById(i);
 const G={appli:["Applis",'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6M12 9v6"/>'],site:["Sites",'<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/>'],image:["Images",'<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M4 16l4.5-4.5 4 4L15 13l5 4.5"/>'],video:["Vidéos",'<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M10.5 9.5v5l4-2.5z"/>'],audio:["Audio",'<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/>'],"3d":["Objets 3D",'<path d="M12 3l7.8 4.500v9L12 21l-7.8-4.500v-9z"/><path d="M4.2 7.500L12 12l7.8-4.500M12 12v9"/>'],document:["Documents",'<path d="M6.5 3h7.500l4 4v14H6.500zM14 3v4h4M9.5 12h5M9.5 16h5"/>']};
-let L=[],quoi="";const u=c=>encodeURIComponent(c.dossier)+"/"+encodeURIComponent(c.nom),t=jeton?"?t="+encodeURIComponent(jeton):"";
+const CALME=matchMedia("(prefers-reduced-motion:reduce)").matches,garde=(k,v)=>{try{return v===undefined?sessionStorage.getItem(k):v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch{return null}};
+let L=[],quoi="",neuf=1;const u=c=>encodeURIComponent(c.dossier)+"/"+encodeURIComponent(c.nom),t=jeton?"?t="+encodeURIComponent(jeton):"";
 const el=(n,c,x)=>{const e=document.createElement(n);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 function dessine(){
   const q=$("q").value.toLowerCase(),v=L.filter(c=>(!quoi||c.genre===quoi)&&(c.titre+c.nom).toLowerCase().includes(q));
-  $("f").replaceChildren(...[["","Tout"],...Object.entries(G).filter(([k])=>L.some(c=>c.genre===k)).map(([k,x])=>[k,x[0]])].map(([k,n])=>{const b=el("button",k===quoi?"on":"",n);b.onclick=()=>{quoi=k;dessine()};return b}));
+  $("f").replaceChildren(...[["","Tout"],...Object.entries(G).filter(([k])=>L.some(c=>c.genre===k)).map(([k,x])=>[k,x[0]])].map(([k,n])=>{const b=el("button",k===quoi?"on":"",n);b.append(el("small","",k?L.filter(c=>c.genre===k).length:L.length));b.onclick=()=>{quoi=k;dessine()};return b}));
   $("vide").hidden=!!v.length;$("vide").textContent=L.length?"Rien ne correspond à cette recherche.":"Rien ici pour l'instant. Demandez à Jarvis : « Crée une appli pour suivre mes séances ».";
-  $("g").replaceChildren(...v.map(c=>{
-    const a=el("article"),l=el("a"),d=el("div","vue"),im=c.genre==="image"?"/api/doc/"+u(c)+t:c.apercu?"/api/doc/.apercus/"+encodeURIComponent(c.apercu)+t:"";
+  $("g").replaceChildren(...v.map((c,i)=>{
+    const a=el("article",neuf&&i<16?"vient":""),l=el("a"),d=el("div","vue"),im=c.genre==="image"?"/api/doc/"+u(c)+t:c.apercu?"/api/doc/.apercus/"+encodeURIComponent(c.apercu)+t:"";
     if(im){const i=el("img");i.src=im;i.loading="lazy";if(c.genre==="video")i.style.objectPosition="center 38%";i.alt="";d.append(i)}else d.innerHTML='<svg viewBox="0 0 24 24">'+G[c.genre][1]+"</svg>";
     l.href=c.genre==="appli"||c.genre==="site"?"/voir/"+u(c):c.genre==="3d"?"/atelier":"/api/doc/"+u(c)+t;l.append(d,el("h2","",c.titre),el("small","",new Date(c.date*1000).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})+", "+(c.taille>1e6?(c.taille/1e6).toFixed(1).replace(".",",")+" Mo":Math.ceil(c.taille/1000)+" Ko")));
+    a.style.setProperty("--i",i);l.dataset.u=u(c);
+    if(l.pathname.startsWith("/voir/"))l.addEventListener("click",e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;garde("ouvre",u(c));im?garde("image",im):garde("image",null);if(!CALME)d.style.viewTransitionName="creation"});
+    if(!CALME&&matchMedia("(hover:hover)").matches){l.onpointermove=e=>{const r=l.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=Math.min(1,(e.clientY-r.top)/d.offsetHeight);d.style.setProperty("--ry",(x-.5)*9+"deg");d.style.setProperty("--rx",(.5-y)*8+"deg");d.style.setProperty("--mx",x*100+"%");d.style.setProperty("--my",y*100+"%")};l.onpointerleave=()=>{d.style.setProperty("--rx","0deg");d.style.setProperty("--ry","0deg")}}
     const x=el("button","x","×");x.setAttribute("aria-label","Mettre à la corbeille : "+c.titre);x.onclick=async()=>{if(!x.classList.contains("sur")){x.classList.add("sur");x.textContent="Corbeille ?";setTimeout(()=>{x.classList.remove("sur");x.textContent="×"},3000);return}
-      const r=await fetch("/api/doc/"+u(c),{method:"DELETE",headers:H});if(r.ok){L=L.filter(y=>y!==c);dessine()}};
-    a.append(l,x);return a}))}
-$("q").oninput=dessine;$("g").replaceChildren(...Array.from({length:6},()=>{const a=el("article","att");a.append(el("div","vue"),el("h2"),el("small"));return a}));
-fetch("/api/creations",{headers:H}).then(async r=>{if(r.status===401)throw "Ouvrez d'abord Jarvis sur cet appareil pour entrer le code.";L=(await r.json()).creations;dessine()}).catch(e=>{$("g").replaceChildren();$("vide").hidden=false;$("vide").textContent=typeof e==="string"?e:"PC injoignable."});
-</script></body></html>
+      const r=await fetch("/api/doc/"+u(c),{method:"DELETE",headers:H});if(r.ok){L=L.filter(y=>y!==c);garde("liste",JSON.stringify(L));dessine()}};
+    a.append(l,x);return a}));neuf=0}
+// Retour d'une création : la liste gardée s'affiche tout de suite, la page rétrécit dans sa vignette
+addEventListener("pagereveal",e=>{const o=garde("ouvre");garde("ouvre",null);document.querySelectorAll('[style*="view-transition-name"]').forEach(x=>x.style.viewTransitionName="");if(!e.viewTransition||!o||CALME)return;const d=[...document.querySelectorAll("article>a")].find(a=>a.dataset.u===o)?.firstChild;if(!d)return;d.scrollIntoView({block:"nearest"});d.style.viewTransitionName="creation";const f=()=>d.style.viewTransitionName="";e.viewTransition.finished.then(f,f)});
+$("q").oninput=dessine;try{L=JSON.parse(garde("liste"))||[]}catch{}
+if(L.length){if(garde("ouvre"))neuf=0;dessine();scrollTo(0,+garde("haut")||0)}else $("g").replaceChildren(...Array.from({length:6},()=>{const a=el("article","att");a.append(el("div","vue"),el("h2"),el("small"));return a}));
+fetch("/api/creations",{headers:H}).then(async r=>{if(r.status===401)throw "Ouvrez d'abord Jarvis sur cet appareil pour entrer le code.";const n=(await r.json()).creations,m=JSON.stringify(n);if(m===garde("liste")&&L.length)return;garde("liste",m);L=n;dessine()}).catch(e=>{$("g").replaceChildren();$("vide").hidden=false;$("vide").textContent=typeof e==="string"?e:"PC injoignable."});
+addEventListener("pagehide",()=>garde("haut",scrollY));
+</script><i id="fin"></i></body></html>

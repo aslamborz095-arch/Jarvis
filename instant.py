@@ -514,6 +514,23 @@ def _kdp(m):
             + "\nSource : https://kdp.amazon.com/fr_FR/help/topic/G201645470")
 
 
+def _heures_sup(m):
+    """Heures supplémentaires d'un hôpital public (IHTS), calcul de justice.fr et service-public.fr relu le 30/12/2026."""
+    q = m.string
+    b = re.search(r"\b(\d[\d ]{2,5})(?:[.,]\d+)? ?(?:€|euros?)", q)
+    n = re.search(r"\b(\d{1,3})(?:[.,](\d))? ?(?:h\b|heures?)", q)
+    brut, h = float(b[1].replace(" ", "")) if b else 2000, float(f"{n[1]}.{n[2] or 0}") if n else 10
+    if not 1000 <= brut <= 9000 or not 0 < h <= 60:
+        return None
+    f, taux = lambda v: f"{v:.2f}".replace(".", ",") + " €", brut * 12 / 1820
+    p = lambda k: taux * k * (min(h, 14) * 1.25 + max(0, h - 14) * 1.27)
+    return (f"Heures supplémentaires à l'hôpital public, pour {brut:.0f} € de traitement brut par mois" + ("" if b else " (exemple)") + " :\n\n"
+            "| Moment | Une heure | " + f"{h:g} heures |".replace(".", ",") + "\n| --- | --- | --- |\n" + "\n".join(f"| {t} | {f(taux * 1.25 * k)} | {f(p(k))} |" for t, k in (("Jour", 1), ("Dimanche ou férié", 5 / 3), ("Nuit, 21 h à 7 h", 2)))
+            + "\n\n- Calcul : traitement annuel ÷ 1 820, × 1,25 pour les 14 premières heures du mois, × 1,27 ensuite. Nuit : doublé. Dimanche : deux tiers en plus. Les deux ne se cumulent pas.\n"
+            "- Seulement au-delà de votre cycle, à la demande du service, et si elles ne sont pas récupérées. Une nuit prévue au planning n'est pas une heure supplémentaire.\n- Plafond : 240 heures par an.\n"
+            "- Seul le traitement de base compte, avec l'indemnité de résidence : pas les primes.\nVous êtes salarié d'une société privée ? Les règles changent, dites-le moi.\nSource : https://www.justice.fr/fiche/indemnites-horaires-travaux-supplementaires-ihts")
+
+
 def _etsy(m):
     """Ce qui reste d'une vente Etsy en France, frais de novembre 2026."""
     x = re.search(r"\b(\d{1,3}(?:[.,]\d{1,2})?) ?(?:€|euros?)", m.group(0))
@@ -1271,6 +1288,11 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:premiere page|premieres lignes|premiere phrase|incipit|debut|commencer)\b)(?=.*\b(?:roman|livre|chapitre|histoire)\b)(?=.*\b(?:comment|conseils?|reussir)\b).{12,120}", _relu("premiere_page")),
     (r"(?=.*\b(?:message|mot|mail|sms|texte|demander|demande)\b)(?=.*\bavis\b)(?=.*\b(?:etsy|planner|boutique)\b)(?!.*\b(?:negatif|repon\w+)\b).{12,130}", _relu("avis_etsy")),
     (r"(?=.*\b(?:chat|chaton|chien|furet|animal)\b)(?=.*\bsuisse\b)(?=.*\b(?:emmener|demenag\w*|voyager?|passer|frontiere|douane|partir|preparer|papiers|vaccin\w*)\b).{12,130}", _relu("animal_suisse")),
+    (r"(?=.*\b(?:crise cardiaque|infarctus|douleurs? (?:a|dans) la poitrine|mal a la poitrine)\b)(?=.*\b(?:que faire|quoi faire|comment (?:reagir|aider)|fait une|fait un|a une|a mal)\b)(?!.*\b(?:signes?|symptomes?|roman|scene|eviter|prevenir)\b).{12,130}", lambda m: __import__("pratique").premiers_secours("cardiaque")),
+    (r"(?=.*\b(?:maitriser|immobiliser|neutraliser|contenir)\b)(?=.*\b(?:quelqu'un|personne|patient|agresseur|individu|visiteur|homme)\b)(?!.*\b(?:roman|scene|lutte|combat|tapis|chapitre)\b).{12,120}", _relu("maitriser")),
+    (r"(?=.*\bheures? supp?(?:lementaires?)?\b)(?=.*\b(?:combien|calcul\w*|paye\w*|payees?|gagn\w*|taux|valent|vaut)\b)(?!.*\b(?:suisse|refus\w*|non payees?|pas payees?|impayees?|prive|coaching)\b).{12,140}", _heures_sup),
+    (r"(?=.*\bdescriptions?\b)(?=.*\b(?:etsy|planners?|boutique)\b)(?=.*\b(?:comment|conseils?|bonne|reussir)\b)(?!.*\b(?:redige|genere)\b).{12,120}", _relu("description_etsy")),
+    (r"(?=.*\b(?:logement|appartement|studio|louer|location)\b)(?=.*\b(?:suisse|valais|sion|vaud|lausanne|geneve)\b)(?=.*\b(?:permis|dossier|papiers|sans permis|obtenir)\b)(?!.*\b(?:moto|voiture|combien|loyers?)\b).{15,140}", _relu("dossier_logement_suisse")),
     (r"(?=.*\b(?:gagner|passer|reussir|faire|rater|avant)\b)(?=.*\b(?:la|ma) pesee\b)(?!.*\b(?:rappel\w*|quand|heure)\b).{10,120}", _relu("poids")),
     (r"(?=.*\b(?:insulte\w*|injurie\w*|m'agresse verbalement|outrage)\b)(?=.*\b(?:visiteur|patient|famille|client|quelqu'un|homme|personne|on m'|m')\b)(?=.*\b(?:reagir|que faire|quoi faire|comment|repondre|gerer)\b)(?!.*\b(?:roman|scene|rapport|ecris|redige)\b).{12,130}", _relu("insulte")),
     (r"(?=.*\b(?:resilier|resiliation|preavis|quitter|donner conge|rendre)\b)(?=.*\b(?:bail|appartement|logement|location)\b)(?!.*\b(?:suisse|geneve|lausanne|valais|vaud|sion|ecris|redige|lettre|bailleur me|proprietaire me)\b).{12,130}", _relu("resilier_bail")),

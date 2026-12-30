@@ -3317,6 +3317,18 @@ def test_rentable():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_heures_sup():
+    import instant
+    r = instant.answer("Combien sont payées 10 heures supplémentaires de nuit avec 2000 euros brut ?"); t = 2000 * 12 / 1820
+    f = lambda v: f"{v:.2f}".replace(".", ",")
+    assert f(t * 12.5) in r and f(t * 25) in r and f(t * 12.5 * 5 / 3) in r and "(exemple)" not in r, r
+    assert "(exemple)" in instant.answer("Comment calculer mes heures supplémentaires de nuit ?") and f(t * (14 * 1.25 + 6 * 1.27)) in instant.answer("Combien valent 20 heures supplémentaires pour 2000 euros ?")
+    for q, m in (("Un visiteur fait une crise cardiaque dans le hall, que faire ?", "Plus un pas"), ("Comment maîtriser quelqu'un sans lui faire mal ?", "Jamais sur le ventre"), ("Comment faire une bonne description Etsy ?", "Première phrase"), ("Comment demander un logement en Valais avec un permis en cours ?", "registre des poursuites"), ("Quels sont les signes d'un infarctus ?", "Signes d'infarctus")):
+        assert m in (instant.answer(q) or ""), q
+    c = pathlib.Path("static/creations.html").read_text(encoding="utf-8") if pathlib.Path("static/creations.html").is_file() else ""
+    assert not c or ('id="fin"' in c and "pagereveal" in c)
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
