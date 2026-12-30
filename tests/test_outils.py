@@ -3416,6 +3416,32 @@ def test_comparer():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_cout3d():
+    import cad3d, cout3d as k, instant, struct, prompteur, creator, studio, brain
+    r = k.print_cost(grams=100, hours=5)
+    assert "1,80 €" in r and "0,10 €" in r and "5 h d'impression" in r, r
+    c = [(0, 0, 0), (20, 0, 0), (20, 20, 0), (0, 20, 0), (0, 0, 20), (20, 0, 20), (20, 20, 20), (0, 20, 20)]
+    F = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+    g = cad3d.ROOT; cad3d.ROOT = TMP / "stl"; cad3d.ROOT.mkdir(exist_ok=True)
+    try:
+        (cad3d.ROOT / "cube-test-120000.stl").write_bytes(b"\0" * 80 + struct.pack("<I", 12) + b"".join(struct.pack("<12fH", 0, 0, 0, *[float(x) for i in f for x in c[i]], 0) for f in F))
+        v, s, d = k.mesure(cad3d.ROOT / "cube-test-120000.stl")
+        assert abs(v - 8) < .01 and abs(s - 24) < .01 and d == [20, 20, 20], (v, s, d)
+        assert "Cube test, 20 × 20 × 20 mm" in instant.answer("Combien coûte l'impression de mon cube ?")
+        assert "Aucun modèle" in k.print_cost("dragon volant")
+    finally:
+        cad3d.ROOT = g
+    assert "Pièce de 80 g, 4 h 30" in instant.answer("Combien coûte une pièce de 80 g en 4h30 ?")
+    creator.CONNU.q = "Écris un script de 20 secondes"
+    try:
+        assert prompteur.teleprompter_show("Trop court, monsieur.").startswith("Erreur : 3 mots")
+    finally:
+        creator.CONNU.q = ""
+    for q, m in (("Que faire si un patient s'enfuit des urgences ?", "droit de partir"), ("Comment freiner d'urgence à moto ?", "Débrayez"), ("Comment gagner de l'argent avec une imprimante 3D ?", "licence"), ("Comment changer une ampoule de phare de voiture ?", "Contact coupé"),
+                 ("Comment décrire un regard dans un roman ?", "Pas elle"), ("Que faire contre le mal de tête après une nuit de travail ?", "monoxyde"), ("Comment déclarer mes revenus d'auto-entrepreneur ?", "2042-C-PRO")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

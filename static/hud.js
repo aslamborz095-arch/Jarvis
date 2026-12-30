@@ -33,17 +33,23 @@ if (WALL) {
   document.addEventListener("click", (e) => { if (!e.target.closest(".modal,#reactor")) { CONV = true; startListen(); } });
 }
 
+// ---------- Mise en route : à l'ouverture, les icônes se tracent, les panneaux prennent place, la barre s'ouvre ----------
+function miseEnRoute() {
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches || document.documentElement.classList.contains("passage") || document.referrer.startsWith(location.origin)) return;
+  const T = document.querySelectorAll(".rail svg *"); T.forEach((e) => e.setAttribute("pathLength", 1));
+  document.body.classList.add("arrive"); setTimeout(() => { document.body.classList.remove("arrive"); T.forEach((e) => e.removeAttribute("pathLength")); }, 2100);
+}
 // ---------- Démarrage ----------
 (function boot() {
   if (WALL) return document.body.classList.remove("booting");
   let vu = 0; try { vu = +localStorage.jarvis_demarre || 0; localStorage.jarvis_demarre = Date.now(); } catch {}
-  if (Date.now() - vu < 6 * 3600e3) { $("boot").remove(); return document.body.classList.remove("booting"); }      // rouvert dans la journée : prêt tout de suite
+  if (Date.now() - vu < 6 * 3600e3) { $("boot").remove(); miseEnRoute(); return document.body.classList.remove("booting"); }      // rouvert dans la journée : prêt tout de suite
   const lines = ["NOYAU NEURONAL", "MODULE VOCAL", "VISION & GESTES", "LIAISON MOBILE", "PROTOCOLES DE SÉCURITÉ"];
   const box = $("boot-lines");
   lines.forEach((l, i) => setTimeout(() => {
     const d = document.createElement("div"); d.innerHTML = `${l}<span class="okk">OK</span>`; box.appendChild(d);
   }, 160 + i * 220));
-  setTimeout(() => document.body.classList.remove("booting"), 1800);
+  setTimeout(() => { miseEnRoute(); document.body.classList.remove("booting"); }, 1800);
 })();
 
 // ---------- Micro : couper et remettre d'un geste ----------
@@ -152,9 +158,14 @@ async function soloAsk(text) {
 }
 
 // ---------- Horloge ----------
+// Le chiffre qui change sort par le haut, le nouveau monte
+function roule(e, t) {
+  const C = [...t], S = [...e.children]; if (S.length !== C.length) return e.replaceChildren(...C.map((c) => { const s = document.createElement("span"); s.className = "ch"; s.textContent = c; return s; }));
+  S.forEach((s, i) => { if (s.textContent === C[i]) return; s.dataset.av = s.textContent; s.dataset.ne = s.textContent = C[i]; s.classList.remove("tour"); void s.offsetWidth; s.classList.add("tour"); });
+}
 function tick() {
   const d = new Date();
-  $("clock").textContent = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  roule($("clock"), d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
   $("sec").textContent = String(d.getSeconds()).padStart(2, "0");
   $("date").textContent = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }).toUpperCase();
 }
@@ -479,7 +490,7 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", compare_documents: "COMPARAISON", teleprompter_show: "PROMPTEUR", psycho_tests: "TESTS", emergency_guide: "URGENCE", phrases_show: "PHRASES UTILES", profit_page: "RENTABILITÉ", handover_page: "RELÈVE", handover_add: "RELÈVE", cpr_show: "MASSAGE CARDIAQUE", fire_drill: "EXERCICE INCENDIE", swiss_budget: "BUDGET SUISSE", interview_practice: "ENTRETIEN ORAL", session_show: "SÉANCE GUIDÉE", mechanism_show: "ANIMATION", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", print_cost: "PRIX DE LA PIÈCE", compare_documents: "COMPARAISON", teleprompter_show: "PROMPTEUR", psycho_tests: "TESTS", emergency_guide: "URGENCE", phrases_show: "PHRASES UTILES", profit_page: "RENTABILITÉ", handover_page: "RELÈVE", handover_add: "RELÈVE", cpr_show: "MASSAGE CARDIAQUE", fire_drill: "EXERCICE INCENDIE", swiss_budget: "BUDGET SUISSE", interview_practice: "ENTRETIEN ORAL", session_show: "SÉANCE GUIDÉE", mechanism_show: "ANIMATION", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
   if (form) form.append("live", "1");

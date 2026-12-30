@@ -188,7 +188,7 @@ if (!matchMedia("(prefers-reduced-motion:reduce)").matches) for (const n of ["pa
 <div id="cursor" hidden></div>
 
 <script src="/static/fx.js"></script>
-<script type="module">import("/static/fx3d.js").catch((e) => console.warn("3D indisponible, rendu 2D", e));</script>
+<script type="module">const plat = () => document.documentElement.classList.add("plat"), sur = setTimeout(plat, 8000); import("/static/fx3d.js").then(() => clearTimeout(sur)).catch((e) => { plat(); console.warn("3D indisponible, rendu 2D", e); });</script>
 <script src="/static/cadre.js"></script>
 <script src="/static/stage.js"></script>
 <script src="/static/hud.js"></script>

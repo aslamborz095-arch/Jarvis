@@ -201,7 +201,7 @@ function place() {
   camera.aspect = w / h; camera.updateProjectionMatrix(); suivre1(); suivre();
 }
 addEventListener("resize", place);
-setTimeout(place, 50); setTimeout(place, 2200);
+place(); setTimeout(place, 50); setTimeout(place, 2200);      // tout de suite, sinon la première image est étirée
 
 // ---------- Parallaxe (souris / gyroscope) ----------
 let px = 0, py = 0;

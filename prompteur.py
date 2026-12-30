@@ -46,8 +46,13 @@ def _lire():
 
 def teleprompter_show(text=""):
     """Ouvre le prompteur ; avec un texte, le place dedans."""
-    import brain, studio
+    import brain, creator, studio
     text = re.sub(r"\n{3,}", "\n\n", str(text or "")).strip()[:20000]
+    q = getattr(creator.CONNU, "q", "") if text else ""
+    if (m := re.search(r"(\d+) ?(secondes?|sec\b|s\b|minutes?|min\b)", q, re.I)):      # « 20 secondes » : l'IA écrivait moitié trop court
+        vise, n = round(int(m[1]) * (60 if m[2].lower().startswith("m") else 1) * 140 / 60), len(re.findall(r"\w+(?:['’-]\w+)*", text))
+        if n < vise * .75 or n > vise * 1.35:
+            return f"Erreur : {n} mots pour {m[1]} {m[2]}. Réécris le texte avec environ {vise} mots, phrases courtes, puis rappelle l'outil."
     if text and getattr(brain._TLS, "essai", None) is None:
         f, v = _fichier(), {"v": 140, "s": 54, "m": False, **_lire(), "t": text}
         f.parent.mkdir(parents=True, exist_ok=True)
