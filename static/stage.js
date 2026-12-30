@@ -173,7 +173,7 @@
     try {
       const r = await fetch("/api/jour", { headers: { "X-Jarvis-Token": jeton() } }); if (!r.ok) return;
       const d = await r.json(), m = (d.meteo || "").match(/: (-?\d+) °C, (.+?), entre (-?\d+) et (-?\d+) °C, (\d+) %/), z = $("meteo");
-      z.hidden = !m;
+      z.hidden = !m; if (m) document.body.dataset.temps = GENRES[CIEL.findIndex(([r]) => r.test(m[2].toLowerCase()))]; else delete document.body.dataset.temps;      // pluie, neige, brume… passent aussi derrière l'orbe
       if (m) { const t = el("div"); t.append(el("b", "", m[1] + "°"), el("div", "", /pluie|averse|bruine/.test(m[2]) ? `${m[2]}, ${m[5]} %` : `${m[2]}, pluie ${m[5]} %`)); z.replaceChildren(ciel(m[2]), t); }
       const a = $("agenda"); a.replaceChildren();
       const bloc = (nom, l, f) => { if (l?.length) { a.append(el("h3", "", nom)); l.forEach((x) => a.append(f(x))); } };

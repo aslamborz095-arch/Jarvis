@@ -3362,6 +3362,20 @@ def test_urgence():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_psycho():
+    import psycho as k, instant, studio, brain
+    g = studio.APPS, studio.vignette, brain._cartes; vus = []
+    studio.APPS, studio.vignette, brain._cartes = TMP / "psy", lambda *a: None, lambda n, r: vus.append(n)
+    try:
+        assert "entraînement est ouvert" in instant.answer("Comment se préparer à un test psychotechnique de sécurité ?") and vus == ["psycho_tests"] and (TMP / "psy" / k.NOM).is_file()
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    for q, m in (("Que faire en cas de crise d'asthme ?", "inhalateur"), ("Un patient me dit que je n'ai pas le droit de le toucher, que répondre ?", "C'est exact"), ("Comment nettoyer les injecteurs de ma voiture ?", "Additif"), ("Quel sport pour perdre du ventre ?", "abdominaux"), ("Comment créer une affiche pour mes cours de lutte ?", "je la dessine"),
+                 ("Comment faire une réclamation à un vendeur en ligne ?", "SignalConso"), ("Quelle assurance pour un coach sportif indépendant ?", "obligatoire")):
+        assert m in (instant.answer(q) or ""), q
+    assert "je la dessine" not in (instant.answer("Crée une affiche pour mes cours de lutte") or "")
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
