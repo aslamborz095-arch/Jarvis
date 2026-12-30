@@ -468,6 +468,7 @@ GROUPS = {
     "papiers": (("rapport", "incident", "recu", "main courante", "compte rendu", "etiquette"), lambda n: n in ("create_label", "create_incident_report", "create_receipt")),
     "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
+    "calendrier": (("calendrier", "roulement", "jours feries"), lambda n: n == "create_calendar"),
     "frise": (("frise", "chronologi", "timeline", "ligne du temps", "retrace", "etapes de m"), lambda n: n == "create_timeline"),
     "mentale": (("carte mentale", "mind map", "mindmap", "carte heuristique", "schema de mes idees"), lambda n: n == "create_mindmap"),
     "chrono": (("chrono", "chronometre", "round", "rounds", "tabata", "minuteur", "intervalle"), lambda n: n == "chrono_rounds"),
@@ -612,7 +613,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"photo_collage", "pdf_sign", "signature_page", "compare_documents", "teleprompter_show", "psycho_tests", "emergency_guide", "phrases_show", "profit_page", "handover_page", "cpr_show", "fire_drill", "swiss_budget", "interview_practice", "session_show", "mechanism_show", "visit_page", "menu_page", "posts_page", "posts_plan", "departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"create_calendar", "photo_collage", "pdf_sign", "signature_page", "compare_documents", "teleprompter_show", "psycho_tests", "emergency_guide", "phrases_show", "profit_page", "handover_page", "cpr_show", "fire_drill", "swiss_budget", "interview_practice", "session_show", "mechanism_show", "visit_page", "menu_page", "posts_page", "posts_plan", "departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"video_edit", "creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 

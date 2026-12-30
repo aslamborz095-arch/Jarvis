@@ -71,7 +71,7 @@ void main(){
   float gros = 1. + g * .9 + max(h, 0.) * 3., q = smoothstep(g * .4, g * .4 + .6, forme);
   if (dessin > .5 && g < .8) {
     vec4 c = viewMatrix * vec4(centre.xyz + vec3(cible * 1.5 + sin(vec2(t * 1.3 + g * 50., t * 1.1 + g * 90.)) * .014, .5 + sin(q * 3.14159) * (g * 2. - .8)) * centre.w, 1.);
-    m = mix(m, c, q); l = mix(l, (.3 + .22 * sin(g * 60. + t * 2.6)) * ne, q); gros = mix(gros, 1.05, q);
+    m = mix(m, c, q); l = mix(l, (.4 + .24 * sin(g * 60. + t * 2.6)) * ne, q); gros = mix(gros, 1.05, q);
   } else l *= 1. - forme * (dessin > .5 ? .55 : .9);
   gl_PointSize = taille * px * gros * (10. / -m.z);
   gl_Position = projectionMatrix * m;
@@ -294,17 +294,43 @@ const SUJETS = [
   [/\b(?:cv|candidature|emploi|entretien|document|rapport|contrat|affiche|dessine\w*|page|appli\w*|cree|creer)\b/, "M3.500 20.500l1.200-5L16.300 3.900a1.500 1.500 0 0 1 2.100 0l1.700 1.700a1.500 1.500 0 0 1 0 2.100L8.500 19.300ZM14 6.200l3.800 3.800M4.700 15.500l3.800 3.800"],
 ];
 const signe = { jusqu: 0, min: 0, vu: "" };
+// Un dessin fait au trait devient la place de chaque point
+function vise2(dessine, T, ech) {
+  const c = document.createElement("canvas"); c.width = c.height = T; const x = c.getContext("2d", { willReadFrequently: true }); dessine(x, T);
+  const d = x.getImageData(0, 0, T, T).data, L = []; for (let i = 3; i < d.length; i += 4) if (d[i] > 110) L.push(i >> 2);
+  if (!L.length) return false;
+  const a = peau.geometry.attributes.cible;
+  for (let i = 0; i < a.count; i++) { const k = L[Math.floor(Math.random() * L.length)]; a.setXY(i, (((k % T + Math.random()) / T) * 2 - 1) * ech, (1 - ((Math.floor(k / T) + Math.random()) / T) * 2) * ech); }
+  return a.needsUpdate = true;
+}
+// Réponse courte (« 36 », « 14 h 05 ») : l'orbe l'écrit
+function ecrit(texte, duree = 4200) {
+  if (CALME || FX.perdu || FX.urgence || document.hidden || !texte || texte.length > 8) return false;
+  const ok = vise2((x, T) => { x.textAlign = "center"; x.textBaseline = "middle"; x.font = "500 100px Saira, system-ui, sans-serif"; const p = Math.min(T * 0.62, (T * 0.96 * 100) / x.measureText(texte).width); x.font = `500 ${p}px Saira, system-ui, sans-serif`; x.fillText(texte, T / 2, T / 2 + p * 0.04); }, 200, 1.16);
+  if (!ok) return false; signe.vu = ""; signe.min = performance.now() + duree; signe.jusqu = 0; touched = performance.now(); return true;
+}
+// Feu d'artifice : sept gerbes calculées par la carte graphique, une demi-seconde entre chaque
+const gerbes = (() => {
+  const G = 7, P = LOW ? 110 : 170, n = G * P, dir = new Float32Array(n * 3), inf = new Float32Array(n * 4), c = new Float32Array(n * 3), k = new THREE.Color(), TE = [0.09, 0.53, 0.94, 0.42, 0.12, 0.6, 0.02];
+  for (let g = 0, i = 0; g < G; g++) { const cx = [-0.62, 0.55, -0.15, 0.78, -0.82, 0.3, -0.42][g], cy = [1.6, 2.1, 2.9, 0.9, 0.7, 1.2, 2.5][g]; k.setHSL(TE[g], 0.95, 0.62);
+    for (let j = 0; j < P; j++, i++) { const y = 1 - (2 * j + 1) / P, r = Math.sqrt(1 - y * y), a = j * 2.399963, f = 0.72 + Math.random() * 0.4; dir.set([Math.cos(a) * r * f, y * f, Math.sin(a) * r * f], i * 3); inf.set([cx, cy, g * 0.52, Math.random()], i * 4); c.set([k.r, k.g, k.b], i * 3); } }
+  const b = new THREE.BufferGeometry(); b.setAttribute("position", new THREE.BufferAttribute(dir, 3)); b.setAttribute("inf", new THREE.BufferAttribute(inf, 4)); b.setAttribute("teint", new THREE.BufferAttribute(c, 3));
+  const m = new THREE.Points(b, new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, large: { value: 5 }, px: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float t, large, px; attribute vec4 inf; attribute vec3 teint; varying vec4 c;
+void main(){ float a = t - inf.z, vie = clamp(a / 2.4, 0., 1.), e = 1. - exp(-a * 2.6); vec3 p = vec3(inf.x * large, inf.y, 1.) + position * e * 1.9; p.y -= a * a * .16;
+  float l = step(0., a) * (1. - vie) * (1. - vie) * (.65 + .35 * sin(inf.w * 60. + t * 22. * vie)); c = vec4(mix(teint, vec3(1.), exp(-a * 5.) * .8), l * 1.5);
+  vec4 m = modelViewMatrix * vec4(p, 1.); gl_PointSize = px * (5. - 2.4 * vie) * 10. / -m.z; gl_Position = projectionMatrix * m; }`,
+    fragmentShader: `varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; gl_FragColor = vec4(c.rgb, (1. - d) * c.a); }` }));
+  m.frustumCulled = false; m.visible = false; scene.add(m); return m;
+})();
+let artifice = -1;
+function fete(texte) { if (CALME || document.hidden) return false; artifice = 0; if (texte) ecrit(texte, 6200); vague(); touched = performance.now(); return true; }
 function sujet(texte) {
   if (CALME || FX.perdu || FX.urgence || document.hidden) return false;
   const q = texte.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), s = SUJETS.find(([r]) => r.test(q)); if (!s) { signe.jusqu = 0; return false; }
   if (s[1] !== signe.vu) {
-    const c = document.createElement("canvas"), T = 132; c.width = c.height = T; const x = c.getContext("2d", { willReadFrequently: true });
-    x.scale(T / 24, T / 24); x.lineWidth = 0.95; x.lineCap = x.lineJoin = "round"; x.stroke(new Path2D(s[1]));
-    const d = x.getImageData(0, 0, T, T).data, L = []; for (let i = 3; i < d.length; i += 4) if (d[i] > 110) L.push(i >> 2);
-    if (!L.length) return false;
-    const a = peau.geometry.attributes.cible, n = a.count;
-    for (let i = 0; i < n; i++) { const k = L[Math.floor(Math.random() * L.length)]; a.setXY(i, ((k % T + Math.random()) / T) * 2 - 1, 1 - ((Math.floor(k / T) + Math.random()) / T) * 2); }
-    a.needsUpdate = true; signe.vu = s[1];
+    if (!vise2((x, T) => { x.scale(T / 24, T / 24); x.lineWidth = 0.95; x.lineCap = x.lineJoin = "round"; x.stroke(new Path2D(s[1])); }, 132, 1)) return false;
+    signe.vu = s[1];
   }
   signe.min = performance.now() + 2300; signe.jusqu = performance.now() + 9000; touched = performance.now(); return true;
 }
@@ -377,6 +403,7 @@ function frame(now) {
   recu = Math.max(0, recu - dt * 1.7); touche = Math.max(0, touche - dt * 2.4);
   coeur.scale.setScalar(1.25 * souffle * (1 + recu * 1.1 + touche * 0.35 + bat * 0.75)); halo.scale.setScalar(6.4 * souffle * (1 + recu * .22 + bat * .2));
   bloom.strength = (LOW ? 0.55 : 0.65) + voix * 0.3;
+  if (artifice >= 0) { artifice += dt; const u = gerbes.material.uniforms; gerbes.visible = true; u.t.value = artifice; u.px.value = ratio(); u.large.value = Math.min(5, 3.6 * innerWidth / innerHeight); touched = now; if (artifice > 6.2) { artifice = -1; gerbes.visible = false; } }
   if (rond < 40) rond += dt * (6.5 + rond * 0.35); { const u = sol.material.uniforms; u.onde.value = rond; u.px.value = ratio(); u.foyer.value = reactor.position.x; u.vie.value = CALME ? 1 : Math.min(1, u.vie.value + dt * 0.45); sol.visible = level < 3 && !FX.perdu; }
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;
 
@@ -387,4 +414,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, signal, outil, sujet, minuteur, journee, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };
+window.FX3D = { place, suivre, signal, outil, sujet, minuteur, journee, ecrit, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };

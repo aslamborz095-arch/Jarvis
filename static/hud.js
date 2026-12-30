@@ -395,6 +395,20 @@ window.speechSynthesis?.getVoices();
 // ---------- Ordres ----------
 const ACTIONS = { close_app: "Fermer un programme, sans le forcer", pdf_sign: "Poser votre signature sur une copie de ce PDF", screen_task: "Piloter l'écran du PC (souris et clavier)", run_command: "Exécuter une commande sur le PC", write_file: "Écrire un fichier", gmail_send: "Envoyer un mail", calendar_delete: "Supprimer un rendez-vous",
   phone_sms: "Préparer un SMS", call_phone: "Appeler", pc_power: "Éteindre, redémarrer ou mettre en veille le PC", organize_folder: "Ranger un dossier", mcp_add: "Brancher un connecteur", evolution_apply: "Activer une amélioration" };
+// Une réponse qui tient en un nombre s'écrit dans l'orbe
+function enOrbe(t) {
+  if (/^Bonne année 20\d\d/.test(t)) return window.FX3D?.fete?.(t.match(/20\d\d/)[0]);
+  if (t.length > 95 || /minut|rappel|erreur|\n/i.test(t)) return;
+  const n = t.match(/-?\d[\d\u202f\u00a0 ]*(?:,\d+)?(?: ?(?:€|%|°C|km|kg|h(?: ?\d\d)?)(?![a-zà-ÿ]))?/gi) || [];
+  if (n.length === 1) window.FX3D?.ecrit?.(n[0].trim().replace("°C", "°"));
+}
+// Premier janvier : un feu d'artifice, une seule fois par an et par appareil
+function nouvelAn() {
+  const d = new Date(), a = String(d.getFullYear()); if (d.getMonth() || d.getDate() !== 1 || document.hidden || live.on || document.body.classList.contains("scene") || !$("stage").hidden) return;
+  try { if (localStorage.jarvis_fete === a) return; localStorage.jarvis_fete = a; } catch { return; }
+  window.FX3D?.fete?.(a); if (!document.body.classList.contains("repos")) typeOut(`Bonne année ${a}, monsieur.`);
+}
+setTimeout(nouvelAn, 9000); setInterval(nouvelAn, 5000);
 function handle(res, voice = true) {
   if (/minut(?:eur|erie)|rappel|^Interface en /i.test(res.reply || "")) setTimeout(() => window.Scene?.jour?.(), 150);      // l'anneau du minuteur apparaît tout de suite
   (res.log || []).forEach((l) => line("› " + l.replace(/(?:[A-Za-z]:)?[\\\/][^\n]*[\\\/](?=[^\\\/\n]+\.\w{2,5}\b)/g, ""), "log"));
@@ -415,7 +429,7 @@ function handle(res, voice = true) {
   }
   line(res.reply || "…");
   if (live.on) liveEnd(res.reply || "…"); else typeOut(res.reply || "…", lastAsked);
-  window.Scene?.reponse(res, lastAsked);
+  window.Scene?.reponse(res, lastAsked); enOrbe(res.reply || "");
   if (voice === "streamed") return sayDone(res.reply || "");
   if (voice) speak(res.reply || ""); else { setState(""); nextTurn(); }
 }
@@ -490,7 +504,7 @@ function ttsBlob(text) {
   return ttsCache.get(text);
 }
 const TOOL_FR = { attente_ia: "ATTENTE QUOTA", web_search: "RECHERCHE WEB", fetch_url: "LECTURE PAGE", deep_research: "RECHERCHE", read_file: "LECTURE FICHIER",
-  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", pc_slow: "ÉTAT DU PC", photo_collage: "COLLAGE", close_app: "FERMETURE", pdf_sign: "SIGNATURE", signature_page: "SIGNATURE", video_edit: "MONTAGE VIDÉO", interface_color: "COULEUR", print_cost: "PRIX DE LA PIÈCE", compare_documents: "COMPARAISON", teleprompter_show: "PROMPTEUR", psycho_tests: "TESTS", emergency_guide: "URGENCE", phrases_show: "PHRASES UTILES", profit_page: "RENTABILITÉ", handover_page: "RELÈVE", handover_add: "RELÈVE", cpr_show: "MASSAGE CARDIAQUE", fire_drill: "EXERCICE INCENDIE", swiss_budget: "BUDGET SUISSE", interview_practice: "ENTRETIEN ORAL", session_show: "SÉANCE GUIDÉE", mechanism_show: "ANIMATION", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
+  python_run: "CALCUL", create_document: "DOCUMENT", create_decision: "COMPARATEUR", departure_page: "DÉPART", posts_page: "PUBLICATIONS", name_ideas: "NOMS ET ADRESSES", pc_slow: "ÉTAT DU PC", photo_collage: "COLLAGE", create_calendar: "CALENDRIER", close_app: "FERMETURE", pdf_sign: "SIGNATURE", signature_page: "SIGNATURE", video_edit: "MONTAGE VIDÉO", interface_color: "COULEUR", print_cost: "PRIX DE LA PIÈCE", compare_documents: "COMPARAISON", teleprompter_show: "PROMPTEUR", psycho_tests: "TESTS", emergency_guide: "URGENCE", phrases_show: "PHRASES UTILES", profit_page: "RENTABILITÉ", handover_page: "RELÈVE", handover_add: "RELÈVE", cpr_show: "MASSAGE CARDIAQUE", fire_drill: "EXERCICE INCENDIE", swiss_budget: "BUDGET SUISSE", interview_practice: "ENTRETIEN ORAL", session_show: "SÉANCE GUIDÉE", mechanism_show: "ANIMATION", visit_page: "FICHE DE VISITE", menu_page: "MENUS", menu_shopping: "COURSES", posts_plan: "PLAN DE PUBLICATION", document_edit: "RETOUCHE", create_chart: "GRAPHIQUE", create_quiz: "QUIZ", create_mindmap: "CARTE MENTALE", create_timeline: "FRISE", create_cv: "CV", create_incident_report: "RAPPORT", create_receipt: "REÇU", create_label: "ÉTIQUETTE", create_budget: "BUDGET", create_program: "PROGRAMME", create_sign: "PANNEAU", goals_page: "OBJECTIFS", goals_add: "OBJECTIFS", clients_page: "CLIENTS", client_log: "CLIENTS", writing_page: "ÉCRITURE", writing_log: "ÉCRITURE", hours_page: "HEURES", hours_log: "HEURES", shopping_page: "COURSES", shopping_add: "COURSES", training_page: "ENTRAÎNEMENT", training_log: "ENTRAÎNEMENT", maintenance_page: "ENTRETIEN", maintenance_log: "ENTRETIEN", applications_page: "CANDIDATURES", application_add: "CANDIDATURE", create_card: "CARTE", create_flashcards: "FICHES", create_goal: "OBJECTIF", create_week_plan: "PLANNING", create_checklist: "LISTE", create_flowchart: "SCHÉMA", facture_create: "FACTURE", generate_image: "IMAGE", create_webpage: "SITE", create_app: "APPLI", create_visual: "VISUEL", create_presentation: "PRÉSENTATION", creation_edit: "MODIFICATION", create_video: "VIDÉO", create_3d_model: "MODÈLE 3D", memory_search: "MÉMOIRE", skill_get_weather: "MÉTÉO" };
 async function askLive(text, form) {   // form : photo (FormData) ; sinon message texte
   if (EMBED) throw new TypeError("hors ligne");
   if (form) form.append("live", "1");

@@ -74,6 +74,12 @@ def _media(action, say):
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
 
 
+def _voeux(m):
+    import datetime
+    t = datetime.date.today(); a = t.year + (t.month == 12)
+    return f"Bonne année {a}, monsieur. Santé, réussite, et des nuits calmes."
+
+
 def _num(x):
     return f"{x:,.2f}".replace(",", " ").replace(".", ",").removesuffix(",00")
 
@@ -1070,7 +1076,6 @@ MOMENT = rf"(?:ce soir|cette nuit|ce matin|cet apres[- ]midi|(?:demain|apres[- ]
 QUAND = rf"(?:{MOMENT}|aujourd'hui|du jour|demain|apres[- ]demain|{DAYS}(?: prochain)?|(?:ce |le )?week[- ]?end|(?:de )?(?:la|cette) semaine|les prochains jours)"
 SON = r"(?:le |du )?(?:son|volume)"
 RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) for rx, f in [
-    (r"(?=.*\b(?:dormir|sommeil|dors)\b)(?=.*\b(?:en ete|l'ete|cet ete|juillet|aout)\b)(?!.*\b(?:bebe|enfant|chien|chat|camping)\b).{12,120}", _relu("dormir_chaleur")),
     (r"(?=.*\bmassage cardiaque\b)(?=.*\b(?:entrain\w*|m'entrainer|exercice|reviser|pratiquer|metronome|rythme)\b)(?!.*\brappel\w*\b).{10,120}", lambda m: __import__("coeur").direct(m.string) if not m.string.count("metronome") else __import__("pratique").premiers_secours("arret") + __import__("coeur").direct()),
     (rf"(?:(?:mets|met|regle|baisse|monte|passe) )?{SON}(?: du pc)? (?:a |sur )?(?P<n>\d{{1,3}}) ?%?", _pc("volume", "n")),
     (rf"(?:monte|augmente)(?: un peu)? {SON}(?: un peu)?|plus fort", _media("volume+", "Volume augmenté.")),
@@ -1082,6 +1087,16 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"eteins l'ecran", _pc("ecran_off")),
     (r"annule l'(?:arret|extinction)(?: du pc)?", _pc("annuler")),
     (r"(?:musique|chanson|morceau|titre) suivante?|(?:passe|mets) (?:a )?la (?:musique|chanson) suivante", _media("suivant", "Morceau suivant.")),
+    (r"(?:(?:je (?:te|vous) souhaite )?(?:une )?(?:tres )?(?:bonne|heureuse|belle) (?:et heureuse )?annee(?: 20\d\d)?(?: a (?:toi|vous|tous))?(?: jarvis)?(?: aussi)?)", _voeux),
+    (r"(?=.*\b(?:changements?|change|changent|nouveautes?)\b)(?=.*\bjanvier\b|.*\b2027\b)(?=.*\b(?:france|salaries?|salaires?|paies?|smic|loi|lois|1er janvier)\b)(?!.*\b(?:heure|suisse|roman|livre|retraites?|impots?|voiture|malus)\b).{15,120}", _relu("janvier_2027")),
+    (r"(?=.*\bbonnes? resolutions?\b).{12,130}", _relu("resolutions")),
+    (r"(?=.*\bpatiente?\b)(?=.*\b(?:refuse|veut pas|ne veut)\b)(?=.*\b(?:chambre|lit|box|salle)\b)(?=.*\b(?:rendre|quitter|sortir|liberer|partir|laisser)\b)(?!.*\b(?:roman|rapport|scene)\b).{15,150}", _relu("chambre_refus")),
+    (r"(?=.*\b(?:frein\w*)\b)(?=.*\b(?:virages?|courbes?|sur l'angle)\b)(?=.*\b(?:moto|§M|comment|bien)\b)(?!.*\b(?:voiture|coupe|bruit|voile)\b).{12,110}", _relu("frein_virage")),
+    (r"(?=.*\bdialogues?\b)(?=.*\b(?:roman|livre|naturels?|personnages?|histoire)\b)(?=.*\b(?:comment|conseils?|ameliorer|reussir)\b).{12,110}", _relu("dialogue_roman")),
+    (r"(?=.*\b(?:perdre|maigrir|seche|secher)\b)(?=.*\b(?:muscles?|masse musculaire|force)\b)(?=.*\b(?:sans|garder|conserver)\b)(?!.*\b(?:pesee|competition|combat)\b).{12,120}", _relu("poids_muscle")),
+    (r"(?=.*\bphotos?\b)(?=.*\b(?:etsy|produits?|boutique|vinted|vendre)\b)(?=.*\b(?:reussir|comment|conseils?|belles?)\b)(?=.*\b(?:telephone|smartphone|produits?|etsy)\b)(?!.*\b(?:collage|avant apres|retouche|detoure\w*|moto|voiture)\b).{15,120}", _relu("photos_etsy")),
+    (r"(?=.*\b(?:gueule de bois|lendemain (?:de fete|de soiree|d'alcool)|trop bu hier)\b)(?!.*\b(?:roman|scene|personnage)\b).{10,110}", _relu("gueule_bois")),
+    (r"(?=.*\b(?:dormir|sommeil|dors)\b)(?=.*\b(?:en ete|l'ete|cet ete|juillet|aout)\b)(?!.*\b(?:bebe|enfant|chien|chat|camping)\b).{12,120}", _relu("dormir_chaleur")),
     (r"(?:musique|chanson|morceau|titre) precedente?", _media("precedent", "Morceau précédent.")),
     (r"(?:mets |passe (?:a )?)?(?:la )?(?:musique|chanson) suivante sur (?:mon|le) telephone", _phone("suivant", "Morceau suivant sur le téléphone.")),
     (r"mets (?:la )?musique (?:du|de mon|sur mon|sur le) telephone (?:en|sur) pause|mets (?:la )?musique en pause sur (?:mon|le) telephone", _phone("pause", "C'est fait, monsieur.")),
@@ -1575,6 +1590,8 @@ def answer(message):
     if (r := __import__("signature").demande(message)):
         return r
     if (r := __import__("montage").demande(message)):
+        return r
+    if (r := __import__("calendrier").demande(message)):
         return r
     if (r := __import__("collage").demande(message)):
         return r
