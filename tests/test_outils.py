@@ -3376,6 +3376,21 @@ def test_psycho():
     assert "je la dessine" not in (instant.answer("Crée une affiche pour mes cours de lutte") or "")
 
 
+def test_prompteur():
+    import prompteur as k, instant, studio, brain
+    g = studio.APPS, studio.vignette, brain._cartes, k._fichier; vus = []
+    studio.APPS, studio.vignette, brain._cartes, k._fichier = TMP / "pro", lambda *a: None, lambda n, r: vus.append(n), lambda: TMP / "pro.json"
+    try:
+        assert "prompteur est ouvert" in instant.answer("Ouvre le prompteur") and (TMP / "pro" / k.NOM).is_file()
+        assert "6 mots" in instant.answer("Mets ce texte dans le prompteur : Bonjour à tous, puis on commence.") and k._lire()["t"] == "Bonjour à tous, puis on commence."
+        assert instant.answer("Écris un script de 30 secondes et mets-le dans le prompteur") is None and len(vus) == 2
+    finally:
+        studio.APPS, studio.vignette, brain._cartes, k._fichier = g
+    for q, m in (("Un visiteur veut entrer aux urgences avec son chien, je fais quoi ?", "chien guide"), ("Comment régler la tension de la chaîne de ma moto ?", "Moteur éteint"), ("Comment progresser en lutte quand on s'entraîne seul ?", "Sprawls"),
+                 ("Comment trouver un titre accrocheur pour une vidéo TikTok ?", "huit mots"), ("Que faire si ma voiture surchauffe sur la route ?", "bouchon à chaud")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

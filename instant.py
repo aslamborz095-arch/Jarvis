@@ -1314,6 +1314,12 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"comment (?:je peux |puis-je |peux-tu |on peut |peut-on )?(?:creer|faire|avoir|realiser) (?:une |des )?(?:affiches?|flyers?|visuels?) (?:pour|de|avec) .{4,90}", lambda m: "Dites-moi simplement ce que l'affiche doit annoncer, monsieur, je la dessine :\n« Crée une affiche pour mes cours de lutte, le mardi à 18 heures, salle [nom], [téléphone] »\n\nPour qu'elle marche :\n1. Un titre de trois mots, lisible à cinq mètres.\n2. Pour qui : débutants, enfants, adultes.\n3. Jour, heure, lieu exact.\n4. Une seule action : un numéro ou un code QR.\n5. Une promesse vraie : « première séance offerte », si vous la donnez.\n\nVous recevez une image et un PDF prêt à imprimer. « Plus sombre », « titre plus gros » : je corrige."),
     (r"(?=.*\b(?:reclamation|rembours\w*|litige|arnaque\w*|jamais recu|pas recu|defectueux|casse)\b)(?=.*\b(?:vendeur|en ligne|internet|site|boutique|commande|colis|achat)\b)(?=.*\b(?:comment|que faire|quoi faire|faire une)\b)(?!.*\b(?:etsy|mon client|ma boutique|vinted|leboncoin|ecris|redige|suisse)\b).{12,140}", _relu("reclamation")),
     (r"(?=.*\bassurances?\b)(?=.*\b(?:coach\w*|educateur sportif|cours de lutte|professeur de sport)\b)(?!.*\b(?:maladie|chomage)\b).{12,120}", _relu("assurance_coach")),
+    (r"(?:(?:ouvre|lance|affiche|montre|mets)(?:[ -]moi)? )?(?:le |un |mon )?(?:prompteur|teleprompteur)", lambda m: __import__("prompteur").direct()),
+    (r"(?=.*\b(?:chien|chat|animal|animaux)\b)(?=.*\b(?:entrer|rentrer|entre|acces|accepter|refuser|laisser)\b)(?=.*\b(?:urgences?|hopital|visiteur|patient)\b)(?!.*\b(?:roman|scene|mordu|morsure|empoisonn\w*|voiture|suisse)\b).{15,130}", _relu("chien_hopital")),
+    (r"(?=.*\bchaine\b)(?=.*\b(?:moto|§M)\b)(?=.*\b(?:tension|tendre|tendue?|detendue?|regler|reglage)\b).{12,110}", _relu("chaine_moto")),
+    (r"(?=.*\b(?:lutte|lutter)\b)(?=.*\b(?:seul|sans partenaire|sans adversaire|a la maison|chez moi)\b)(?=.*\b(?:progresser|entrainer|entraine|entrainement|travailler|exercices?|seance)\b)(?!.*\b(?:semaines?|programme|page|appli|minutes)\b).{12,120}", _relu("lutte_seul")),
+    (r"(?=.*\b(?:titres?|accroches?)\b)(?=.*\b(?:tiktok|reels?|shorts?|videos?)\b)(?=.*\b(?:comment|trouver|bon|accrocheur)\b)(?!.*\b(?:propose|donne|ecris|idees?|\d+)\b).{12,110}", _relu("titre_video")),
+    (r"(?=.*\b(?:surchauffe\w*|chauffe trop|temperature (?:moteur|dans le rouge|monte))\b)(?=.*\b(?:voiture|moteur|§A|auto)\b)(?!.*\b(?:pc|ordinateur|moto|§M)\b).{12,110}", _relu("surchauffe")),
     (r"(?=.*\b(?:gagner|passer|reussir|faire|rater|avant)\b)(?=.*\b(?:la|ma) pesee\b)(?!.*\b(?:rappel\w*|quand|heure)\b).{10,120}", _relu("poids")),
     (r"(?=.*\b(?:insulte\w*|injurie\w*|m'agresse verbalement|outrage)\b)(?=.*\b(?:visiteur|patient|famille|client|quelqu'un|homme|personne|on m'|m')\b)(?=.*\b(?:reagir|que faire|quoi faire|comment|repondre|gerer)\b)(?!.*\b(?:roman|scene|rapport|ecris|redige)\b).{12,130}", _relu("insulte")),
     (r"(?=.*\b(?:resilier|resiliation|preavis|quitter|donner conge|rendre)\b)(?=.*\b(?:bail|appartement|logement|location)\b)(?!.*\b(?:suisse|geneve|lausanne|valais|vaud|sion|ecris|redige|lettre|bailleur me|proprietaire me)\b).{12,130}", _relu("resilier_bail")),
@@ -1512,6 +1518,8 @@ def _regle(p):
 
 
 def answer(message):
+    if (r := __import__("prompteur").dictee(message)):
+        return r
     if (r := __import__("releve").dictee(message)):
         return r
     if len(message) > 220:

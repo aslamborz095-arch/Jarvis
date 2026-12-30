@@ -29,7 +29,7 @@ const accent = new THREE.Color(STATE_COL.idle);
 const mats = [];   // matériaux simples qui prennent la couleur de l'état
 const add = (m) => (mats.push(m), m);
 // Uniformes partagés : tout le mouvement est calculé par la carte graphique, le processeur ne fait presque rien
-const U = { t: { value: 0 }, amp: { value: 0.1 }, voix: { value: 0 }, vit: { value: 0 }, col: { value: accent }, px: { value: 1 }, onde: { value: 9 }, etat: { value: new THREE.Vector3() }, eclat: { value: 1 }, naiss: { value: 0 } };
+const U = { t: { value: 0 }, amp: { value: 0.1 }, voix: { value: 0 }, vit: { value: 0 }, col: { value: accent }, px: { value: 1 }, onde: { value: 9 }, etat: { value: new THREE.Vector3() }, eclat: { value: 1 }, naiss: { value: 0 }, forme: { value: 0 }, centre: { value: new THREE.Vector4() } };
 const CALME = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 const reactor = new THREE.Group();   // l'orbe
@@ -37,7 +37,7 @@ scene.add(reactor);
 
 // Relief vivant : trois sinus croisés, bien moins cher qu'un vrai bruit et sans répétition visible
 const RELIEF = `
-uniform float t, amp, voix, vit, onde, eclat, naiss; uniform vec3 etat;      // etat : écoute, réflexion, parole (0 à 1, se fondent l'un dans l'autre)
+uniform float t, amp, voix, vit, onde, eclat, naiss, forme; uniform vec4 centre; uniform vec3 etat;      // etat : écoute, réflexion, parole (0 à 1, se fondent l'un dans l'autre)
 // Réflexion : la peau se tord en bandes qui tournent les unes contre les autres
 vec3 tors(vec3 n){
   float a = etat.y * (sin(n.y*3.4 + t*1.25)*1.15 + sin(n.y*7. - t*.8)*.3), c = cos(a), s = sin(a);
@@ -55,9 +55,9 @@ float relief(vec3 n){
 }`;
 
 const FIB = (n, f) => { for (let i = 0; i < n; i++) { const y = 1 - (2 * i + 1) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963; f(i, Math.cos(a) * r, y, Math.sin(a) * r); } };
-const matPoints = (o) => new THREE.ShaderMaterial({ uniforms: { ...U, rayon: { value: o.rayon }, taille: { value: o.taille }, force: { value: o.force }, blanc: { value: o.blanc || 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+const matPoints = (o) => new THREE.ShaderMaterial({ uniforms: { ...U, rayon: { value: o.rayon }, taille: { value: o.taille }, dessin: { value: o.dessin || 0 }, force: { value: o.force }, blanc: { value: o.blanc || 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
   vertexShader: `${RELIEF}
-uniform float rayon, taille, px; attribute float g; varying float l;
+uniform float rayon, taille, px, dessin; attribute float g; attribute vec2 cible; varying float l;
 void main(){
   vec3 n = tors(position); float h = relief(n);
   // Réussite : une partie des points s'envole puis renaît à sa place. Démarrage : l'orbe se forme à partir d'un nuage.
@@ -67,7 +67,13 @@ void main(){
   vec3 f = normalize(normalMatrix * n);
   float bord = 1. - abs(f.z);
   l = (.16 + bord * bord * 1.1 + max(h, 0.) * 2.4) * (f.z < 0. ? .45 : 1.) * (.55 + .45 * sin(g * 40. + t * (1.6 + etat.y * 5.))) * vie * ne;
-  gl_PointSize = taille * px * (1. + g * .9 + max(h, 0.) * 3.) * (10. / -m.z);
+  // Le sujet compris : quatre points sur cinq quittent la sphère et dessinent un symbole, toujours face à nous
+  float gros = 1. + g * .9 + max(h, 0.) * 3., q = smoothstep(g * .4, g * .4 + .6, forme);
+  if (dessin > .5 && g < .8) {
+    vec4 c = viewMatrix * vec4(centre.xyz + vec3(cible * 1.5 + sin(vec2(t * 1.3 + g * 50., t * 1.1 + g * 90.)) * .014, .5 + sin(q * 3.14159) * (g * 2. - .8)) * centre.w, 1.);
+    m = mix(m, c, q); l = mix(l, (.3 + .22 * sin(g * 60. + t * 2.6)) * ne, q); gros = mix(gros, 1.05, q);
+  } else l *= 1. - forme * (dessin > .5 ? .55 : .9);
+  gl_PointSize = taille * px * gros * (10. / -m.z);
   gl_Position = projectionMatrix * m;
 }`,
   fragmentShader: `uniform vec3 col; uniform float force, blanc; varying float l;
@@ -75,10 +81,10 @@ void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; flo
 function nuee(n, o) {
   const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), s = new Float32Array(n);
   FIB(n, (i, x, y, z) => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; s[i] = Math.random(); });
-  g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("g", new THREE.BufferAttribute(s, 1));
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("g", new THREE.BufferAttribute(s, 1)); g.setAttribute("cible", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
   const m = new THREE.Points(g, matPoints(o)); m.frustumCulled = false; reactor.add(m); return m;
 }
-const peau = nuee(LOW ? 5200 : 11000, { rayon: 1.95, taille: 3.1, force: 1.15 });
+const peau = nuee(LOW ? 5200 : 11000, { rayon: 1.95, taille: 3.1, force: 1.15, dessin: 1 });
 const noyau = nuee(LOW ? 900 : 1800, { rayon: 0.82, taille: 3.4, force: 0.95, blanc: 0.35 });
 
 // Filaments : grands arcs fermés qui épousent le même relief que la peau
@@ -95,7 +101,7 @@ const filaments = (() => {
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute("g", new THREE.Float32BufferAttribute(g, 1));
   const m = new THREE.LineSegments(geo, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
     vertexShader: `${RELIEF} attribute float g; varying float l; void main(){ vec3 n = tors(normalize(position)); float h = relief(n); vec3 f = normalize(normalMatrix * n);
-      float train = fract(g - t * .16 - vit * .05); l = naiss * naiss * (.1 + .5 * pow(1. - abs(f.z), 2.) + (.9 + etat.y * .8) * pow(train, 14. - etat.y * 6.)) * (f.z < 0. ? .4 : 1.);
+      float train = fract(g - t * .16 - vit * .05); l = naiss * naiss * (.1 + .5 * pow(1. - abs(f.z), 2.) + (.9 + etat.y * .8) * pow(train, 14. - etat.y * 6.)) * (f.z < 0. ? .4 : 1.) * (1. - forme * .93);
       gl_Position = projectionMatrix * modelViewMatrix * vec4(n * 1.95 * (1. + h), 1.); }`,
     fragmentShader: `uniform vec3 col; varying float l; void main(){ gl_FragColor = vec4(mix(col, vec3(1.), l * .35), l); }` }));
   m.frustumCulled = false; reactor.add(m); return m;
@@ -211,6 +217,48 @@ if (orbe && !CALME) {
 }
 addEventListener("deviceorientation", (e) => { if (e.gamma != null) { px = Math.max(-.5, Math.min(.5, e.gamma / 90)); py = Math.max(-.5, Math.min(.5, (e.beta - 45) / 90)); } });
 
+// ---------- Ce que Jarvis a compris : pendant qu'il réfléchit, ses points dessinent le sujet de la question ----------
+const o = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+const SUJETS = [
+  [/\b(?:incendie|flammes?|extincteurs?|ssiap)\b/, "M12 2.5c.5 4 6 6 6 11.6a6 6 0 0 1-12 0c0-2.600 1.200-4.100 2.500-5.300.200 1.700.800 2.600 1.700 3.100C10 8.500 10.500 5.500 12 2.500Z"],
+  [/\bsuisses?\b|\b(?:lausanne|geneve|sion|fribourg|neuchatel|valais|vaud)\b/, "M9.300 3.500h5.400v5.800h5.800v5.400h-5.800v5.800H9.300v-5.800H3.500V9.300h5.800Z"],
+  [/\b(?:motos?|motard|casque|guidon)\b/, o(4.800, 16.300, 3.700) + o(4.800, 16.300, 2.700) + o(19.200, 16.300, 3.700) + o(19.200, 16.300, 2.700) + "M4.800 16.300 7.800 12.500 2.500 10l6 .3 2.300-2.300h4.400l1.200 2.600-2.200 2.400H8.500M19.200 16.300 15 5.800h-2.600M16 8.300l2.300-.800M9 13v3.800h5.200l1.800-4.300M9 17.800H3.800M10 15h3.500"],
+  [/\b(?:voitures?|garage|vidange|permis|conduire|essence|pneus?)\b/, "M4.500 16H2.500v-3.600l3.200-1.100L8.200 7.500h7l3.600 3.900 2.900.900V16h-2M15.500 16h-7M12 7.500v4M5.700 11.400h13" + o(6.500, 16.200, 2) + o(17.500, 16.200, 2)],
+  [/\b(?:meteo|pluie|pleuvoir|neige|temps (?:fait|fera)|temperature|orage)\b/, "M7 17a4.400 4.400 0 0 1-.400-8.700A5.800 5.800 0 0 1 17.600 8 4.700 4.700 0 0 1 17 17ZM8 19.500l-1 2.300M12.500 19.500l-1 2.300M17 19.500l-1 2.300"],
+  [/\b(?:heures?|minuteur|chrono\w*|reveil|alarme|rappel\w*|retard)\b/, o(12, 12, 9.200) + "M12 6v6.200l4 2.500"],
+  [/\b(?:mails?|e-mails?|courriers?|lettres?|messages?|sms)\b/, "M2.800 5.500h18.400v13H2.800ZM2.800 6l9.200 7.300L21.200 6"],
+  [/\b(?:argent|euros?|budget|prix|salaires?|impots?|factures?|devis|banque|epargne|coute\w*|payer|vendre|ventes?)\b/, "M18.500 6A8 8 0 1 0 18.500 18M2.800 10.200H14.500M2.800 13.800H13.500"],
+  [/\b(?:livres?|romans?|chapitres?|ebook|personnages?|ecrire|scene|histoire)\b/, "M12 6.300C9.500 4.600 6.500 4.300 2.800 4.800v14c3.700-.500 6.700-.100 9.200 1.500 2.500-1.600 5.500-2 9.200-1.500v-14c-3.700-.500-6.700-.200-9.200 1.500ZM12 6.300v14"],
+  [/\b(?:musiques?|chansons?|playlist|spotify|morceau)\b/, "M9 17.500V5.300L19.500 3v12.500M9 8.600l10.500-2.300" + o(6.400, 17.500, 2.600) + o(16.900, 15.500, 2.600)],
+  [/\b(?:videos?|tiktok|youtube|filmer|camera|films?|instagram)\b/, "M2.500 6h13v12h-13ZM15.500 11l6-3.800v9.600l-6-3.800M6 9h3"],
+  [/\b(?:lutte|sport|muscu\w*|musculation|entrainement|seances?|boxe|courir|exercices?|ventre)\b/, "M1.800 10v4M4.600 7.300v9.400M7.500 5.500v13M16.500 5.500v13M19.400 7.300v9.400M22.200 10v4M7.500 12h9"],
+  [/\b(?:malaise|blesse\w*|douleurs?|sante|coeur|medecin|medicaments?|vaccin\w*|soigner|saigne\w*|brulure|fievre|mal au|mal a la)\b/, "M12 20.800C4.800 15.500 2.600 12.200 2.600 8.700A4.900 4.900 0 0 1 12 6.700a4.900 4.900 0 0 1 9.400 2c0 3.500-2.200 6.800-9.400 12.100ZM4 12.500h4l1.700-3.300 2.700 6 1.700-2.700H20"],
+  [/\b(?:securite|surete|agent|patients?|visiteurs?|urgences|agress\w*|hopital|police|vol)\b/, "M12 2.500 20.500 5.800v5.800c0 5.200-3.600 8.500-8.500 10.200-4.900-1.700-8.500-5-8.500-10.200V5.800ZM8 12l2.800 2.900L16.200 9"],
+  [/\b(?:dormir|sommeil|sieste|nuit|fatigue\w*)\b/, "M20.800 14.800A9.200 9.200 0 1 1 9.200 3.200 7.400 7.400 0 0 0 20.800 14.800Z"],
+  [/\b(?:manger|repas|recettes?|cuisin\w*|courses|proteines?|restaurants?|cuire|cuisson)\b/, "M5 2.800v6a2.700 2.700 0 0 0 5.400 0v-6M7.700 2.800v18.400M17.500 21.200V2.800c-2.800 1.700-3.700 4.700-3.700 8.200v2.500h3.700"],
+  [/\b(?:avion|voyages?|vacances|vols|train|trajet|partir)\b/, "M12 2.300c1.100 0 1.700 1.400 1.700 3.200v4l8 4.700v2.200l-8-2.400v4.200l2.500 2v1.500L12 20.500l-4.200 1.200v-1.500l2.500-2V14l-8 2.400v-2.200l8-4.700v-4c0-1.800.600-3.200 1.700-3.200Z"],
+  [/\b(?:maison|appartements?|logements?|loyer|demenag\w*|proprietaire|colocation)\b/, "M2.500 11.800 12 3.800l9.500 8M5.300 9.800v10.700h13.400V9.800M9.700 20.500v-6h4.600v6"],
+  [/\b(?:agenda|calendrier|planning|rendez-vous|conges?|semaine)\b/, "M3.500 5.500h17v15h-17ZM3.500 10h17M8 3v4.500M16 3v4.500M7.500 14h2M14.500 14h2M7.500 17.200h2M14.500 17.200h2"],
+  [/\b(?:telephone|appeler|appelle|smartphone)\b/, "M7 2h10v20H7ZM10.500 19h3M7 5h10M7 16.500h10"],
+  [/\b(?:3d|piece a imprimer|imprimante|cube)\b/, "M12 2.500 20.500 7v10L12 21.500 3.500 17V7ZM3.500 7l8.500 4.500L20.500 7M12 11.500v10"],
+  [/\b(?:cv|candidature|emploi|entretien|document|rapport|contrat|affiche|dessine\w*|page|appli\w*|cree|creer)\b/, "M3.500 20.500l1.200-5L16.300 3.900a1.500 1.500 0 0 1 2.100 0l1.700 1.700a1.500 1.500 0 0 1 0 2.100L8.500 19.300ZM14 6.200l3.800 3.800M4.700 15.500l3.800 3.800"],
+];
+const signe = { jusqu: 0, min: 0, vu: "" };
+function sujet(texte) {
+  if (CALME || FX.perdu || FX.urgence || document.hidden) return false;
+  const q = texte.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), s = SUJETS.find(([r]) => r.test(q)); if (!s) { signe.jusqu = 0; return false; }
+  if (s[1] !== signe.vu) {
+    const c = document.createElement("canvas"), T = 132; c.width = c.height = T; const x = c.getContext("2d", { willReadFrequently: true });
+    x.scale(T / 24, T / 24); x.lineWidth = 0.95; x.lineCap = x.lineJoin = "round"; x.stroke(new Path2D(s[1]));
+    const d = x.getImageData(0, 0, T, T).data, L = []; for (let i = 3; i < d.length; i += 4) if (d[i] > 110) L.push(i >> 2);
+    if (!L.length) return false;
+    const a = peau.geometry.attributes.cible, n = a.count;
+    for (let i = 0; i < n; i++) { const k = L[Math.floor(Math.random() * L.length)]; a.setXY(i, ((k % T + Math.random()) / T) * 2 - 1, 1 - ((Math.floor(k / T) + Math.random()) / T) * 2); }
+    a.needsUpdate = true; signe.vu = s[1];
+  }
+  signe.min = performance.now() + 2300; signe.jusqu = performance.now() + 9000; touched = performance.now(); return true;
+}
+
 // ---------- Animation ----------
 const penche = { x: 0, y: 0 }, boule = new THREE.Group(); reactor.add(boule); boule.add(peau, filaments, noyau);      // seuls les volumes tournent, le cadran reste en face
 const tmpCol = new THREE.Color(), HUMEUR = { idle: [0.1, 0.55], listening: [0.075, 0.9], thinking: [0.17, 2.6], speaking: [0.12, 1.3] };
@@ -246,6 +294,9 @@ function frame(now) {
   voix += (v - voix) * Math.min(1, dt * (FX.voix != null ? 22 : 12));
   // Urgence : l'orbe bat comme un cœur, deux temps, 70 par minute
   const ph = (t * 1.17) % 1, bat = FX.urgence && !CALME ? Math.exp(-Math.pow((ph - .12) * 15, 2)) + .6 * Math.exp(-Math.pow((ph - .34) * 13, 2)) : 0;
+  const montre = now < signe.min || st === "thinking" && now < signe.jusqu; if (FX.urgence || FX.perdu) signe.jusqu = signe.min = 0;
+  U.forme.value = Math.max(0, Math.min(1, U.forme.value + dt * (montre ? 1.25 : -1.5))); U.centre.value.set(reactor.position.x, reactor.position.y, reactor.position.z, reactor.scale.x);
+  const fo = U.forme.value * U.forme.value * (3 - 2 * U.forme.value); coeur.material.opacity = 0.95 * (1 - fo * 0.93); halo.material.opacity = 0.34 * (1 - fo * 0.35);
   U.t.value = t % 1000; U.vit.value = vit; U.amp.value = amp + touche * 0.05 + bat * 0.07; U.voix.value = voix; U.onde.value = choc;
   U.px.value = ratio() * Math.max(0.55, reactor.scale.x) * innerHeight / 900 * (LOW ? 1.25 : 1);
 
@@ -280,4 +331,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, signal, outil, get level() { return level; } };
+window.FX3D = { place, suivre, signal, outil, sujet, get level() { return level; } };
