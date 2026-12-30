@@ -669,23 +669,23 @@ def test_disque():
 
 def test_icone_ollama():
     """24/12 : « ollama app.exe » a pris 3,4 Go en arrière-plan."""
-    import health, brain, psutil
+    import health, brain, psutil, taches
     class P:
         def __init__(s, nom, mo): s.info = {"name": nom, "memory_info": types.SimpleNamespace(rss=mo * 2**20)}; s.pid = 1; s.fini = False
         def terminate(s): s.fini = True
         def wait(s, t): pass
-    garde = (psutil.process_iter, health._windows_of, brain.ollama_ok, brain.start_ollama, health.time.sleep)
+    garde = (taches.liste, psutil.Process, health._windows_of, brain.ollama_ok, brain.start_ollama, health.time.sleep)
     relance = []
     brain.ollama_ok, brain.start_ollama, health.time.sleep = lambda *a: False, lambda *a: relance.append(1), lambda s: None
     try:
         for mo, fen, attendu in ((3358, False, True), (120, False, False), (3358, True, False)):
             ps = [P("ollama.exe", 2000), P("ollama app.exe", mo), P("firefox.exe", 4000)]
-            psutil.process_iter, health._windows_of = lambda a=None: ps, lambda pid: fen
+            taches.liste, psutil.Process, health._windows_of = lambda: [(i, p.info["name"], p.info["memory_info"].rss, 0) for i, p in enumerate(ps)], lambda i: ps[i], lambda pid: fen
             r = health._ollama_app()
             assert bool(r) is attendu and [p.fini for p in ps] == [False, attendu, False]
         assert relance == [1]
     finally:
-        psutil.process_iter, health._windows_of, brain.ollama_ok, brain.start_ollama, health.time.sleep = garde
+        taches.liste, psutil.Process, health._windows_of, brain.ollama_ok, brain.start_ollama, health.time.sleep = garde
 
 
 def test_signature_gemini():
@@ -3478,18 +3478,18 @@ def test_montage_couleur():
 
 
 def test_signature():
-    import signature as k, instant, brain, devices, studio
-    fitz = devices._need("fitz", "pymupdf"); g = k._fichier, brain._cartes, pathlib.Path.home, studio.APPS, studio.vignette; c = []
+    import signature as k, instant, brain, studio
+    from fpdf import FPDF; from pypdf import PdfReader; g = k._fichier, brain._cartes, pathlib.Path.home, studio.APPS, studio.vignette; c = []
     k._fichier, brain._cartes, studio.APPS, studio.vignette = lambda: TMP / "sig.json", lambda n, r: c.append(n), TMP / "sigapp", lambda *a: None
     pathlib.Path.home = classmethod(lambda cls: TMP / "maison")
     try:
-        d = fitz.open(); d.new_page(); p = d.new_page(); p.insert_text((80, 600), "Signature du locataire :"); f = TMP / "Bail essai.pdf"; d.save(f); d.close(); avant = f.read_bytes()
+        d = FPDF(unit="pt", format="A4"); d.set_font("Helvetica", size=12); d.add_page(); d.text(80, 100, "Bail"); d.add_page(); d.text(80, 600, "Signature du bailleur :"); d.text(330, 600, "Signature du locataire :"); f = TMP / "Bail essai.pdf"; d.output(str(f)); avant = f.read_bytes()
         assert "tracez d'abord" in instant.answer(f"Signe le PDF {f}") and c == ["pdf_sign"]
         (TMP / "sig.json").write_text(json.dumps({"signature": json.dumps({"t": [[[100, 200], [300, 100], [500, 250]], [[600, 200]]]})}), encoding="utf-8")
         r = instant.answer(f"Signe le PDF {f}")
         assert "page 2 sur 2, sous le mot" in r and f.read_bytes() == avant, r
-        s = next((TMP / "maison").rglob("*-signe.pdf")); d = fitz.open(s); L = d[1].get_drawings(); d.close()
-        assert L and L[0]["rect"].y0 > 600 and L[0]["rect"].x1 < 595, L
+        s = next((TMP / "maison").rglob("*-signe.pdf")); L = [tuple(map(float, x)) for x in re.findall(r"([\d.]+) ([\d.]+) [ml]\b", PdfReader(s).pages[1].get_contents().get_data().decode("latin-1"))]
+        assert L and all(325 < x < 595 and 100 < y < 242 for x, y in L), L
         assert "bas à droite" in k.pdf_sign(str(f), 1, date=True) and k.pdf_sign(str(f), 9).startswith("Erreur")
     finally:
         k._fichier, brain._cartes, _, studio.APPS, studio.vignette = g; pathlib.Path.home = g[2]
@@ -3497,6 +3497,15 @@ def test_signature():
     for q, m in (("Comment choisir un casque intégral pour débuter ?", "tour de tête"), ("Comment réussir une projection de bras en lutte ?", "biceps"), ("Combien de jours de congés j'ai si je travaille à mi-temps ?", "12,5 jours"), ("Comment enlever une tache de sang sur un uniforme ?", "Gants d'abord"),
                  ("Comment lancer une boutique Etsy de zéro ?", "Trois produits"), ("Que dire à quelqu'un qui vient de perdre un proche aux urgences ?", "Je reste avec vous"), ("Comment réviser le SSIAP 2 en travaillant de nuit ?", "40 questions")):
         assert m in (instant.answer(q) or ""), q
+
+
+def test_taches():
+    import taches, time
+    t = time.time(); L = taches.liste(); d = time.time() - t
+    moi = [x for x in L if x[0] == os.getpid()]
+    assert moi and moi[0][2] > 10 * 2**20 and moi[0][3] > .1 and "python" in moi[0][1].lower(), moi
+    import psutil
+    assert abs(moi[0][2] - psutil.Process().memory_info().rss) < 60 * 2**20 and (os.name != "nt" or d < 1), (moi, d)
 
 
 def test_lenteur():

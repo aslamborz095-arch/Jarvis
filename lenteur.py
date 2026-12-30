@@ -10,26 +10,15 @@ SANS_PERTE = {"Dropbox", "Spotify", "Discord", "Steam", "OneDrive", "WhatsApp", 
 
 def _programmes():
     """nom lisible → [Mo, % processeur, noms de fichiers]"""
-    import psutil
-    P = list(psutil.process_iter(["name", "memory_info"]))
-    for p in P:
-        try:
-            p.cpu_percent(None)
-        except Exception:
-            pass
-    time.sleep(1.2)
-    n, D = psutil.cpu_count() or 1, {}
-    for p in P:
-        try:
-            f = (p.info["name"] or "").lower()
-            if not f or f == "system idle process":
-                continue
-            x = D.setdefault(NOMS.get(f) or AUTRES.get(f) or p.info["name"], [0, 0, set()])
-            x[0] += p.info["memory_info"].rss / 2**20
-            x[1] += p.cpu_percent(None) / n
+    import taches
+    D = {}
+    for nom, rss, cpu in taches.mesure():
+        f = nom.lower()
+        if f:
+            x = D.setdefault(NOMS.get(f) or AUTRES.get(f) or nom, [0, 0, set()])
+            x[0] += rss / 2**20
+            x[1] += cpu
             x[2].add(f)
-        except Exception:
-            pass
     return D
 
 
@@ -60,6 +49,10 @@ def pc_slow():
     if lourds and m.percent >= 70:
         for nom, x in lourds[:3]:
             L.append(f"{k}. Dites « ferme {nom} » : {_go(x[0])} rendus." + ("" if nom in SANS_PERTE else " Enregistrez d'abord ce que vous faites.")); k += 1
+    for nom, x in actifs:
+        if nom in NOMS.values() and x[1] >= 20:
+            L.append(f"{k}. {nom} prend {x[1]:.0f} % du processeur : fermez les vidéos et les onglets qui tournent dedans."); k += 1
+            break
     if sum(n in D for n in ("Firefox", "Chrome", "Edge", "Opera", "Brave")) > 1:
         L.append(f"{k}. Un seul navigateur à la fois : chacun garde ses pages en mémoire."); k += 1
     if jours > 4:
@@ -83,8 +76,8 @@ def close_app(name=""):
         return f"Je ne ferme pas « {name} ». Programmes possibles : {', '.join(sorted(set(NOMS.values())))}."
     nom = NOMS[F[0]]
     F = [f for f, v in NOMS.items() if v == nom]
-    import psutil
-    la = lambda: sum(p.info["memory_info"].rss for p in psutil.process_iter(["name", "memory_info"]) if (p.info["name"] or "").lower() in F and p.info["memory_info"]) / 2**20
+    import taches
+    la = lambda: sum(x[2] for x in taches.liste() if x[1].lower() in F) / 2**20
     avant = la()
     if not avant:
         return f"{nom} n'est pas ouvert."

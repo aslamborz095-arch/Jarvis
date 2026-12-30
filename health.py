@@ -81,10 +81,11 @@ def _ollama_app(limit=600):
     if os.getenv("JARVIS_OLLAMA_APP") == "1":
         return None
     import psutil
-    for p in psutil.process_iter(["name", "memory_info"]):
-        mem = p.info.get("memory_info")
-        if (p.info.get("name") or "").lower() != "ollama app.exe" or not mem or mem.rss < limit * 2**20:
+    import types, taches
+    for pid, nom, rss, _ in taches.liste():
+        if nom.lower() != "ollama app.exe" or rss < limit * 2**20:
             continue
+        p, mem = psutil.Process(pid), types.SimpleNamespace(rss=rss)
         if _windows_of(p.pid):
             return None
         p.terminate()

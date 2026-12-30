@@ -394,27 +394,15 @@ def top(request: Request, cpu: int = 0, threads: int = 0, x_jarvis_token: str = 
         rows = sorted(((round((b[i] - a.get(i, 0)) / 2.0 * 100, 1), names.get(i, f"natif {i}"), where.get(i, "")) for i in b), reverse=True)
         return [{"cpu_pct_coeur": c, "fil": n, "ou": w} for c, n, w in rows[:10] if c > 0.2]
     if cpu:
-        import time
-        procs = list(psutil.process_iter(["name"]))
-        for p in procs:
-            try:
-                p.cpu_percent(None)
-            except Exception:
-                pass
-        time.sleep(1.5)
+        import taches
         agg = {}
-        for p in procs:
-            try:
-                agg[p.info["name"]] = agg.get(p.info["name"], 0) + p.cpu_percent(None) / psutil.cpu_count()
-            except Exception:
-                pass
+        for n, _, c in taches.mesure(1.5):
+            agg[n] = agg.get(n, 0) + c
         return [{"name": n, "cpu": round(v, 1)} for n, v in sorted(agg.items(), key=lambda x: -x[1])[:12]]
+    import taches
     agg = {}
-    for p in psutil.process_iter(["name", "memory_info"]):
-        try:
-            n = p.info["name"]; agg[n] = agg.get(n, 0) + p.info["memory_info"].rss
-        except Exception:
-            pass
+    for _, n, rss, _ in taches.liste():
+        agg[n] = agg.get(n, 0) + rss
     return [{"name": n, "mo": round(v / 2**20)} for n, v in sorted(agg.items(), key=lambda x: -x[1])[:12]]
 
 

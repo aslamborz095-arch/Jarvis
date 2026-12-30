@@ -43,32 +43,44 @@ def signature_page():
     return f"Suivi créé : {p}"
 
 
-def _place(doc, page):
-    """→ (page, rectangle) : sous le dernier « signature » du document, sinon en bas à droite de la dernière page."""
-    import fitz
-    n = doc.page_count
-    P = [page - 1] if page else range(n - 1, -1, -1)
-    for i in P:
-        g, L = doc[i], []
-        for mot in ("signature", "signé", "lu et approuvé", "bon pour accord"):
-            L += g.search_for(mot)
+def _place(R, page):
+    """→ (numéro de page, x, y du coin haut gauche en points PDF, trouvé) : sous le dernier « signature », sinon en bas à droite de la dernière page."""
+    from toolbox import plain
+    n = len(R.pages)
+    for i in ([page - 1] if page else range(n - 1, -1, -1)):
+        g, L = R.pages[i], []
+
+        ou = []      # où commence chaque morceau de texte : la position donnée avec le texte arrive parfois trop tard ou trop tôt
+
+        def avant(op, args, cm, tm):
+            if op in (b"Tj", b"TJ", b"'", b'"'):
+                ou.append((tm[4] * cm[0] + tm[5] * cm[2] + cm[4], tm[4] * cm[1] + tm[5] * cm[3] + cm[5]))
+
+        def vu(texte, cm, tm, police, taille):
+            if (texte or "").strip():
+                if ou and re.search(r"\bsign(?:ature|e)\b|lu et approuve|bon pour accord", plain(texte)):
+                    L.append(ou[0])
+                ou.clear()
+        try:
+            g.extract_text(visitor_operand_before=avant, visitor_text=vu)
+        except Exception as e:
+            print(f"[signature] texte illisible : {type(e).__name__}", flush=True)
+        b = g.mediabox
+        L = [p for p in L if b.left <= p[0] <= b.right and b.bottom <= p[1] <= b.top]
         if L:
-            r = max(L, key=lambda r: (round(r.y0), r.x0))
-            w, h = 170, 68
-            x = min(r.x0, g.rect.width - w - 24)
-            y = r.y1 + 4
-            if y + h > g.rect.height - 12:      # pas de place dessous : à droite du mot, ou au-dessus
-                x, y = (r.x1 + 8, r.y0 - h / 2) if r.x1 + 8 + w < g.rect.width - 12 else (x, r.y0 - h - 4)
-            return i, fitz.Rect(x, y, x + w, y + h), True
+            x, y = min(L, key=lambda p: (round(p[1]), -p[0]))      # le plus bas, puis le plus à droite
+            x = max(float(b.left) + 20, min(x, float(b.right) - 190))
+            return i, x, (y - 8 if y - 80 > float(b.bottom) else y + 86), True
     i = page - 1 if page else n - 1
-    g = doc[i].rect
-    return i, fitz.Rect(g.width - 214, g.height - 128, g.width - 44, g.height - 60), False
+    b = R.pages[i].mediabox
+    return i, float(b.right) - 214, float(b.bottom) + 128, False
 
 
 def pdf_sign(path="", page=0, mention="", date=False):
     """Pose la signature de l'utilisateur sur une copie du PDF."""
-    import devices, tools
-    fitz = devices._need("fitz", "pymupdf")
+    import tools
+    from pypdf import PageObject, PdfReader, PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
     nom = str(path or "").strip().strip("«»\"' ")
     if re.search(r"(?i)\.docx?$", nom):
         return "Erreur : c'est un fichier Word. Dites d'abord « convertis-le en PDF », puis « signe-le »."
@@ -84,42 +96,44 @@ def pdf_sign(path="", page=0, mention="", date=False):
         return f"Erreur : je ne trouve pas le PDF « {nom} »."
     T = traits()
     if not T:
-        r = signature_page()
-        return r + "\nRésultat : tracez d'abord votre signature sur cette page, enregistrez, puis redemandez."
-    doc = fitz.open(p)
+        return signature_page() + "\nRésultat : tracez d'abord votre signature sur cette page, enregistrez, puis redemandez."
     try:
-        if doc.needs_pass:
+        R = PdfReader(p)
+        if R.is_encrypted:
             return f"Erreur : « {p.name} » est protégé par un mot de passe."
-        page = int(page or 0)
-        if page < 0 or page > doc.page_count:
-            return f"Erreur : « {p.name} » a {doc.page_count} page{'s' if doc.page_count > 1 else ''}."
-        i, r, trouve = _place(doc, page)
-        X, Y = [x for t in T for x, _ in t], [y for t in T for _, y in t]
-        k = min(r.width / max(1, max(X) - min(X)), r.height / max(1, max(Y) - min(Y)), .45)
-        g = doc[i]
+        n, page = len(R.pages), int(page or 0)
+    except Exception as e:
+        return f"Erreur : « {p.name} » est illisible ({type(e).__name__})."
+    if page < 0 or page > n:
+        return f"Erreur : « {p.name} » a {n} page{'s' if n > 1 else ''}."
+    w = PdfWriter(clone_from=R)
+    for g in w.pages:
         if g.rotation:
-            g.remove_rotation()
-        f = g.new_shape()
-        for t in T:
-            q = [fitz.Point(r.x0 + (x - min(X)) * k, r.y0 + (y - min(Y)) * k) for x, y in t]
-            if len(q) == 1:
-                f.draw_circle(q[0], .6)
-            else:
-                f.draw_polyline(q)
-        f.finish(color=(.07, .14, .25), width=1.3, lineCap=1, lineJoin=1, closePath=False)
-        f.commit()
-        txt = " ".join(x for x in (str(mention or "").strip()[:60], f"Le {datetime.date.today():%d/%m/%Y}" if date else "") if x)
-        if txt:
-            g.insert_text(fitz.Point(r.x0, min(g.rect.height - 8, r.y0 + (max(Y) - min(Y)) * k + 13)), txt, fontsize=9.5, color=(.07, .14, .25))
-        d = pathlib.Path.home() / "Documents" / "Jarvis" / "PDF"
-        d.mkdir(parents=True, exist_ok=True)
-        out = d / f"{p.stem[:80]}-signe.pdf"
-        if out.exists():
-            out = out.with_name(f"{out.stem}-{datetime.datetime.now():%H%M%S}.pdf")
-        n = doc.page_count
-        doc.save(out, garbage=3, deflate=True)
-    finally:
-        doc.close()
+            g.transfer_rotation_to_content()
+    i, x0, y0, trouve = _place(w, page)
+    X, Y = [x for t in T for x, _ in t], [y for t in T for _, y in t]
+    k = min(170 / max(1, max(X) - min(X)), 60 / max(1, max(Y) - min(Y)), .45)
+    F = lambda x, y: f"{x0 + (x - min(X)) * k:.2f} {y0 - (y - min(Y)) * k:.2f}"
+    c = ["q 0.07 0.14 0.25 RG 0.07 0.14 0.25 rg 1.3 w 1 J 1 j"]
+    for t in T:
+        c.append(F(*t[0]) + " m " + " ".join(F(*q) + " l" for q in (t[1:] or [(t[0][0] + .5, t[0][1])])) + " S")
+    txt = " ".join(x for x in (str(mention or "").strip()[:60], f"Le {datetime.date.today():%d/%m/%Y}" if date else "") if x)
+    if txt:
+        s = txt.encode("cp1252", "replace").decode("latin-1").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+        c.append(f"BT /FJ 9.5 Tf {x0:.2f} {y0 - (max(Y) - min(Y)) * k - 13:.2f} Td ({s}) Tj ET")
+    g = w.pages[i]
+    o = PageObject.create_blank_page(width=float(g.mediabox.right), height=float(g.mediabox.top))
+    f = DecodedStreamObject()
+    f.set_data("\n".join(c + ["Q"]).encode("latin-1"))
+    o[NameObject("/Contents")] = f
+    o[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/FJ"): DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"), NameObject("/BaseFont"): NameObject("/Helvetica"), NameObject("/Encoding"): NameObject("/WinAnsiEncoding")})})})
+    g.merge_page(o)
+    d = pathlib.Path.home() / "Documents" / "Jarvis" / "PDF"
+    d.mkdir(parents=True, exist_ok=True)
+    out = d / f"{p.stem[:80]}-signe.pdf"
+    if out.exists():
+        out = out.with_name(f"{out.stem}-{datetime.datetime.now():%H%M%S}.pdf")
+    w.write(out)
     ou = "sous le mot « signature »" if trouve else "en bas à droite, aucun emplacement prévu trouvé"
     return f"Document créé : {out}\nRésultat : page {i + 1} sur {n}, {ou}. L'original est intact. Relisez la copie avant de l'envoyer."
 
