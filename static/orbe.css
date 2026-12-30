@@ -1,0 +1,8 @@
+/* L'orbe réduit des pages annexes : il grandit jusqu'à l'accueil quand on revient, et rétrécit quand on part */
+.mini{display:inline-block;vertical-align:middle;flex:none;position:relative;width:34px;height:34px;margin-right:12px;border-radius:50%;view-transition-name:orbe;background:radial-gradient(circle,#e9fbff 0 7%,#6fdcff 15%,rgba(111,220,255,.42) 34%,rgba(50,140,180,.16) 60%,transparent 70%);animation:mini 4.2s ease-in-out infinite}
+.mini::before,.mini::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid transparent}
+.mini::before{border-top-color:#8fe4ff;border-left-color:rgba(143,228,255,.4);animation:mini-t 5s linear infinite}.mini::after{inset:4px;border-bottom-color:rgba(143,228,255,.7);animation:mini-t 7s linear infinite reverse}
+a:hover>.mini{filter:brightness(1.35)}@keyframes mini-t{to{transform:rotate(360deg)}}@keyframes mini{50%{opacity:.78}}
+::view-transition-group(orbe){animation-duration:.55s;animation-timing-function:cubic-bezier(.3,.85,.2,1)}
+::view-transition-old(orbe),::view-transition-new(orbe){height:100%;width:100%;animation-duration:.4s}
+@media(prefers-reduced-motion:reduce){.mini,.mini::before,.mini::after{animation:none}.mini{view-transition-name:none}}

@@ -334,3 +334,7 @@ body.repos #veille{opacity:1;visibility:visible;transform:none;transition:opacit
 body{--ciel:#2b3f9c}body[data-ciel=aube]{--ciel:#f08a5a}body[data-ciel=jour]{--ciel:#2f9fd4}body[data-ciel=soir]{--ciel:#b45bc0}
 .vignette::after{content:"";position:absolute;inset:0;background:radial-gradient(90% 46% at 50% 108%,color-mix(in srgb,var(--ciel) 38%,transparent),transparent 72%);opacity:.55;transition:opacity 1.6s}
 body.repos .vignette::after{opacity:1}body.thinking .vignette::after,body.speaking .vignette::after{opacity:.25}
+
+/* ---------- Passage d'une page à l'autre : l'orbe voyage ---------- */
+html.passage #reactor{view-transition-name:orbe;background:radial-gradient(circle,#e9fbff 0 3%,#6fdcff 9%,rgba(111,220,255,.4) 26%,rgba(50,140,180,.16) 56%,rgba(111,220,255,.5) 69%,transparent 70.5%)}
+::view-transition-group(orbe){animation-duration:.55s;animation-timing-function:cubic-bezier(.3,.85,.2,1)}::view-transition-old(orbe),::view-transition-new(orbe){height:100%;width:100%;animation-duration:.4s}

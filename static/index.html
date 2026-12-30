@@ -10,6 +10,11 @@
 <title>J.A.R.V.I.S.</title>
 <link rel="stylesheet" href="/static/hud.css">
 <script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.js","three/addons/":"/static/vendor/three/addons/"}}</script>
+<link rel="expect" href="#reactor" blocking="render">
+<script>
+// Vers une autre page, l'orbe rétrécit jusqu'au coin ; au retour il reprend sa place. Il est dessiné dans une toile plein écran : le bouton en porte l'image, le temps du passage. Ici et pas dans hud.js : l'arrivée est annoncée avant lui
+if (!matchMedia("(prefers-reduced-motion:reduce)").matches) for (const n of ["pageswap", "pagereveal"]) addEventListener(n, (e) => { if (!e.viewTransition) return; const h = document.documentElement; h.classList.add("passage"); const fin = () => h.classList.remove("passage"); e.viewTransition.finished.then(fin, fin); });
+</script>
 </head>
 <body class="booting">
 <canvas id="bg"></canvas>

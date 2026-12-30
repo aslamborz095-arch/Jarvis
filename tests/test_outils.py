@@ -3208,6 +3208,24 @@ def test_oral():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_paie():
+    import paie as k, instant, studio, brain, pathlib
+    g = studio.APPS, studio.vignette, brain._cartes, k._cours; vus = []
+    studio.APPS, studio.vignette, brain._cartes, k._cours = TMP / "paie", lambda *a: None, lambda n, r: vus.append(r), lambda: 1.07
+    lu = lambda: (TMP / "paie" / k.NOM).read_text(encoding="utf-8")
+    try:
+        r = instant.answer("Simule mon salaire de 5 200 francs en Valais"); assert r and '"brut": 5200' in lu() and '"canton": "Valais"' in lu(), r
+        r = instant.answer("Combien me restera-t-il pour vivre avec 5000 francs brut à Lausanne ?"); assert r and '"canton": "Vaud"' in lu(), r
+        k.swiss_budget(65000); assert '"brut": 5400' in lu()
+        n = len(vus); instant.answer("Simule un entretien d'embauche en Suisse"); assert len(vus) == n + 1 and "Entretien" in vus[-1]
+        assert all((pathlib.Path(studio.__file__).parent / "static" / f).read_text(encoding="utf-8").count('class="mini"') == 1 for f in ("creations.html", "missions.html", "tableau.html", "micro.html"))
+    finally:
+        studio.APPS, studio.vignette, brain._cartes, k._cours = g
+    for q, m in (("Comment réagir face à une morsure de patient ?", "4 heures"), ("Que faire si mon téléphone tombe dans l'eau ?", "pas de riz"), ("Comment lire une fiche de paie suisse ?", "5,3 %"), ("Comment ouvrir un compte bancaire en Suisse ?", "3916"), ("Quels sont les signes d'un surentraînement ?", "Pouls du matin"),
+                 ("Comment faire un nœud solide pour attacher ma moto sur une remorque ?", "cliquet"), ("Combien de litres d'eau boire quand je travaille la nuit ?", "1,5 litre"), ("Comment organiser mes journées avec le travail de nuit et le sport ?", "chambre noire")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
