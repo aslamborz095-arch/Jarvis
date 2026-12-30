@@ -8,7 +8,19 @@
     [/pluie|averse|bruine/, '<path d="M7 14a4 4 0 0 1 .3-8 5.5 5.5 0 0 1 10.5 1.200A3.5 3.5 0 0 1 17.5 14z"/><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3"/>'], [/brouillard/, '<path d="M4 8h16M6 12h12M4 16h16"/>'],
     [/couvert/, NUAGE], [/partiel|plut[oô]t/, '<circle cx="8" cy="8" r="3.2"/><path d="M8 1.800v1.400M1.8 8h1.400M3.6 3.600l1 1M12.4 3.600l-1 1"/><path d="M9 19.500a3.5 3.5 0 0 1 .3-7 4.8 4.8 0 0 1 9 1 3 3 0 0 1-.3 6z"/>'],
     [/./, '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.600L7 7M17 17l1.4 1.400M18.4 5.600L17 7M7 17l-1.4 1.4"/>']];
-  const ciel = (t) => svg(CIEL.find(([r]) => r.test(t.toLowerCase()))[1]);
+  const GENRES = ["orage", "neige", "pluie", "brume", "nuage", "eclaircie", "soleil"];      // même ordre que CIEL : chaque ciel bouge à sa façon (hud.css)
+  const ciel = (t) => { const i = CIEL.findIndex(([r]) => r.test(t.toLowerCase())), s = svg(CIEL[i][1]); s.classList.add("ciel", "c-" + GENRES[i]); return s; };
+  // Colonne de nombres de même nature : une barre discrète derrière chaque valeur, pour comparer d'un regard
+  function barres(t) {
+    const L = [...t.rows].slice(1).filter((r) => !/^\s*(total|moyenne|somme)/i.test(r.cells[0]?.textContent || "")); if (L.length < 3) return;
+    for (let k = 1; k < t.rows[0].cells.length; k++) {
+      if (/ann[ée]e|date|heure|jour|n°|num[ée]ro|rang|âge|taux/i.test(t.rows[0].cells[k].textContent)) continue;
+      const v = L.map((r) => { const m = (r.cells[k]?.textContent || "").trim().match(/^(?:environ |≈ ?)?(\d[\d \u00a0\u202f'’]*(?:[.,]\d+)?) ?([^\d]{0,14})$/); return m && [parseFloat(m[1].replace(/[ \u00a0\u202f'’]/g, "").replace(",", ".")), m[2].trim()]; });
+      if (v.some((x) => !x || x[1] !== v[0][1])) continue;
+      const max = Math.max(...v.map((x) => x[0])), min = Math.min(...v.map((x) => x[0])); if (!(max > 0) || max === min) continue;
+      L.forEach((r, i) => { r.cells[k].classList.add("barre-v"); r.cells[k].style.setProperty("--v", (v[i][0] / max).toFixed(3)); });
+    }
+  }
   const GENRE = { appli: ["Appli", '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6M12 9v6"/>'], site: ["Page web", '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18M6 6.800h.01M8.5 6.800h.01"/>'],
     image: ["Image", '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5 5 4.5"/><circle cx="15.5" cy="9" r="1.2"/>'], video: ["Vidéo", '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M10.5 9.500v5l4-2.500z"/>'],
     audio: ["Audio", '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/>'], "3d": ["Objet 3D", '<path d="M12 3l7.8 4.500v9L12 21l-7.8-4.500v-9z"/><path d="M4.2 7.500L12 12l7.8-4.500M12 12v9"/>'], document: ["Document", '<path d="M6.5 3h7.500l4 4v14h-11.500zM14 3v4h4M9.5 12h5M9.5 16h5"/>'] };
@@ -105,7 +117,7 @@
       if (/^\s*\|/.test(corps[i])) {
         const t = el("table"), ligne = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((x) => x.trim());
         for (let n = 0; i < corps.length && /^\s*\|/.test(corps[i]); i++) { if (/^[\s|:-]+$/.test(corps[i])) continue; const tr = el("tr"); tr.style.setProperty("--i", Math.min(n, 12)); ligne(corps[i]).forEach((x) => { const c = riche(el(n ? "td" : "th"), x); if (n && /^(libre|pris)$/.test(x)) c.className = x; tr.append(c); }); t.append(tr); n++; }
-        k.append(t); continue;
+        barres(t); k.append(t); continue;
       }
       const court = (l) => !PUCE.test(l) && l.length < 170 && !/^\s*\|/.test(l) && corps.length > 3;
       if (PUCE.test(corps[i]) || (court(corps[i]) && i + 1 < corps.length && court(corps[i + 1]))) {

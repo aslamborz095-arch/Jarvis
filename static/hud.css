@@ -338,3 +338,13 @@ body.repos .vignette::after{opacity:1}body.thinking .vignette::after,body.speaki
 /* ---------- Passage d'une page à l'autre : l'orbe voyage ---------- */
 html.passage #reactor{view-transition-name:orbe;background:radial-gradient(circle,#e9fbff 0 3%,#6fdcff 9%,rgba(111,220,255,.4) 26%,rgba(50,140,180,.16) 56%,rgba(111,220,255,.5) 69%,transparent 70.5%)}
 ::view-transition-group(orbe){animation-duration:.55s;animation-timing-function:cubic-bezier(.3,.85,.2,1)}::view-transition-old(orbe),::view-transition-new(orbe){height:100%;width:100%;animation-duration:.4s}
+
+/* ---------- Le ciel bouge : pluie qui tombe, soleil qui tourne, nuage qui passe ---------- */
+.ciel{overflow:visible}.ciel path,.ciel circle{transform-box:view-box}
+.c-soleil path,.c-neige path{transform-origin:12px 12px;animation:c-tourne 24s linear infinite}.c-soleil circle{transform-origin:12px 12px;animation:c-souffle 4s ease-in-out infinite}
+.c-eclaircie path:nth-of-type(1){transform-origin:8px 8px;animation:c-tourne 24s linear infinite}.c-eclaircie path:nth-of-type(2),.c-nuage path{animation:c-passe 7s ease-in-out infinite alternate}
+.c-pluie path:nth-of-type(2){stroke-dasharray:3.2 40;animation:c-goutte 1.1s linear infinite}.c-orage path:nth-of-type(2){animation:c-eclair 3.4s steps(1) infinite}.c-brume path{stroke-dasharray:9 2.5;animation:c-brume 9s linear infinite}
+@keyframes c-tourne{to{transform:rotate(360deg)}}@keyframes c-souffle{50%{transform:scale(1.1)}}@keyframes c-passe{from{transform:translateX(-1.1px)}to{transform:translateX(1.3px)}}@keyframes c-goutte{0%{transform:translate(.7px,-2px);opacity:0}30%,70%{opacity:1}100%{transform:translate(-.7px,2.2px);opacity:0}}@keyframes c-eclair{0%,100%{opacity:1}62%{opacity:.15}66%{opacity:1}70%{opacity:.15}74%{opacity:1}}@keyframes c-brume{to{stroke-dashoffset:-23}}
+/* ---------- Nombres comparables : une barre derrière la valeur ---------- */
+#s-corps td.barre-v{position:relative;padding-left:9px;isolation:isolate}
+td.barre-v::before{content:"";position:absolute;z-index:-1;left:0;top:5px;bottom:5px;width:calc((100% - 14px)*var(--v));border-radius:4px;background:linear-gradient(90deg,rgba(111,220,255,.24),rgba(111,220,255,.09));transform-origin:0 50%;animation:barre-v .8s calc(var(--i,0)*45ms + .25s) cubic-bezier(.2,.8,.2,1) both}@keyframes barre-v{from{transform:scaleX(0)}}

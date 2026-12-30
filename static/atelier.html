@@ -31,9 +31,9 @@ form{display:flex;gap:8px}input{flex:1;min-width:0;min-height:44px;padding:0 12p
 #msg{min-height:20px;margin:0;color:var(--mute);font-size:15px}
 .pt{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px;border:2px solid #4dffb5;border-radius:50%;box-shadow:0 0 14px #4dffb5;pointer-events:none}
 @media(max-width:620px){form{flex-wrap:wrap}input{flex:1 0 100%}form button{flex:1}#aide{bottom:205px}h1{font-size:20px}header{gap:6px}header button,header a.b{padding:0 10px}#cam{width:118px;font-size:13px}}
-</style></head><body>
+</style><link rel="stylesheet" href="/static/orbe.css"></head><body>
 <canvas id="v" aria-label="Objet en trois dimensions"></canvas>
-<header><h1>Atelier 3D</h1><button id="mains">Mains</button><button id="taille1">Recentrer</button><a class="b" href="/">Retour</a></header>
+<header><h1>Atelier 3D</h1><button id="mains">Mains</button><button id="taille1">Recentrer</button><a class="b" href="/"><i class="mini" style="width:22px;height:22px;margin-right:8px"></i>Retour</a></header>
 <div id="info"><div id="nom"></div><div id="dim"></div><div id="sub"></div></div>
 <div id="cam" hidden><canvas width="224" height="168"></canvas><p id="etat"></p></div>
 <div id="aide" hidden>Pincer d'une main : tourner<br>Pincer des deux mains : agrandir, déplacer<br>Balayer : objet suivant<br>Poing tenu : recentrer</div>

@@ -3226,6 +3226,21 @@ def test_paie():
         assert m in (instant.answer(q) or ""), q
 
 
+def test_feu():
+    import feu as k, instant, studio, brain
+    g = studio.APPS, studio.vignette, brain._cartes; vus = []
+    studio.APPS, studio.vignette, brain._cartes = TMP / "feu", lambda *a: None, lambda n, r: vus.append(r)
+    try:
+        assert all(set(c[3]) == set(k.MOYENS) and any(e[0] in ("ok", "fin") for e in c[3].values()) for c in k.CAS)
+        assert "cinq feux" in instant.answer("Lance l'exercice incendie") and "cinq feux" in instant.answer("Entraîne-moi à éteindre un feu électrique") and 'c[0]==="armoire"' in (TMP / "feu" / k.NOM).read_text(encoding="utf-8")
+        n = len(vus); r = instant.answer("Quel extincteur utiliser sur un feu électrique ?"); assert len(vus) == n and "| Électrique | CO2" in r, r
+    finally:
+        studio.APPS, studio.vignette, brain._cartes = g
+    for q, m in (("Comment fouiller un sac à l'entrée de l'hôpital ?", "L613-2"), ("Comment rouler à moto sous la pluie ?", "bandes blanches"), ("Comment choisir une chambre en colocation à Lausanne ?", "Sous-locataire"), ("Comment améliorer mon cardio pour la lutte ?", "30 secondes à fond"), ("Que faire si un enfant est perdu à l'hôpital ?", "tenez les sorties"),
+                 ("Comment rédiger un compte rendu de ronde ?", "Modèle"), ("Comment choisir une mutuelle ?", "150 à 200"), ("Comment faire une belle photo pour vendre ma voiture ?", "trois quarts avant")):
+        assert m in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
