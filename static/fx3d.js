@@ -29,7 +29,7 @@ const accent = new THREE.Color(STATE_COL.idle);
 const mats = [];   // matériaux simples qui prennent la couleur de l'état
 const add = (m) => (mats.push(m), m);
 // Uniformes partagés : tout le mouvement est calculé par la carte graphique, le processeur ne fait presque rien
-const U = { t: { value: 0 }, amp: { value: 0.1 }, voix: { value: 0 }, vit: { value: 0 }, col: { value: accent }, px: { value: 1 }, onde: { value: 9 }, etat: { value: new THREE.Vector3() }, eclat: { value: 1 }, naiss: { value: 0 }, forme: { value: 0 }, avant: { value: new THREE.Color(STATE_COL.idle) }, neuf: { value: new THREE.Color(STATE_COL.idle) }, vire: { value: 9 }, bug: { value: 0 }, centre: { value: new THREE.Vector4() } };
+const U = { t: { value: 0 }, amp: { value: 0.1 }, voix: { value: 0 }, vit: { value: 0 }, col: { value: accent }, px: { value: 1 }, onde: { value: 9 }, etat: { value: new THREE.Vector3() }, eclat: { value: 1 }, naiss: { value: 0 }, forme: { value: 0 }, avant: { value: new THREE.Color(STATE_COL.idle) }, neuf: { value: new THREE.Color(STATE_COL.idle) }, vire: { value: 9 }, bug: { value: 0 }, glisse: { value: 1 }, centre: { value: new THREE.Vector4() } };
 const CALME = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 const reactor = new THREE.Group();   // l'orbe
@@ -61,7 +61,7 @@ float relief(vec3 n){
 const FIB = (n, f) => { for (let i = 0; i < n; i++) { const y = 1 - (2 * i + 1) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963; f(i, Math.cos(a) * r, y, Math.sin(a) * r); } };
 const matPoints = (o) => new THREE.ShaderMaterial({ uniforms: { ...U, rayon: { value: o.rayon }, taille: { value: o.taille }, dessin: { value: o.dessin || 0 }, force: { value: o.force }, blanc: { value: o.blanc || 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
   vertexShader: `${RELIEF}
-uniform float rayon, taille, px, dessin; attribute float g; attribute vec2 cible; varying float l; varying vec4 te;
+uniform float rayon, taille, px, dessin; attribute float g; attribute vec2 cible, ancien; uniform float glisse; varying float l; varying vec4 te;
 void main(){
   vec3 n = tors(position); float h = relief(n); te = teint(normalize(position));
   // Réussite : une partie des points s'envole puis renaît à sa place. Démarrage : l'orbe se forme à partir d'un nuage.
@@ -74,7 +74,7 @@ void main(){
   // Le sujet compris : quatre points sur cinq quittent la sphère et dessinent un symbole, toujours face à nous
   float gros = 1. + g * .9 + max(h, 0.) * 3., q = smoothstep(g * .4, g * .4 + .6, forme);
   if (dessin > .5 && g < .8) {
-    vec4 c = viewMatrix * vec4(centre.xyz + vec3(cible * 1.5 + sin(vec2(t * 1.3 + g * 50., t * 1.1 + g * 90.)) * .014, .5 + sin(q * 3.14159) * (g * 2. - .8)) * centre.w, 1.);
+    vec4 c = viewMatrix * vec4(centre.xyz + vec3(mix(ancien, cible, smoothstep(g * .3, .7 + g * .3, glisse)) * 1.5 + sin(vec2(t * 1.3 + g * 50., t * 1.1 + g * 90.)) * .014, .5 + sin(q * 3.14159) * (g * 2. - .8)) * centre.w, 1.);
     m = mix(m, c, q); l = mix(l, (.4 + .24 * sin(g * 60. + t * 2.6)) * ne, q); gros = mix(gros, 1.05, q);
   } else l *= 1. - forme * (dessin > .5 ? .55 : .9);
   if (bug > .01) { vec2 z = brouille(m.y - centre.y); m.x += z.x * centre.w; te.rgb = mix(te.rgb, vec3(.35, .85, 1.), z.y * .8); }
@@ -86,7 +86,7 @@ void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; flo
 function nuee(n, o) {
   const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), s = new Float32Array(n);
   FIB(n, (i, x, y, z) => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; s[i] = Math.random(); });
-  g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("g", new THREE.BufferAttribute(s, 1)); g.setAttribute("cible", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("g", new THREE.BufferAttribute(s, 1)); g.setAttribute("cible", new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute("ancien", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
   const m = new THREE.Points(g, matPoints(o)); m.frustumCulled = false; reactor.add(m); return m;
 }
 const peau = nuee(LOW ? 5200 : 11000, { rayon: 1.95, taille: 3.1, force: 1.15, dessin: 1 });
@@ -360,7 +360,7 @@ function vise2(dessine, T, ech) {
   const c = document.createElement("canvas"); c.width = c.height = T; const x = c.getContext("2d", { willReadFrequently: true }); dessine(x, T);
   const d = x.getImageData(0, 0, T, T).data, L = []; for (let i = 3; i < d.length; i += 4) if (d[i] > 110) L.push(i >> 2);
   if (!L.length) return false;
-  const a = peau.geometry.attributes.cible;
+  const a = peau.geometry.attributes.cible, v = peau.geometry.attributes.ancien; if (U.forme.value > 0.3) { v.array.set(a.array); U.glisse.value = 0; } else U.glisse.value = 1; v.needsUpdate = true;      // déjà un dessin : les points passent de l'un à l'autre
   for (let i = 0; i < a.count; i++) { const k = L[Math.floor(Math.random() * L.length)]; a.setXY(i, (((k % T + Math.random()) / T) * 2 - 1) * ech, (1 - ((Math.floor(k / T) + Math.random()) / T) * 2) * ech); }
   return a.needsUpdate = true;
 }
@@ -434,6 +434,7 @@ function frame(now) {
   // Urgence : l'orbe bat comme un cœur, deux temps, 70 par minute
   const ph = (t * 1.17) % 1, bat = FX.urgence && !CALME ? Math.exp(-Math.pow((ph - .12) * 15, 2)) + .6 * Math.exp(-Math.pow((ph - .34) * 13, 2)) : 0;
   const montre = now < signe.min || st === "thinking" && now < signe.jusqu; if (FX.urgence || FX.perdu) signe.jusqu = signe.min = 0;
+  if (U.glisse.value < 1) U.glisse.value = Math.min(1, U.glisse.value + dt * 3.2);
   U.forme.value = Math.max(0, Math.min(1, U.forme.value + dt * (montre ? 1.25 : -1.5))); U.centre.value.set(reactor.position.x, reactor.position.y, reactor.position.z, reactor.scale.x);
   const fo = U.forme.value * U.forme.value * (3 - 2 * U.forme.value); coeur.material.opacity = 0.95 * (1 - fo * 0.93); halo.material.opacity = 0.34 * (1 - fo * 0.35);
   regarde(now, dt, st, fo);

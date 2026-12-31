@@ -330,6 +330,9 @@ def timers():
                 continue
             if f > now:
                 L.append({"nom": x["text"][12:].removesuffix(" terminé"), "reste": round((f - now).total_seconds(), 1), "total": max(1, round((f - d).total_seconds()))})
+    r = (datetime.datetime(now.year + 1, 1, 1) - now).total_seconds()
+    if r < 600 and not L:      # les dix dernières minutes de l'année, sans sonnerie
+        L.append({"nom": "nouvel an", "reste": round(r, 1), "total": 600})
     return sorted(L, key=lambda x: x["reste"])
 
 

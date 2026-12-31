@@ -74,6 +74,14 @@ def _media(action, say):
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
 
 
+def _nouvel_an(m):
+    import datetime
+    t = datetime.datetime.now(); r = int((datetime.datetime(t.year + 1, 1, 1) - t).total_seconds())
+    j, h, n = r // 86400, r // 3600 % 24, r // 60 % 60
+    x = " ".join(y for y in (f"{j} jour{'s' if j > 1 else ''}" if j else "", f"{h} h" if h or j else "", f"{n} min" if n else "") if y) or f"{r} secondes"
+    return f"{t.year + 1} arrive dans {x}, monsieur. Dans les dix dernières minutes, l'anneau de l'orbe compte tout seul si l'écran est ouvert."
+
+
 def _voeux(m):
     import datetime
     t = datetime.date.today(); a = t.year + (t.month == 12)
@@ -1119,6 +1127,14 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:economiser|depenser moins|moins cher|reduire)\b)(?=.*\b(?:courses|nourriture|alimentation|supermarche)\b)(?=.*\b(?:comment|conseils?|astuces?|mes|sur)\b)(?!.*\bliste\b).{12,110}", _relu("economiser_courses")),
     (r"(?=.*\b(?:organiser|gerer|mener|avancer)\b)(?=.*\b(?:plusieurs|tous mes|mes) projets\b).{12,120}", _relu("plusieurs_projets")),
     (r"(?=.*\b(?:entretenir|entretien|lubrifier|graisser|maintenance|nettoyer)\b)(?=.*\b(?:imprimante|bambu|a1)\b)(?!.*\b(?:prix|papier|jet d'encre|cartouche)\b).{12,110}", _relu("entretien_3d")),
+    (r"(?:(?:lance|affiche|montre|dis)(?:[ -]moi)? )?(?:le |un )?(?:compte a rebours (?:du nouvel an|de (?:l'an|la nouvelle annee)|avant minuit|jusqu'a minuit)|(?:combien de temps|dans combien de temps) (?:avant |est )?(?:le |la )?(?:nouvel an|nouvelle annee))", _nouvel_an),
+    (r"(?=.*\b(?:freiner|freinage|rouler|conduire)\b)(?=.*\b(?:mouillee?|pluie|glissante?|aquaplaning)\b)(?=.*\b(?:voiture|route|auto|§A)\b)(?!.*\b(?:moto|§M|scooter)\b).{12,120}", _relu("voiture_pluie")),
+    (r"(?=.*\b(?:defendre|defense|resister|sortir|tenir)\b)(?=.*\b(?:au sol|parterre|quatre pattes|a plat ventre)\b)(?=.*\b(?:lutte|lutteur|combat|retournement)\b).{12,110}", _relu("defense_sol")),
+    (r"(?=.*\bfactures?\b)(?=.*\b(?:micro[ -]?entreprise|auto[ -]?entrepreneur|micro[ -]?entrepreneur)\b)(?=.*\b(?:comment|mentions?|obligatoires?|electronique|faire)\b)(?!.*\b(?:electricite|contest\w*|impayee)\b).{12,120}", _relu("facture_micro")),
+    (r"(?=.*\bcadeaux?\b)(?=.*\b(?:copine|femme|fiancee|compagne|cherie)\b)(?!.*\b(?:excuser|minute|demain|livre|livraison)\b).{12,120}", _relu("cadeau_copine")),
+    (r"(?=.*\b(?:offre|annonce|recruteur|poste)\b)(?=.*\b(?:arnaque|fausse|faux|vraie|fiable|serieuse|louche)\b)(?=.*\b(?:emploi|travail|recruteur|poste|job)\b)(?!.*\b(?:vinted|leboncoin|appartement|suisse)\b).{12,130}", _relu("fausse_offre")),
+    (r"(?=.*\b(?:parler|prendre la parole|discours|presentation|expose)\b)(?=.*\b(?:public|trembler|groupe|assemblee|devant)\b)(?=.*\b(?:comment|sans|peur|trac|stress)\b)(?!.*\b(?:powerpoint|roman|diapo\w*)\b).{12,120}", _relu("parler_public")),
+    (r"(?=.*\b(?:signer|signature|verifier|lire)\b)(?=.*\b(?:bail|contrat de location)\b)(?=.*\b(?:suisse|lausanne|geneve|sion|valais|vaud|fribourg)\b).{12,120}", _relu("bail_suisse")),
     (r"(?=.*\b(?:ivre|alcoolise\w*|bourre|saoul|soul|drogue)\b)(?=.*\b(?:voiture|volant|conduire|cles?|moto|scooter|repartir)\b)(?=.*\b(?:visiteur|patient|homme|quelqu'un|personne|ami|collegue|proche)\b)(?!.*\b(?:roman|scene|amende|permis|sanction)\b).{15,130}", _relu("ivre_volant")),
     (r"(?=.*\b(?:demarr\w*|repartir|depart)\b)(?=.*\ben (?:cote|pente|montee)\b).{12,110}", _relu("cote_moto")),
     (r"(?=.*\bjalousie|jaloux|jalouse\b)(?=.*\b(?:scene|roman|livre|personnage|chapitre)\b)(?=.*\b(?:comment|conseils?|reussir)\b).{12,110}", _relu("jalousie_roman")),
@@ -1300,7 +1316,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:reste a faire|dois(?: je)? (?:encore )?faire|etapes|prochaines? etapes?)\b)(?=.*\b(?:partir|demenager|depart|installer|m'installer)\b)(?=.*\bsuisse\b)(?!.*\b(?:checklist|fichier|document|frise|schema|tableau)\b).{12,120}", _relu("suisse_reste")),
     (r"(?:combien (?:de|y a t il de) |quelle quantite de )proteines? .{4,70}", lambda m: _proteines(m.string)),
     (r"(?:peux tu |tu peux )?(?:me )?(?:fais|cree|redige|ecris|prepare|genere)\b.{0,20}\bcontrat\b(?=.*\b(?:coaching|coach|seances?|cours de lutte)\b).{4,110}", lambda m: __import__("contrat").direct(m)),
-    (r"(?=.*\b(?:patient|visiteur|quelqu'un|personne)\b)(?=.*\b(?:fume|cigarette|vapote)\b)(?=.*\b(?:quoi|comment|dois|reagir)\b).{12,120}", _relu("patient_fume")),
+    (r"(?=.*\b(?:patient|visiteur|quelqu'un|personne)\b)(?=.*\b(?:fume|fumer|cigarette|vapote|vapoter)\b)(?=.*\b(?:quoi|comment|dois|reagir)\b)(?!.*\b(?:odeur|voiture|arreter)\b).{12,120}", _relu("patient_fume")),
     (r"(?=.*\b(?:menu|repas|manger|alimentation)\b)(?=.*\b(?:muscles?|masse|prise|travail\w*|poste|garde|service)\b)(?=.*\b(?:de nuit|la nuit|nuits?)\b)(?!.*\b(?:tableau|pdf|semaine|vegetarien|allergi\w*|sans)\b).{12,130}", _relu("menu_nuit")),
     (r"(?=.*\bentretien\b)(?=.*\b(?:visio\w*|zoom|teams)\b)(?=.*\b(?:prepar\w*|conseils?|reussir|comment)\b).{12,130}", _relu("visio_suisse")),
     (r"(?=.*\b(?:moto|§M)\b)(?=.*\b(?:sans rouler|pas roule|arret|arretee|immobilisee?|laissee)\b)(?=.*\b(?:semaines?|mois)\b)(?=.*\b(?:verifier|controler|faire|regarder)\b).{12,130}", _relu("moto_arret")),
@@ -1641,6 +1657,8 @@ def answer(message):
     if (r := __import__("signature").demande(message)):
         return r
     if (r := __import__("montage").demande(message)):
+        return r
+    if (r := __import__("offre_louche").demande(message)):
         return r
     if (r := __import__("calendrier").demande(message)):
         return r

@@ -3706,6 +3706,29 @@ def test_reponses_uniques():
             d = [k for k, v in collections.Counter(x.value for x in n.keys if isinstance(x, ast.Constant)).items() if v > 1]; assert not d, d
 
 
+def test_offre_louche():
+    import offre_louche as k, instant, proactive, datetime
+    faux = "Bonjour cher candidat, embauche immédiate sans entretien, 60 € / h à domicile. Écrivez sur WhatsApp ou à recrut.rh@gmail.com. Merci d'envoyer votre RIB et carte d'identité par mail et de payer 45 euros de frais de dossier. Places limitées !"
+    vrai = "Agent de sécurité H/F, CDI temps plein à Lausanne, 1003. Société Exemple SA. Salaire 4900 CHF brut sur 13 mois. Aucun frais de dossier n'est demandé. Autorisation cantonale exigée. Postulez sur notre site officiel avec CV et certificats de travail."
+    n, v, _ = k.analyse(faux); assert n >= 15 and any(x[0] == 5 for x in v)
+    n, v, m = k.analyse(vrai); assert not v and not m, (v, m)
+    r = instant.answer("Vérifie cette offre d'emploi : " + faux); assert r.startswith("Très probablement une arnaque") and "frais de dossier" in r and "17cyber" in r, r
+    r = instant.answer("Analyse cette offre d'emploi : " + vrai); assert "Aucun signe" in r and "17cyber" not in r, r
+    assert "arrive dans" in instant.answer("Lance le compte à rebours du nouvel an")
+    g, l = proactive.datetime, proactive._load
+    class D(datetime.datetime):
+        @classmethod
+        def now(c, tz=None): return c(2026, 12, 31, 23, 55)
+    try:
+        proactive.datetime = types.SimpleNamespace(datetime=D, date=datetime.date, timedelta=datetime.timedelta); proactive._load = lambda: []
+        t = proactive.timers(); assert t == [{"nom": "nouvel an", "reste": 300.0, "total": 600}], t
+    finally:
+        proactive.datetime, proactive._load = g, l
+    for q, m in (("Un patient veut fumer dans sa chambre, je fais quoi ?", "oxygène"), ("Comment freiner sur route mouillée en voiture ?", "Aquaplaning"), ("Comment mieux défendre au sol en lutte ?", "Hanches collées"), ("Comment faire une facture en micro-entreprise ?", "plateforme agréée"),
+                 ("Quel cadeau offrir à ma copine pour le nouvel an ?", "écoutée"), ("Comment savoir si une offre d'emploi est une arnaque ?", "blanchiment"), ("Comment parler en public sans trembler ?", "deux premières phrases"), ("Que vérifier avant de signer un bail en Suisse ?", "compte bloqué")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

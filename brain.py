@@ -469,6 +469,7 @@ GROUPS = {
     "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
     "protection": (("virus", "antivirus", "pare-feu", "securite de mon pc", "securite du pc", "pirat", "protege"), lambda n: n == "pc_security"),
+    "offre": (("offre d'emploi", "annonce d'emploi", "cette offre", "recruteur"), lambda n: n == "job_offer_check"),
     "bilan": (("bilan", "mon annee", "retrospective", "recap"), lambda n: n == "year_review"),
     "lettres": (("lettre", "courrier", "mise en demeure", "caution", "depot de garantie", "cumul", "contest"), lambda n: n == "create_letter"),
     "doublons": (("doublon", "en double", "place", "espace disque"), lambda n: n in ("duplicates_report", "duplicates_clean", "disk_report")),
@@ -906,7 +907,7 @@ def _call_model(st):
 
 
 # Résultats qui sont déjà une réponse lisible
-DIRECT = {"pc_security", "duplicates_clean", "pc_slow", "print_cost", "name_ideas", "route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
+DIRECT = {"job_offer_check", "pc_security", "duplicates_clean", "pc_slow", "print_cost", "name_ideas", "route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
           "place_search", "train_search", "team_matches", "matchs_du_jour", "book_read", "job_search", "rent_search", "client_log", "writing_log", "hours_log", "shopping_add", "training_log", "maintenance_log", "application_add", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "finances_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status", "factures_list", "listing_generate"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
