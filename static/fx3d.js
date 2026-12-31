@@ -370,6 +370,12 @@ function ecrit(texte, duree = 4200) {
   const ok = vise2((x, T) => { x.textAlign = "center"; x.textBaseline = "middle"; x.font = "500 100px Saira, system-ui, sans-serif"; const p = Math.min(T * 0.62, (T * 0.96 * 100) / x.measureText(texte).width); x.font = `500 ${p}px Saira, system-ui, sans-serif`; x.fillText(texte, T / 2, T / 2 + p * 0.04); }, 200, 1.16);
   if (!ok) return false; signe.vu = ""; signe.min = performance.now() + duree; signe.jusqu = 0; touched = performance.now(); return true;
 }
+// Action réussie : une coche ; ratée : une croix. Les points du symbole en cours y vont directement
+const ISSUE = { ok: "M4.600 12.800l4.900 4.900L19.600 7", ko: "M6.500 6.500l11 11M17.500 6.500l-11 11" };
+function issue(quoi) {
+  if (CALME || FX.perdu || FX.urgence || document.hidden || artifice >= 0 || !ISSUE[quoi]) return;
+  if (vise2((x, T) => { x.scale(T / 24, T / 24); x.lineWidth = 1.9; x.lineCap = x.lineJoin = "round"; x.stroke(new Path2D(ISSUE[quoi])); }, 132, 0.92)) { signe.vu = ""; signe.min = performance.now() + (quoi === "ko" ? 1500 : 1250); signe.jusqu = 0; }
+}
 // Feu d'artifice : sept gerbes calculées par la carte graphique, une demi-seconde entre chaque
 const gerbes = (() => {
   const G = 7, P = LOW ? 110 : 170, n = G * P, dir = new Float32Array(n * 3), inf = new Float32Array(n * 4), c = new Float32Array(n * 3), k = new THREE.Color(), TE = [0.09, 0.53, 0.94, 0.42, 0.12, 0.6, 0.02];
@@ -405,7 +411,7 @@ const poids = U.etat.value, but = new THREE.Vector3(), FLASH = { ok: 0x8dffc4, k
 function signal(quoi) {
   if (quoi === "recu") { choc = -0.4; vague(); recu = CALME ? 0 : 1; touched = performance.now(); return; }      // une question vient d'entrer
   if (quoi === "touche") { touche = Math.min(1, touche + 0.34); touched = performance.now(); return; }      // chaque lettre tapée effleure la surface
-  humeur = quoi; fin = performance.now() + (quoi === "ko" ? 850 : 650); touched = performance.now(); if (quoi === "ok") { eclat = CALME ? eclat : 0; choc = CALME ? choc : -0.4; vague(); } }
+  humeur = quoi; fin = performance.now() + (quoi === "ko" ? 1500 : 1350); touched = performance.now(); if (quoi === "ok") { eclat = CALME ? eclat : 0; choc = CALME ? choc : -0.4; vague(); } issue(quoi); }
 U.naiss.value = CALME ? 1 : 0;
 for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = performance.now(); }, { passive: true });
 let vise3 = null;

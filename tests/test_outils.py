@@ -3729,6 +3729,31 @@ def test_offre_louche():
         assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
 
 
+def test_sommeil():
+    import sommeil as k, instant, datetime, studio, tempfile, pathlib
+    B = k.plan(datetime.date(2026, 12, 30), datetime.time(19), datetime.time(7), 3); D = datetime.datetime
+    assert B[0] == ("sieste", D(2026, 12, 30, 15), D(2026, 12, 30, 16, 30)), B[0]
+    assert B[3] == ("sommeil", D(2026, 12, 31, 8, 15), D(2026, 12, 31, 15, 15)), B[3]
+    assert B[-1][1] == D(2027, 1, 2, 22, 30), B[-1]
+    R = [x for x in B if x[0] != "cafe"]; assert all(a[2] <= b[1] for a, b in zip(R, R[1:])), "deux moments se chevauchent"
+    for h, f in ((21, 7), (20, 8), (18, 6), (22, 5)):
+        R = [x for x in k.plan(datetime.date(2026, 1, 1), datetime.time(h), datetime.time(f), 4) if x[0] != "cafe"]; assert all(a[2] <= b[1] for a, b in zip(R, R[1:])), (h, f)
+    g = studio.APPS
+    try:
+        studio.APPS = pathlib.Path(tempfile.mkdtemp())
+        r = instant.answer("Fais-moi un planning de sommeil pour mes 3 nuits"); assert "3 nuits de 19 h à 7 h" in r and "Heures non dites" in r and "15 h à 16 h 30" in r, r
+        t = (studio.APPS / "Mon sommeil.html").read_text(encoding="utf-8"); assert t.count("<section>") == 5 and "Dernier café" in t, t.count("<section>")
+        r = instant.answer("Je commence à 21h ce soir, à quelle heure je dois dormir ?"); assert "une nuit de 21 h à 7 h" in r and "17 h à 18 h 30" in r, r
+        assert "début entre" in k.sleep_plan("9h", "17h")
+    finally:
+        studio.APPS = g
+    for q, m in (("Je travaille la nuit du 31 décembre, je suis payé combien en plus ?", "52,50"), ("Est-ce que je peux rouler à moto le 1er janvier après une soirée ?", "éthylotest"), ("Au bout de combien de temps l'alcool disparaît du sang ?", "0,10 à 0,15"),
+                 ("Comment gérer les gens ivres le soir du nouvel an aux urgences ?", "infirmière d'accueil"), ("Un pétard a explosé dans la main de quelqu'un, je fais quoi ?", "SOS Mains"), ("Comment progresser en lutte après une longue pause ?", "Six semaines"),
+                 ("Comment trouver l'idée d'une suite de roman ?", "fait payer la fin"), ("Comment enlever la glace du pare-brise ?", "Jamais d'eau chaude"), ("Ma voiture ne démarre pas par grand froid", "batterie"), ("Comment garder la motivation pour mes projets ?", "15 minutes"),
+                 ("Comment réviser quand on travaille de nuit ?", "après la garde"), ("Comment faire un bon planner PDF pour Etsy ?", "un seul problème")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
