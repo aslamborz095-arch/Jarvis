@@ -496,4 +496,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, signal, outil, sujet, minuteur, journee, ecrit, reve, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };
+window.FX3D = { place, suivre, signal, outil, sujet, minuteur, journee, ecrit, reve, vague, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };

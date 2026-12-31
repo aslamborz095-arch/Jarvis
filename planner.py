@@ -182,6 +182,21 @@ def planner_photos(title: str = "", audience: str = "", color: str = ""):
 
 
 NOTE = {}
+TAGS = ["planner de nuit", "travail de nuit", "agenda imprimable", "planning infirmière", "planner sans date", "suivi du sommeil", "planning 3x8", "planner PDF A4", "aide soignante", "budget mensuel", "repas de nuit", "organisation garde", "cadeau infirmière"]
+
+
+def annonce(public="", prix=""):
+    """Annonce Etsy complète, relue à la main : titre court, treize tags de vingt caractères au plus, description sans promesse inventée."""
+    n, pour = len(pages("x", "x")), re.sub(r"(?i)^pour ", "", public or "").strip() or "celles et ceux qui travaillent la nuit"
+    return (f"Annonce Etsy à copier :\n\n**Titre**\nPlanner de nuit à imprimer, PDF A4 et Letter, sans date, sommeil et gardes\n\n**Tags**\n" + ", ".join(TAGS) + "\n\n**Description**\n"
+            f"Un planner pensé pour {pour}. La semaine commence le soir, et le sommeil du matin tient d'un seul bloc.\n\nCe que contiennent les {n} pages :\n- Mon mois, avec les nuits prévues\n- Ma semaine, du soir au matin\n- Ma nuit, heure par heure de 18 h à 7 h\n- Mon sommeil, une grille de 18 h à 18 h\n- Repas de nuit et courses\n- Budget, habitudes, objectifs\n- Notes et page à points\n\n"
+            "Ce que vous recevez :\n- Un PDF au format A4\n- Un PDF au format Letter américain\n- Téléchargement immédiat après le paiement, aucun envoi postal\n\nPour l'imprimer : papier ordinaire, taille réelle, 100 %. La marge de gauche laisse la place des trous. Réimprimez les pages autant de fois que vous voulez.\n\n"
+            "Usage personnel uniquement. Pas de revente ni de partage du fichier. Les couleurs changent un peu selon l'écran et l'imprimante.\n\nUne question ? Écrivez-moi, je réponds.\n\n"
+            f"**Réglages de l'annonce**\n- Type : téléchargement numérique, créé par vous.\n- Prix conseillé : {prix or '6,90 €'}, et jamais sous 4 € à cause des frais.\n- Images : la couverture en premier, la photo du planner imprimé en deuxième.\n- Rétractation : Etsy la gère pour les fichiers, laissez leur texte.\n- Créé avec l'aide d'une IA : cochez-le si le formulaire le demande.")
+
+
+def planner_listing(audience: str = "", price: str = ""):
+    return annonce(audience, price)
 
 
 def dit(m):
@@ -198,8 +213,9 @@ def dit(m):
     return r.split("\n", 1)[1]
 
 
-SPECS = [("planner_photos", "Six images de vente Etsy (3000 × 2250) du dernier planner de nuit créé.", {"type": "object", "properties": {"title": {"type": "string"}}, "required": []}),
+SPECS = [("planner_listing", "Annonce Etsy complète et relue du planner de nuit : titre, tags, description.", {"type": "object", "properties": {"audience": {"type": "string"}, "price": {"type": "string"}}, "required": []}),
+         ("planner_photos", "Six images de vente Etsy (3000 × 2250) du dernier planner de nuit créé.", {"type": "object", "properties": {"title": {"type": "string"}}, "required": []}),
          ("create_planner", "Planner PDF de nuit sans date, 14 pages, A4 et Letter, prêt à imprimer ou à vendre sur Etsy. title = titre de couverture, audience = public visé, color = " + ", ".join(COULEURS) + ".",
           {"type": "object", "properties": {"title": {"type": "string"}, "audience": {"type": "string"}, "color": {"type": "string", "enum": list(COULEURS)}}, "required": []})]
-FUNCS = {"create_planner": create_planner, "planner_photos": planner_photos}
+FUNCS = {"planner_listing": planner_listing, "create_planner": create_planner, "planner_photos": planner_photos}
 DANGEROUS = set()

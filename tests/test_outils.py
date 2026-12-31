@@ -3793,6 +3793,16 @@ def test_photos_planner():
         assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
 
 
+def test_annonce_planner():
+    import planner as k, instant
+    assert len(k.TAGS) == 13 and all(len(t) <= 20 for t in k.TAGS) and len(set(k.TAGS)) == 13, [t for t in k.TAGS if len(t) > 20]
+    r = instant.answer("Écris l'annonce Etsy de mon planner"); t = r.split("**Titre**\n")[1].split("\n")[0]; assert len(t.split()) < 15 and len(t) <= 140, t
+    assert f"{len(k.pages('x', 'x'))} pages" in r and "sans date" in r
+    for q, m in (("Comment négocier un achat en brocante ?", "Votre meilleur prix"), ("Comment choisir un matelas ?", "Fermeté"), ("Comment perdre l'accent en français ?", "s'allège"), ("Comment prendre un rendez-vous chez le médecin rapidement ?", "116 117"), ("Comment faire une omelette ?", "Trois œufs")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
+    c = Path("static/hud.css").read_text(encoding="utf-8") if "Path" in globals() else open("static/hud.css", encoding="utf-8").read(); assert "@keyframes onde" in c
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
