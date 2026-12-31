@@ -3673,6 +3673,39 @@ def test_protection():
     assert "Il parle ?" in instant.answer("Un visiteur fait un malaise, je fais quoi ?")
 
 
+def test_bilan_annee():
+    import bilan_annee as k, instant, studio, memindex, journal, money
+    d = TMP / "ba" / "Jarvis"; (d / "Applis").mkdir(parents=True); (d / "Visuels").mkdir(); (d / ".sources").mkdir(); (d / "Photos").mkdir()
+    for n in ("Applis/Mon-appli.html", "Visuels/Affiche-20260502-101010.png", "Visuels/Affiche-20260502-101010.pdf", "contrat.docx", ".sources/x.html", "Photos/p.jpg"):
+        (d / n).write_bytes(b"x"); t = datetime.datetime(2026, 5, 2).timestamp(); os.utime(d / n, (t, t))
+    (d / "vieux.pdf").write_bytes(b"x"); os.utime(d / "vieux.pdf", (1e9, 1e9))
+    g = studio.ROOT, studio.APPS, memindex.DB, memindex.DATA, journal.carnets, money._load
+    studio.ROOT, studio.APPS, memindex.DB, memindex.DATA, journal.carnets, money._load = d, d / "Applis", TMP / "ba" / "m.db", TMP / "ba", lambda: [{"nom": "Écriture", "page": "x", "texte": "800 mots <b>"}, {"nom": "V", "page": "y", "texte": "Rien de noté"}], lambda: {"items": [{"date": "2026-03-01", "amount": 12.5}, {"date": "2025-03-01", "amount": 99}]}
+    try:
+        for t in ("2026-05-01T10:00", "2026-05-01T11:00", "2026-07-01T10:00", "2025-07-01T10:00"):
+            memindex.add(t, "q", "r")
+        memindex.add("2026-05-01T23:59", "Résumé", "x", kind="resume")
+        r = k.compte(2026); assert r["echanges"] == 3 and r["jours"] == 2 and r["mois"][4] == 2 and r["genres"] == {"page": 1, "image": 1, "document": 1} or r["genres"] == {"page": 1, "document": 2}, r
+        assert r["creations"] == 3 and r["depenses"] == 12.5 and len(r["carnets"]) == 1
+        t = instant.answer("Fais le bilan de mon année 2026"); assert "3 demandes, sur 2 jours" in t and "mai" in t and "3 créations" in t, t
+        h = (d / "Applis" / "Bilan 2026.html").read_text(encoding="utf-8"); assert "800 mots &lt;b&gt;" in h and h.count("<li style") == 12
+        assert "aucune trace pour 2019" in instant.answer("bilan de l'année 2019")
+    finally:
+        studio.ROOT, studio.APPS, memindex.DB, memindex.DATA, journal.carnets, money._load = g
+    for q, m in (("Un visiteur me propose de l'argent pour passer, je réponds quoi ?", "je ne peux rien accepter"), ("Comment doubler en sécurité à moto ?", "Est-ce utile"), ("Comment créer de la tension amoureuse dans un roman ?", "empêchement"), ("Comment récupérer après une grosse séance de lutte ?", "Dormir"),
+                 ("Comment écrire une bonne annonce Leboncoin ?", "Défauts dits"), ("Comment économiser sur mes courses ?", "Prix au kilo"), ("Que faire si je perds mes papiers en Suisse ?", "Consulat de France"), ("Comment organiser mes journées avec plusieurs projets ?", "Un principal"),
+                 ("Comment entretenir mon imprimante 3D ?", "huile lubrifiante"), ("Comment annoncer à ma famille que je pars vivre en Suisse ?", "vous perdre")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
+
+
+def test_reponses_uniques():
+    """Deux réponses sous la même clé : la première disparaissait sans un mot (31/12)."""
+    import ast, collections
+    for n in ast.walk(ast.parse((pathlib.Path(__file__).parent.parent / "pratique.py").read_text(encoding="utf-8"))):
+        if isinstance(n, ast.Dict):
+            d = [k for k, v in collections.Counter(x.value for x in n.keys if isinstance(x, ast.Constant)).items() if v > 1]; assert not d, d
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

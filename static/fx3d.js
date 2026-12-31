@@ -248,6 +248,22 @@ const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute("position"
   add(new THREE.PointsMaterial({ color: accent, size: 0.05, map: glowTex, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })));
 scene.add(dust);
 
+// Le flux : des filets de lumière convergent vers l'orbe pendant la réflexion, repartent de lui quand il parle
+const flux = (() => {
+  const n = LOW ? 230 : 420, p = new Float32Array(n * 6), a = new Float32Array(n * 6), b = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { const an = Math.random() * 6.2832, z = (Math.random() - 0.5) * 1.5, h = Math.random(), v = 0.55 + Math.random() * 0.9; for (const k of [0, 1]) { p.set([Math.cos(an), Math.sin(an) * 0.86, z], (i * 2 + k) * 3); a.set([h, v, Math.random()], (i * 2 + k) * 3); b[i * 2 + k] = k; } }
+  for (let i = 0; i < n; i++) a[(i * 2 + 1) * 3 + 2] = a[i * 6 + 2];
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("a", new THREE.BufferAttribute(a, 3)); g.setAttribute("bout", new THREE.BufferAttribute(b, 1));
+  const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { col: U.col, cours: { value: 0 }, force: { value: 0 }, sens: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float cours, force, sens; attribute vec3 a; attribute float bout; varying float l;
+void main(){ float k = fract(a.x - cours * a.y * .32), r = 2.75 + pow(k, 1.6) * 6.5, q = (.12 + .75 * k) * (.4 + a.z * .8);      // plus loin, plus vite, plus long
+  float tour = (1. - k) * .5 * (a.z - .3); vec2 d = mat2(cos(tour), sin(tour), -sin(tour), cos(tour)) * position.xy;
+  l = force * smoothstep(0., .12, k) * smoothstep(1., .72, k) * mix(1., .0, abs(bout - step(sens, 0.))) * (.35 + a.z * .65);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(d * (r + bout * q), position.z * k, 1.); }`,
+    fragmentShader: `uniform vec3 col; varying float l; void main(){ gl_FragColor = vec4(mix(col, vec3(1.), .25), l); }` }));
+  m.frustumCulled = false; m.visible = false; reactor.add(m); return m;
+})();
+
 // ---------- Post-traitement : lueur ----------
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
@@ -453,6 +469,8 @@ function frame(now) {
   coeur.scale.setScalar(1.25 * souffle * (1 + recu * 1.1 + touche * 0.35 + bat * 0.75)); halo.scale.setScalar(6.4 * souffle * (1 + recu * .22 + bat * .2));
   bloom.strength = (LOW ? 0.55 : 0.65) + voix * 0.3;
   { const u = couronne.material.uniforms, on = (st === "speaking" || st === "listening") && !dixieme.fin ? 1 : 0; u.vu.value += (on - u.vu.value) * Math.min(1, dt * (on ? 5 : 3)); u.dedans.value += ((st === "listening" ? 1 : 0) - u.dedans.value) * Math.min(1, dt * 6); couronne.visible = u.vu.value > 0.01; }
+  { const u = flux.material.uniforms, f = CALME || level > 2 ? 0 : st === "thinking" ? 0.85 : st === "speaking" ? 0.22 + voix * 0.4 : 0; u.force.value += (f - u.force.value) * Math.min(1, dt * (f ? 2.2 : 3.5)); flux.visible = u.force.value > 0.01;
+    if (flux.visible) { if (st === "thinking" || st === "speaking") u.sens.value = st === "thinking" ? 1 : -1; u.cours.value = (u.cours.value + dt * (u.sens.value > 0 ? 1 + Math.min(1.2, pense * 0.12) : -0.75) + 1000) % 1000; } }
   if (artifice >= 0) { artifice += dt; const u = gerbes.material.uniforms; gerbes.visible = true; u.t.value = artifice; u.px.value = ratio(); u.large.value = Math.min(5, 3.6 * innerWidth / innerHeight); touched = now; if (artifice > 6.2) { artifice = -1; gerbes.visible = false; } }
   if (rond < 40) rond += dt * (6.5 + rond * 0.35); { const u = sol.material.uniforms; u.onde.value = rond; u.px.value = ratio(); u.foyer.value = reactor.position.x; u.vie.value = CALME ? 1 : Math.min(1, u.vie.value + dt * 0.45); sol.visible = level < 3 && !FX.perdu; }
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;

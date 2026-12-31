@@ -90,7 +90,8 @@ def bilan(d, auj=None):
     if d.get("redemarrer"):
         S.append("Une mise à jour attend un redémarrage.")
     if d.get("build") and d["build"] < 22000:
-        S.append("Vous êtes sous Windows 10. Il ne reçoit des correctifs que si le PC est inscrit aux mises à jour de sécurité étendues, gratuites pour les particuliers, jusqu'au 12 octobre 2027. Vérifiez : Paramètres, « Windows Update », lien « S'inscrire ».")
+        recent = "Windows mis à jour récemment" in V
+        S.append("Vous êtes sous Windows 10. Une mise à jour récente est installée : le PC semble inscrit aux correctifs prolongés, gratuits jusqu'au 12 octobre 2027. Après cette date, il faudra Windows 11 ou un autre PC." if recent else "Vous êtes sous Windows 10. Il ne reçoit des correctifs que si le PC est inscrit aux mises à jour de sécurité étendues, gratuites pour les particuliers, jusqu'au 12 octobre 2027. Vérifiez : Paramètres, « Windows Update », lien « S'inscrire ».")
     if d.get("uac") == 0:
         R.append("Le contrôle de compte Windows est coupé : un programme peut tout modifier sans demander.")
     elif d.get("uac") == 1:
