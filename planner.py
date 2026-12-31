@@ -1,0 +1,118 @@
+"""Planner PDF pour travailleurs de nuit, prêt à imprimer ou à vendre : A4 et Letter, mise en page calculée, sans IA (31/12)."""
+import html, re
+
+COULEURS = {"bleu": "#2f5d8a", "vert": "#3e6f5c", "violet": "#65528f", "rose": "#b0586f", "orange": "#b5652b", "rouge": "#a23b3b", "gris": "#4a5058", "noir": "#1d1f22", "turquoise": "#23757c", "bordeaux": "#7a2f42"}
+JOURS = "Lundi Mardi Mercredi Jeudi Vendredi Samedi Dimanche".split()
+TAILLE = {"A4": ("210mm", "297mm"), "Letter": ("215.9mm", "279.4mm")}
+
+
+def lignes(n, c=""):
+    return f'<div class="lg {c}">' + "<i></i>" * n + "</div>"
+
+
+def champ(t, n=1):
+    return f'<div class="ch"><h3>{t}</h3>{lignes(n)}</div>'
+
+
+def table(tetes, n, larg=None, prem=None):
+    cols = "".join(f'<col style="width:{w}%">' for w in larg) if larg else ""
+    return f"<table><colgroup>{cols}</colgroup><tr>" + "".join(f"<th>{t}</th>" for t in tetes) + "</tr>" + "".join(
+        "<tr>" + "".join(f"<td>{prem[i] if prem and k == 0 else ''}</td>" for k in range(len(tetes))) + "</tr>" for i in range(n)) + "</table>"
+
+
+def pages(titre, public):
+    e = html.escape
+    H18 = [(18 + i) % 24 for i in range(24)]
+    P = [("", f'<div class="couv"><div class="lune"></div><h1>{e(titre)}</h1><p>{e(public)}</p><div class="nom"><span>Nom</span><span>Année</span></div></div>')]
+    P += [
+        ("Mode d'emploi", '<ol class="mode"><li><b>Imprimez la page « Mon mois » une fois par mois</b>, « Ma semaine » une fois par semaine, « Ma nuit » pour chaque garde.</li><li><b>La semaine commence le soir.</b> Une nuit du lundi au mardi s\'écrit dans la case lundi, jusqu\'au bout.</li>'
+         "<li><b>Coloriez votre sommeil</b> sur la grille de 18 h à 18 h. En deux semaines, vous voyez ce qui vous repose.</li><li><b>Deux minutes par page.</b> Une case vide n'est pas un échec, passez à la suivante.</li>"
+         "<li><b>Papier ordinaire, taille réelle, 100 %.</b> La marge de gauche laisse la place des trous.</li></ol><h3>Mes codes</h3>" + table(["Signe", "Ce qu'il veut dire"], 8, (18, 82), ["N", "R", "C", "F"] + [""] * 4) + '<p class="aide">N : nuit. R : repos. C : congé. F : férié. À vous pour la suite.</p>'),
+        ("Mon mois", '<div class="tete"><span>Mois</span><span>Nuits prévues</span><span>Heures</span></div><table class="mois"><tr>' + "".join(f"<th>{j}</th>" for j in JOURS) + "</tr>" + ("<tr>" + "<td><b></b></td>" * 7 + "</tr>") * 6 + "</table><div class=\"deux\">" + champ("À ne pas oublier", 4) + champ("Pour moi, ce mois-ci", 4) + "</div>"),
+        ("Ma semaine", '<div class="tete"><span>Du</span><span>Au</span><span>Nuits</span></div><table class="sem"><colgroup><col style="width:15%"><col style="width:17%"><col><col style="width:22%"></colgroup><tr><th>Soir du</th><th>Horaires</th><th>À faire avant ou après</th><th>Sommeil prévu</th></tr>'
+         + "".join(f"<tr><td><b>{j}</b></td><td></td><td></td><td></td></tr>" for j in JOURS) + "</table><div class=\"deux\">" + champ("Les trois choses qui comptent", 3) + champ("Repas à préparer", 3) + "</div>"),
+        ("Ma nuit", '<div class="tete"><span>Date</span><span>De</span><span>À</span></div><div class="deux nuit"><div>' + table(["Heure", "Ce qui se passe"], 14, (22, 78), [f"{h} h" for h in (18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5, 6, 7)]) + "</div><div>" + champ("À transmettre", 9) + champ("Matériel, consignes", 6) + '<h3>Avant de partir</h3><ul class="cases"><li>Relève faite</li><li>Rien laissé dans les poches</li><li>Repos suffisant pour conduire</li></ul>'
+         '<h3>Énergie</h3><div class="ech"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div></div></div>'),
+        ("Mon sommeil", '<p class="aide">Coloriez les heures dormies. La grille va de 18 h à 18 h : votre sommeil du matin tient d\'un seul bloc.</p><table class="gr"><tr><th></th>' + "".join(f"<th>{h}</th>" for h in H18) + "<th>Total</th></tr>" + "".join(f"<tr><th>{i}</th>" + "<td></td>" * 25 + "</tr>" for i in range(1, 32)) + "</table>"),
+        ("Mes repas de nuit", table(["Soir", "Avant de partir", "Pendant la garde", "Au retour"], 7, (16, 28, 28, 28), JOURS) .replace("<table>", '<table class="haut">', 1) + "<div class=\"deux\">" + champ("Ce qui se prépare d'avance", 5) + champ("Dans mon sac", 5) + "</div>"),
+        ("Mes courses", '<div class="trois">' + "".join(f'<div><h3>{t}</h3><ul class="cases l">' + "<li></li>" * 14 + "</ul></div>" for t in ("Frais", "Placard", "Fruits et légumes")) + '</div><div class="trois">' + "".join(f'<div><h3>{t}</h3><ul class="cases l">' + "<li></li>" * 11 + "</ul></div>" for t in ("Surgelés", "Maison", "Autre")) + "</div>"),
+        ("Mon budget", '<div class="tete"><span>Mois</span><span>Salaire</span><span>Primes</span></div>' + table(["Dépense fixe", "Prévu", "Payé"], 9, (56, 22, 22)) + "<br>" + table(["Date", "Dépense", "Montant"], 14, (16, 60, 24)) + '<div class="tete bas"><span>Reste à vivre</span><span>Mis de côté</span></div>'),
+        ("Mes habitudes", '<table class="gr hab"><tr><th></th>' + "".join(f"<th>{i}</th>" for i in range(1, 32)) + "</tr>" + ("<tr><th></th>" + "<td></td>" * 31 + "</tr>") * 14 + '</table><p class="aide">Une ligne par habitude, une case par jour. Trois habitudes suffisent pour commencer.</p>' + champ("Ce que je veux garder le mois prochain", 6)),
+        ("Mes objectifs", "".join(f'<div class="obj"><h3>Objectif {i}</h3>{lignes(1)}<div class="deux"><div><h4>Premier pas, quinze minutes</h4>{lignes(3)}</div><div><h4>Je saurai que c\'est fait quand</h4>{lignes(3)}</div></div><h4>Étapes</h4><ul class="cases l">' + "<li></li>" * 3 + "</ul></div>" for i in (1, 2, 3))),
+        ("Notes", '<div class="long">' + lignes(26) + "</div>"),
+        ("Page à points", '<div class="pts"></div>'),
+        ("Conditions d'usage", '<ol class="mode"><li><b>Usage personnel.</b> Imprimez ces pages autant de fois que vous voulez, pour vous.</li><li><b>Pas de revente ni de partage du fichier</b>, gratuit ou payant, entier ou en partie.</li><li><b>Fichier numérique.</b> Aucun objet n\'est envoyé par la poste.</li>'
+         "<li><b>Couleurs.</b> Elles changent un peu selon l'écran et l'imprimante.</li></ol>" + '<p class="aide">Une question ? Écrivez à la boutique, par la messagerie de votre commande.</p>')]
+    return P
+
+
+def en_html(titre, public, couleur, format="A4", ecran=False):
+    w, h = TAILLE[format]
+    P = pages(titre, public)
+    corps = "".join(f'<section class="p{" c" if i == 0 else ""}">' + (f"<header><h2>{t}</h2></header>" if t else "") + f'<div class="k">{c}</div>' + (f"<footer>{html.escape(titre)}<span>{i + 1}</span></footer>" if i else "") + "</section>" for i, (t, c) in enumerate(P))
+    vu = "body{background:#23272c;padding:24px 0}.p{margin:0 auto 24px;box-shadow:0 8px 30px #0007}@media print{body{background:none;padding:0}.p{margin:0;box-shadow:none}}" if ecran else ""
+    return f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=880"><title>{html.escape(titre)}</title><style>
+@page{{size:{w} {h};margin:0}}*{{box-sizing:border-box;margin:0;padding:0}}body{{font:10.5pt/1.45 "Segoe UI","Helvetica Neue",Arial,sans-serif;color:#24272b;-webkit-print-color-adjust:exact;print-color-adjust:exact;--c:{couleur};--l:#c3c8ce}}{vu}
+.p{{width:{w};height:{h};background:#fff;padding:13mm 11mm 11mm 18mm;display:flex;flex-direction:column;overflow:hidden;break-after:page;position:relative}}.p:last-of-type{{break-after:auto}}
+header h2{{font-size:25pt;font-weight:300;color:var(--c);letter-spacing:-.01em;line-height:1.1;margin-bottom:6mm}}.k{{flex:1;min-height:0;display:flex;flex-direction:column;gap:5mm}}footer{{display:flex;justify-content:space-between;font-size:8pt;color:#8a9097;padding-top:4mm}}
+.cases+h3{{margin-top:3mm}}h3{{font-size:10.5pt;font-weight:600;color:var(--c);margin-bottom:1mm}}h4{{margin-top:1.5mm;font-size:9pt;font-weight:400;color:#686e75}}.lg i{{display:block;height:7.4mm;border-bottom:.25mm solid var(--l)}}.long i{{height:8.4mm}}.aide{{color:#686e75;font-size:9.5pt}}
+.deux{{display:grid;grid-template-columns:1fr 1fr;gap:4mm 8mm}}.trois{{display:grid;grid-template-columns:repeat(3,1fr);gap:7mm}}.tete{{display:flex;gap:8mm}}.tete span{{flex:1;border-bottom:.25mm solid var(--l);padding-bottom:1mm;color:#686e75;font-size:9.5pt;height:8mm;display:flex;align-items:flex-end}}
+table{{border-collapse:collapse;width:100%;table-layout:fixed}}th{{font-weight:600;color:var(--c);text-align:left;font-size:9.5pt;padding:1.2mm 2mm}}td{{border:.25mm solid var(--l);height:7.6mm;padding:0 2mm;font-size:9.5pt;vertical-align:middle}}
+.mois td{{height:27mm}}.mois th{{font-size:9pt}}.sem td{{height:23.5mm;vertical-align:top;padding-top:2mm}}.haut td{{height:22mm;vertical-align:top;padding-top:2mm}}
+.nuit td{{height:14mm;vertical-align:top;padding-top:1.5mm}}.gr th{{font-size:7pt;padding:0;text-align:center;font-weight:400;color:#686e75}}.gr td{{height:6.4mm;padding:0}}.gr th:first-child{{width:7mm}}.gr th:last-child{{width:12mm}}.hab th:first-child{{width:38mm;border-bottom:.25mm solid var(--l)}}.hab th:last-child{{width:auto}}.hab td{{height:10mm}}
+.cases{{list-style:none}}.cases li{{padding:1.4mm 0 1.4mm 6.5mm;position:relative}}.cases li::before{{content:"";position:absolute;left:0;top:2.1mm;width:3.6mm;height:3.6mm;border:.35mm solid var(--c);border-radius:.8mm}}.cases.l li{{height:7.6mm;border-bottom:.25mm solid var(--l)}}
+.ech{{display:flex;gap:4mm;margin-top:1mm}}.ech i{{width:8.5mm;height:8.5mm;border:.35mm solid var(--c);border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:9pt}}.ch{{margin-bottom:3mm}}.obj{{flex:1}}
+.mode{{padding-left:6mm;display:grid;gap:4mm;max-width:160mm}}.mode li::marker{{color:var(--c);font-weight:600}}.pts{{flex:1;background:radial-gradient(circle,#a9afb6 .28mm,transparent .32mm) 0 0/5mm 5mm}}.bas{{margin-top:auto}}
+.c{{background:var(--c);color:#fff;padding:22mm 20mm}}.couv{{flex:1;display:flex;flex-direction:column}}.lune{{width:62mm;height:62mm;border-radius:50%;box-shadow:-13mm 9mm 0 0 #fff;margin:6mm 0 auto 26mm;transform:rotate(14deg)}}.couv h1{{font-size:44pt;font-weight:300;line-height:1.06;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}}.couv p{{font-size:16pt;margin:6mm 0 24mm;opacity:.88}}.nom{{display:flex;gap:10mm}}.nom span{{flex:2;border-top:.3mm solid #fff9;padding-top:2mm;font-size:10pt;opacity:.85}}.nom span+span{{flex:1}}
+</style></head><body>{corps}</body></html>"""
+
+
+def create_planner(title: str = "", audience: str = "", color: str = "bleu"):
+    import docmaker, studio, threading
+    titre, public = (title or "Mon planner de nuit").strip()[:48], (audience or "Pour celles et ceux qui travaillent la nuit").strip()[:70]
+    c = COULEURS.get((color or "bleu").lower().strip(), "")
+    if not c:
+        return "Couleurs possibles : " + ", ".join(COULEURS) + "."
+    nom = re.sub(r'[\\/:*?"<>|]+', " ", titre).strip() or "Planner"
+    studio.APPS.mkdir(parents=True, exist_ok=True)
+    p = studio.APPS / f"{nom}.html"
+    p.write_text(en_html(titre, public, c, ecran=True), encoding="utf-8")
+
+    def suite():
+        d = studio.ROOT / "PDF"
+        d.mkdir(parents=True, exist_ok=True)
+        for f in TAILLE:
+            for _ in range(3):
+                try:
+                    if docmaker.imprime(en_html(titre, public, c, f), d / f"{nom} {f}.pdf"):
+                        break
+                except Exception as x:
+                    print(f"[planner] PDF {f} : {type(x).__name__}", flush=True)
+        try:
+            studio.vignette(p, studio.APERCUS / f"{p.stem}.png")
+        except Exception as x:
+            print(f"[planner] vignette : {type(x).__name__}", flush=True)
+    threading.Thread(target=suite, daemon=True).start()
+    n = len(pages(titre, public))
+    return (f"Page créée : {p}\nPlanner de {n} pages, sans date, vendable toute l'année :\n- Mois, semaine qui commence le soir, fiche de nuit, sommeil de 18 h à 18 h.\n- Repas, courses, budget, habitudes, objectifs, notes, conditions d'usage.\n"
+            "- Les deux PDF, A4 et Letter américain, arrivent dans quelques minutes dans le dossier PDF de Jarvis.\n- Autre version : « crée un planner de nuit pour infirmières en vert ».\nImprimez-le et servez-vous-en une semaine avant de le vendre.")
+
+
+def dit(m):
+    from toolbox import plain
+    q = plain(m.string)
+    c = next((x for x in COULEURS if re.search(rf"\b{x}s?\b", q)), "bleu")
+    import instant
+    src = getattr(instant.SOURCE, "t", "") or m.string
+    x = re.search(r"\bpour (?:les |des |un |une )?([^,.;:!?]{3,40}?)(?: en | de couleur| couleur |, |$|[.!?])", re.sub(r"(?i)\bpour (?:etsy|moi|ma boutique|vendre)\b", "", src), re.I)
+    t = re.search(r"[«\"“]\s*([^»\"”]{3,48}?)\s*[»\"”]", src)
+    r = create_planner(t[1] if t else "", "Pour " + x[1].strip() if x else "", c)
+    import brain
+    brain._cartes("create_planner", r)
+    return r.split("\n", 1)[1]
+
+
+SPECS = [("create_planner", "Planner PDF de nuit sans date, 14 pages, A4 et Letter, prêt à imprimer ou à vendre sur Etsy. title = titre de couverture, audience = public visé, color = " + ", ".join(COULEURS) + ".",
+          {"type": "object", "properties": {"title": {"type": "string"}, "audience": {"type": "string"}, "color": {"type": "string", "enum": list(COULEURS)}}, "required": []})]
+FUNCS = {"create_planner": create_planner}
+DANGEROUS = set()

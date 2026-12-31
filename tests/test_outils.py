@@ -3754,6 +3754,28 @@ def test_sommeil():
         assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
 
 
+def test_planner():
+    import planner as k, instant, studio, docmaker, tempfile, pathlib, threading
+    P = k.pages("T", "P"); assert len(P) == 14
+    for f in k.TAILLE:
+        t = k.en_html("Mon <planner>", "Pour vous", "#2f5d8a", f); assert t.count('<section class="p') == 14 and "<planner>" not in t and k.TAILLE[f][0] in t
+    g, h, v = studio.APPS, docmaker.imprime, studio.vignette; vus = []
+    try:
+        studio.APPS = pathlib.Path(tempfile.mkdtemp()); docmaker.imprime = lambda page, d: vus.append(d.name) or True; studio.vignette = lambda *a: None
+        r = instant.answer("Crée un planner de nuit pour infirmières en vert"); assert "14 pages" in r, r
+        for x in threading.enumerate():
+            if x is not threading.current_thread() and x.daemon and "suite" in x.name: x.join(5)
+        t = (studio.APPS / "Mon planner de nuit.html").read_text(encoding="utf-8"); assert "Pour infirmières" in t and k.COULEURS["vert"] in t
+        assert "Mon planner de nuit A4.pdf" in vus, vus
+        assert "Couleurs possibles" in k.create_planner(color="fluo")
+    finally:
+        studio.APPS, docmaker.imprime, studio.vignette = g, h, v
+    for q, m in (("Une personne fait une hypoglycémie, je fais quoi ?", "15 g de sucre"), ("Quelqu'un convulse dans la salle d'attente", "ne"), ("Comment déposer une marque ?", "190 €"), ("Comment écrire une scène d'action ?", "Un but clair"), ("Comment faire une vidéo TikTok qui marche ?", "trois chiffres"),
+                 ("Comment régler la suspension de ma moto ?", "30 à 40 mm"), ("Comment répondre à une question piège en entretien ?", "restez calme"), ("Comment gagner en explosivité ?", "caisse"), ("Comment choisir une caméra pour filmer à moto ?", "Stabilisation"),
+                 ("Comment garder son sang-froid face à une insulte ?", "Soufflez"), ("Comment faire un bon planner PDF pour Etsy ?", "un seul problème")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
