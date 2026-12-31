@@ -3574,20 +3574,29 @@ def test_collage():
 
 
 def test_calendrier():
-    import calendrier as k, instant, mentale, datetime
+    import calendrier as k, instant, datetime
     D = datetime.date; N = k.nuits(2027, 3, 4, D(2027, 1, 4))
     assert D(2027, 1, 4) in N and D(2027, 1, 6) in N and D(2027, 1, 7) not in N and D(2027, 1, 11) in N and D(2027, 1, 1) not in N and len(N) == 156
     p = k.page(2027, "B", N, "x", k.CLAIR); assert p.count("<li") == 365 and p.count("<section") == 12 and "Pentecôte" in p
     j = lambda m, d: re.findall(r'<li class="([^"]*)"', p)[(D(2027, m, d) - D(2027, 1, 1)).days]
     assert "v" in j(2, 20) and "v" not in j(2, 19).split() and "v" in j(3, 7).split() and "v" not in j(3, 8).split() and "f" in j(3, 29).split()
-    vu, mentale.enregistre = [], None
-    mentale.enregistre = lambda *a: vu.append(a) or "/x/Jarvis/Visuels/c.png".replace("/x", str(TMP)) and TMP / "c.png"
-    import importlib
+    import studio, time
+    g, k._pose = k._pose, lambda a, c: TMP / "Calendrier 2027.html"
     try:
         r = instant.answer("Fais mon calendrier 2027 avec 3 nuits et 4 repos à partir du 4 janvier"); assert "156 nuits" in r and "zone B" in r, r
         assert "Quelle est la date" in instant.answer("Fais-moi un calendrier 2027 avec 2 nuits et 3 repos") and "zone C" in instant.answer("Crée un calendrier 2027 zone C")
     finally:
-        importlib.reload(mentale)
+        k._pose = g
+    if studio.navigateur():
+        v = studio.ROOT, studio.APPS, studio.APERCUS; studio.ROOT, studio.APPS, studio.APERCUS = TMP / "cal", TMP / "cal" / "Applis", TMP / "cal" / "a"
+        try:
+            t0 = time.time(); q = k._pose(2027, p); assert q.is_file() and time.time() - t0 < 2
+            f = TMP / "cal" / "PDF" / "Calendrier 2027.pdf"
+            while not f.is_file() and time.time() - t0 < 150:
+                time.sleep(1)
+            time.sleep(8); assert f.is_file() and f.stat().st_size > 1500
+        finally:
+            studio.ROOT, studio.APPS, studio.APERCUS = v
     assert k.demande("Fais un calendrier de publications pour janvier") is None and k.create_calendar(2027, 3, 4, "").startswith("Erreur")
     assert "Bonne année 20" in instant.answer("Bonne année Jarvis") and "Bonne année 20" not in (instant.answer("Écris-moi un message de bonne année pour mes clients") or "")
     for q, m in (("Quelles bonnes résolutions réalistes pour quelqu'un qui travaille de nuit ?", "Trois résolutions"), ("Un patient refuse de rendre une chambre et insulte tout le monde, comment je lui parle ?", "vraiment sortant"), ("Comment bien freiner en virage à moto ?", "avant le virage"),

@@ -44,8 +44,32 @@ footer{{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:9px;color:{t['doux']
 </style></head><body><h1>{annee}</h1><main>{"".join(cols)}</main><footer>{leg}</footer></body></html>"""
 
 
+def _pose(annee, claire):
+    """La page s'affiche tout de suite ; PDF et vignette se font derrière (Edge a dépassé 45 s sur le PC chargé, 31/12)."""
+    import docmaker, studio, threading
+    studio.APPS.mkdir(parents=True, exist_ok=True)
+    p = studio.APPS / f"Calendrier {annee}.html"
+    p.write_text(claire, encoding="utf-8")
+
+    def suite():
+        d = studio.ROOT / "PDF"
+        d.mkdir(parents=True, exist_ok=True)
+        for essai in range(3):
+            try:
+                if docmaker.imprime(claire, d / f"Calendrier {annee}.pdf"):
+                    break
+            except Exception as x:
+                print(f"[calendrier] PDF, essai {essai + 1} : {type(x).__name__}", flush=True)
+        try:
+            studio.vignette(p, studio.APERCUS / f"{p.stem}.png")
+        except Exception as x:
+            print(f"[calendrier] vignette : {type(x).__name__}", flush=True)
+    threading.Thread(target=suite, daemon=True).start()
+    return p
+
+
 def create_calendar(year=0, nights=0, rest=0, start="", zone="B"):
-    import mentale, pratique
+    import pratique
     t = D.today()
     a = int(year or (t.year + 1 if t.month > 10 else t.year))
     if not 2000 <= a <= 2100:
@@ -61,16 +85,14 @@ def create_calendar(year=0, nights=0, rest=0, start="", zone="B"):
             return "Erreur : donne la date de la première nuit d'un cycle, sinon le roulement serait faux."
         N = nuits(a, n, r, d)
         note = f"Roulement : {n} nuit{'s' if n > 1 else ''}, {r} repos, depuis le {'1er' if d.day == 1 else d.day} {MOIS[d.month - 1].lower()} {d.year}"
-    p = mentale.enregistre(f"Calendrier {a}", f"Calendrier {a}", page(a, zone, N, note, CLAIR), page(a, zone, N, note, SOMBRE), 1090, 790)
-    if isinstance(p, str):
-        return "Erreur : " + p
-    bilan = [f"Calendrier {a} sur une page A4, image et PDF : jours fériés" + (f", vacances de la zone {zone}." if a in VACANCES else ". Vacances scolaires non affichées : dates pas encore relues.")]
+    p = _pose(a, page(a, zone, N, note, CLAIR))
+    bilan = [f"Calendrier {a} sur une page A4 : jours fériés" + (f", vacances de la zone {zone}." if a in VACANCES else ". Vacances scolaires non affichées : dates pas encore relues.")]
     if N:
         fer = [x for j, x in pratique.feries(a) if j in N]
         sd = [D(a, 1, 1) + dt.timedelta(days=k) for k in range(365)]
         libres = sum(1 for j in sd if j.weekday() == 5 and not {j, j + dt.timedelta(days=1), j - dt.timedelta(days=1)} & N)
         bilan += [f"- {len(N)} nuits dans l'année, congés non déduits.", f"- Week-ends entièrement libres, vendredi soir compris : {libres}.", f"- Jours fériés où une nuit commence : {', '.join(fer) if fer else 'aucun'}."]
-    return f"Image créée : {p}\n" + "\n".join(bilan)
+    return f"Page créée : {p}\n" + "\n".join(bilan + ["Le PDF à imprimer arrive dans une minute, dans le dossier PDF de Jarvis."])
 
 
 def demande(message):

@@ -189,7 +189,10 @@ def _ouvre(nav, dossier, *args, limite=45):
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
         else:
             os.killpg(p.pid, 9)
-        p.wait(10)
+        try:
+            p.wait(10)
+        except subprocess.TimeoutExpired:
+            pass
         raise
 
 
