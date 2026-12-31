@@ -29,7 +29,7 @@ const accent = new THREE.Color(STATE_COL.idle);
 const mats = [];   // matériaux simples qui prennent la couleur de l'état
 const add = (m) => (mats.push(m), m);
 // Uniformes partagés : tout le mouvement est calculé par la carte graphique, le processeur ne fait presque rien
-const U = { t: { value: 0 }, amp: { value: 0.1 }, voix: { value: 0 }, vit: { value: 0 }, col: { value: accent }, px: { value: 1 }, onde: { value: 9 }, etat: { value: new THREE.Vector3() }, eclat: { value: 1 }, naiss: { value: 0 }, forme: { value: 0 }, centre: { value: new THREE.Vector4() } };
+const U = { t: { value: 0 }, amp: { value: 0.1 }, voix: { value: 0 }, vit: { value: 0 }, col: { value: accent }, px: { value: 1 }, onde: { value: 9 }, etat: { value: new THREE.Vector3() }, eclat: { value: 1 }, naiss: { value: 0 }, forme: { value: 0 }, avant: { value: new THREE.Color(STATE_COL.idle) }, neuf: { value: new THREE.Color(STATE_COL.idle) }, vire: { value: 9 }, centre: { value: new THREE.Vector4() } };
 const CALME = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 const reactor = new THREE.Group();   // l'orbe
@@ -37,12 +37,14 @@ scene.add(reactor);
 
 // Relief vivant : trois sinus croisés, bien moins cher qu'un vrai bruit et sans répétition visible
 const RELIEF = `
-uniform float t, amp, voix, vit, onde, eclat, naiss, forme; uniform vec4 centre; uniform vec3 etat;      // etat : écoute, réflexion, parole (0 à 1, se fondent l'un dans l'autre)
+uniform float t, amp, voix, vit, onde, eclat, naiss, forme; uniform vec4 centre; uniform vec3 etat, avant, neuf; uniform float vire;      // etat : écoute, réflexion, parole (0 à 1, se fondent l'un dans l'autre)
 // Réflexion : la peau se tord en bandes qui tournent les unes contre les autres
 vec3 tors(vec3 n){
   float a = etat.y * (sin(n.y*3.4 + t*1.25)*1.15 + sin(n.y*7. - t*.8)*.3), c = cos(a), s = sin(a);
   return vec3(c*n.x + s*n.z, n.y, c*n.z - s*n.x);
 }
+// Changement d'état : la nouvelle couleur descend du sommet, bordée d'un liseré clair
+vec4 teint(vec3 n){ float a = acos(clamp(n.y,-1.,1.)) + sin(atan(n.z,n.x)*3. + t)*.16; return vec4(mix(avant, neuf, smoothstep(a, a + .42, vire)), step(vire, 5.) * exp(-pow((a - vire + .1)*6., 2.))); }
 float relief(vec3 n){
   float a = sin(n.x*3.1 + vit*1.1 + sin(n.y*2.3 + vit*.7)*1.6) * sin(n.y*2.7 - vit*.9) * cos(n.z*3.3 + vit*.6);
   float b = sin(n.x*7.0 - vit*1.7 + n.y*4.0) * sin(n.z*6.2 + vit*1.3);
@@ -57,9 +59,9 @@ float relief(vec3 n){
 const FIB = (n, f) => { for (let i = 0; i < n; i++) { const y = 1 - (2 * i + 1) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963; f(i, Math.cos(a) * r, y, Math.sin(a) * r); } };
 const matPoints = (o) => new THREE.ShaderMaterial({ uniforms: { ...U, rayon: { value: o.rayon }, taille: { value: o.taille }, dessin: { value: o.dessin || 0 }, force: { value: o.force }, blanc: { value: o.blanc || 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
   vertexShader: `${RELIEF}
-uniform float rayon, taille, px, dessin; attribute float g; attribute vec2 cible; varying float l;
+uniform float rayon, taille, px, dessin; attribute float g; attribute vec2 cible; varying float l; varying vec4 te;
 void main(){
-  vec3 n = tors(position); float h = relief(n);
+  vec3 n = tors(position); float h = relief(n); te = teint(normalize(position));
   // Réussite : une partie des points s'envole puis renaît à sa place. Démarrage : l'orbe se forme à partir d'un nuage.
   float part = step(.7, fract(g * 7.31)), e = eclat / .72, vol = part * step(eclat, .72) * (1. - (1. - e) * (1. - e)) * (.7 + g * 1.3);
   float vie = mix(1., eclat < .72 ? (1. - e) * 2.2 : (eclat - .72) / .28, part), ne = smoothstep(g * .55, g * .55 + .45, naiss);
@@ -76,8 +78,8 @@ void main(){
   gl_PointSize = taille * px * gros * (10. / -m.z);
   gl_Position = projectionMatrix * m;
 }`,
-  fragmentShader: `uniform vec3 col; uniform float force, blanc; varying float l;
-void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float a = (1. - d) * (1. - d); gl_FragColor = vec4(mix(col, vec3(1.), blanc + l * .22), a * l * force); }` });
+  fragmentShader: `uniform float force, blanc; varying float l; varying vec4 te;
+void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float a = (1. - d) * (1. - d); gl_FragColor = vec4(mix(te.rgb, vec3(1.), min(1., blanc + l * .22 + te.a * .55)), a * (l + te.a * .7) * force); }` });
 function nuee(n, o) {
   const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), s = new Float32Array(n);
   FIB(n, (i, x, y, z) => { p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; s[i] = Math.random(); });
@@ -100,10 +102,10 @@ const filaments = (() => {
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute("g", new THREE.Float32BufferAttribute(g, 1));
   const m = new THREE.LineSegments(geo, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-    vertexShader: `${RELIEF} attribute float g; varying float l; void main(){ vec3 n = tors(normalize(position)); float h = relief(n); vec3 f = normalize(normalMatrix * n);
+    vertexShader: `${RELIEF} attribute float g; varying float l; varying vec4 te; void main(){ vec3 n = tors(normalize(position)); float h = relief(n); te = teint(normalize(position)); vec3 f = normalize(normalMatrix * n);
       float train = fract(g - t * .16 - vit * .05); l = naiss * naiss * (.1 + .5 * pow(1. - abs(f.z), 2.) + (.9 + etat.y * .8) * pow(train, 14. - etat.y * 6.)) * (f.z < 0. ? .4 : 1.) * (1. - forme * .93);
       gl_Position = projectionMatrix * modelViewMatrix * vec4(n * 1.95 * (1. + h), 1.); }`,
-    fragmentShader: `uniform vec3 col; varying float l; void main(){ gl_FragColor = vec4(mix(col, vec3(1.), l * .35), l); }` }));
+    fragmentShader: `varying float l; varying vec4 te; void main(){ gl_FragColor = vec4(mix(te.rgb, vec3(1.), min(1., l * .35 + te.a * .4)), l + te.a * .25); }` }));
   m.frustumCulled = false; reactor.add(m); return m;
 })();
 
@@ -387,6 +389,7 @@ function signal(quoi) {
   humeur = quoi; fin = performance.now() + (quoi === "ko" ? 850 : 650); touched = performance.now(); if (quoi === "ok") { eclat = CALME ? eclat : 0; choc = CALME ? choc : -0.4; vague(); } }
 U.naiss.value = CALME ? 1 : 0;
 for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = performance.now(); }, { passive: true });
+let vise3 = null;
 function frame(now) {
   requestAnimationFrame(frame);
   const idle = (FX.state || "idle") === "idle", goal = level > 2 ? 50 : LOW ? 33 : 22;
@@ -399,6 +402,7 @@ function frame(now) {
 
   const flash = now < fin, ko = flash && humeur === "ko" ? (fin - now) / 850 : 0;
   tmpCol.setHex(flash ? FLASH[humeur] : FX.perdu ? PERDU : FX.urgence && st !== "listening" ? ALERTE : STATE_COL[st]); if (!flash && st === "idle" && !FX.perdu && !FX.urgence) tmpCol.offsetHSL(Math.sin(t * 0.11) * 0.025, 0, 0);      // en veille, la teinte dérive à peine
+  { const c = flash ? FLASH[humeur] : FX.perdu ? PERDU : FX.urgence && st !== "listening" ? ALERTE : STATE_COL[st]; if (c !== vise3) { U.avant.value.copy(vise3 === null ? tmpCol : accent); vise3 = c; U.vire.value = CALME ? 9 : 0; } if (U.vire.value < 9) U.vire.value = Math.min(9, U.vire.value + dt * (flash ? 7 : 3.4)); U.neuf.value.copy(CALME ? accent : tmpCol); }
   accent.lerp(tmpCol, Math.min(1, dt * (flash ? 12 : 3)));
   but.set(st === "listening" ? 1 : 0, st === "thinking" && !CALME ? 1 : 0, st === "speaking" ? 1 : 0); poids.lerp(but, Math.min(1, dt * 2.6));
   if (eclat < 1) eclat = Math.min(1, eclat + dt * 0.85); U.eclat.value = eclat;

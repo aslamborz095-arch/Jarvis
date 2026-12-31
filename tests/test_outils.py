@@ -3639,6 +3639,22 @@ def test_doublons():
         assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
 
 
+def test_lettres():
+    import lettres as k, instant, docmaker
+    vu, g = [], docmaker.create_document; docmaker.create_document = lambda t, c, f="docx": vu.append((t, c)) or f"Document créé : {TMP / 'Jarvis' / 'x.docx'}"
+    try:
+        for q, t, m in (("Écris une lettre pour récupérer ma caution de 800 euros", "dépôt de garantie", "800 €"), ("Fais-moi un courrier de demande de cumul d'activités pour mon coaching", "cumul", "2020-69"),
+                        ("Rédige une lettre, ma commande n'a jamais été livrée", "non livrée", "L216-6"), ("Prépare une lettre pour contester une facture de 29,40 euros", "contestation", "29,40 €")):
+            r = instant.answer(q); assert r and "Lettre prête" in r and "À compléter" in r and t in vu[-1][0] and m in vu[-1][1], (q, r, vu[-1:])
+        assert len(vu) == 4 and all("Madame, Monsieur," in c and "@" not in c and "établissement d" not in c for _, c in vu)
+        assert "montant du dépôt" not in vu[0][1] and k.create_letter("autre").startswith("Erreur")
+    finally:
+        docmaker.create_document = g
+    for q, m in (("Comment régler un différend avec un propriétaire qui garde la caution ?", "remise des clés"), ("Comment savoir si mes freins de voiture sont usés ?", "3 mm"), ("Comment écrire la fin d'un roman ?", "premier chapitre"), ("Quelles prises de lutte apprendre en premier ?", "Position"),
+                 ("Comment lancer un compte TikTok à zéro abonné ?", "1080 × 1920"), ("Comment se garer avec une moto en ville, c'est autorisé sur le trottoir ?", "35 €"), ("Comment demander une augmentation à l'hôpital ?", "grille"), ("Comment ranger un petit appartement ?", "Quatre sacs")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
