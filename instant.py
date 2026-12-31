@@ -452,6 +452,11 @@ def _schema(m):
 
 
 def _seances(m):
+    if re.search(r"semaine", m.string) and re.search(r"gagne|rapporte|revenu|combien", m.string) and not re.search(r"\ban\b|annee|vacances|salaire|suisse|francs", m.string):      # « 840 € par mois » oubliait que le mois a plus de quatre semaines (31/12)
+        n, p = int(m[1] or m[3]), int(m[2] or m[4]); f = lambda x: f"{round(x):,}".replace(",", " ")
+        b = n * p * 52 / 12; c = b * .258
+        return (f"{n} séances à {p} € par semaine :\n- Par semaine : {f(n * p)} €.\n- Par mois, en moyenne : {f(b)} €, car un mois compte 4,33 semaines.\n- Cotisations de micro-entreprise, environ 25,8 % : {f(c)} €.\n- Il vous reste environ {f(b - c)} € par mois, avant impôt et trajets.\n\n"
+                f"Plus réaliste, avec huit semaines sans séance dans l'année : {f(n * p * 44 / 12 * .742)} € par mois.\nTaux 2026 des activités libérales, formation comprise ; un quart de cotisations en moins la première année si vous obtenez l'ACRE.")
     if not (re.search(r"semaine", m.string) and re.search(r"\ban\b|annee", m.string) and re.search(r"gagne|rapporte|revenu|combien", m.string)) or re.search(r"apres|charges|impot|net|vacances|mois", m.string):
         return None
     n, p = int(m[1] or m[3]), int(m[2] or m[4]); f = lambda x: f"{x:,}".replace(",", " ")
@@ -1647,6 +1652,8 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?:(?:lance|mets|demarre|affiche|fais|prepare)(?:-moi| moi)? )?(?:une? |le |mon )?tabata(?: de \d+ (?:tours?|rounds?|series?))?", _chrono),
     (r"(?:lance|mets|demarre)(?:-moi| moi)? \d+ (?:rounds?|reprises?) de .{4,80}", _chrono),
     (r"(?=.*\b(?:seance|cours|entrainement|programme)\b)(?=.*\blutte\b)(?=.*\b(?:enfants?|petits|eveil|[6-9] ans|10 ans)\b)(?!.*\b(?:semaines?|mois|prix|tarif|combien|assurance|chute|pleur\w*|calmer|peur|blesse\w*|refuse|timide|ados?|affiche|flyer|pdf|word|document)\b).{15,120}", _relu("seance_enfants")),
+    (r"(?=.*\b(?:lausanne|vaud)\b)(?=.*\b(?:sion|valais)\b)(?=.*\bgeneve\b)(?=.*\b(?:compar\w*|tableau|mieux|choisir|entre|difference|vivre)\b)(?!.*\b(?:train|trajet|route|distance|km)\b).{15,140}", _relu("trois_villes_suisses")),
+    (r"(?:(?:peux tu|tu peux) )?(?:me )?(?:cree|creer|fais|faire|prepare|fabrique|genere|dessine|imprime)(?:[ -]moi)? (?:une |l'|un |le )?(?:affiche|flyer|poster)(?: a4)? (?:pour |de |des |d'|sur )(?:mes |des |les |mon |un |le )?(?:cours|seances?|activite|coaching)\b(?=.*\b(?:lutte|boxe|mma|coach\w*|sport\w*)\b)(?!.*\b(?:tournoi|gala|combat du|modifie|change)\b).{0,150}", lambda m: __import__("affiche").dit(m)),
     (r"(?=.*\bgeneve\b)(?=.*\b(?:lausanne|vaud)\b)(?=.*\b(?:compar\w*|difference|mieux|choisir|plutot|ou|entre)\b)(?=.*\b(?:securite|surete|vie|vivre|travailler|installer|salaire|agent)\b)(?!.*\b(?:train|trajet|route|distance|km|heures?|\d{3,})\b).{15,120}", _relu("geneve_lausanne")),
     (r"(?=.*\bintercoms?\b)(?=.*\b(?:choisir|meilleur|conseil\w*|quel|lequel|recommand\w*|acheter)\b)(?!.*\b(?:[2-9]\d\d|installer|reparer|appairer|connecter|prix)\b).{12,110}", _relu("intercom")),
     (r"(?=.*\b(?:arme a feu|pistolet|fusil|revolver|coups? de feu|tireur|tirs?|fusillade)\b)(?=.*\b(?:que faire|quoi faire|comment|reagir|reagis|dois-je|je fais)\b)(?!.*\b(?:film|histoire|chapitre|roman|jeu|port d'arme|loi|scene)\b).{12,130}", _relu("arme_feu")),

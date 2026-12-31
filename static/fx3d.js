@@ -461,6 +461,7 @@ function frame(now) {
   voix += (v - voix) * Math.min(1, dt * (FX.voix != null ? 22 : 12));
   // Urgence : l'orbe bat comme un cœur, deux temps, 70 par minute
   const ph = (t * 1.17) % 1, bat = FX.urgence && !CALME ? Math.exp(-Math.pow((ph - .12) * 15, 2)) + .6 * Math.exp(-Math.pow((ph - .34) * 13, 2)) : 0;
+  if (st === "thinking" && signe.vu && signe.jusqu && now > signe.jusqu + 5000 && level < 3 && !CALME) { signe.jusqu = now + 6500; signe.min = now + 2300; }      // attente longue : le symbole se reforme toutes les douze secondes
   const montre = now < signe.min || st === "thinking" && now < signe.jusqu; if (FX.urgence || FX.perdu) signe.jusqu = signe.min = 0;
   if (U.glisse.value < 1) U.glisse.value = Math.min(1, U.glisse.value + dt * 3.2);
   U.forme.value = Math.max(0, Math.min(1, U.forme.value + dt * (montre ? 1.25 : -1.5))); U.centre.value.set(reactor.position.x, reactor.position.y, reactor.position.z, reactor.scale.x);

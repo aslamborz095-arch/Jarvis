@@ -3863,6 +3863,22 @@ def test_agenda_lien():
         assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
 
 
+def test_affiche_cours():
+    import affiche as k, instant, visuel, billing
+    L = k.lignes_dites("Fais une affiche pour mes cours de lutte pour débutants, mardi et jeudi de 18h à 19h30 à Saint-Avertin, 35 euros la séance"); assert L == ["Débutants", "Mardi et jeudi, 18 h à 19 h 30", "Saint-Avertin", "35 € la séance"], L
+    for s in k.TONS:
+        t = k.page(s, "Cours <b>", ["[tarif]"], "06"); assert "<mark>[tarif]</mark>" in t and "<b>" not in t.split("<h1>")[1][:30]
+    p, b, d = visuel.photo, billing._lit, visuel.SORTIE; vus = []
+    try:
+        visuel.photo = lambda h, g, *a: vus.append((g, h)) or True; billing._lit = lambda *a: {}
+        r = instant.answer("Fais-moi une affiche pour mes cours de lutte à domicile"); assert "L'affiche est prête" in r and "téléphone" in r and "tarif" in r, r
+        assert [g for g, _ in vus] == ["affiche", "carre"] and "Cours de lutte à&nbsp;domicile" in vus[0][1]
+    finally:
+        visuel.photo, billing._lit, visuel.SORTIE = p, b, d
+    r = instant.answer("Combien je gagne si je fais 6 séances à 35 euros par semaine ?"); assert "910 €" in r and "675 €" in r, r
+    r = instant.answer("Crée un tableau comparatif entre Lausanne, Sion et Genève pour y vivre"); assert r.startswith("| |") and "Sion" in r, r[:80]
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
