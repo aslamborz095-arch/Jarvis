@@ -456,7 +456,7 @@ function signal(quoi) {
   humeur = quoi; fin = performance.now() + (quoi === "ko" ? 1500 : 1350); touched = performance.now(); if (quoi === "ok") { eclat = CALME ? eclat : 0; choc = CALME ? choc : -0.4; vague(); } issue(quoi); }
 U.naiss.value = CALME ? 1 : 0;
 for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = performance.now(); }, { passive: true });
-let vise3 = null;
+let vise3 = null; const lum = document.getElementById("s-lum"); if (lum) lum.vu = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const idle = (FX.state || "idle") === "idle", goal = level > 2 ? 50 : LOW ? 33 : 22;
@@ -513,6 +513,9 @@ function frame(now) {
     D.tete.position.set(Math.cos(a) * 3.18, Math.sin(a) * 3.18, 0); D.tete.material.opacity = D.vu * (D.fin ? 0.9 * fort : 0); }
   { const on = document.body.classList.contains("repos") && !dixieme.fin; J24.vu += ((on ? 1 : 0) - J24.vu) * Math.min(1, dt * (on ? 0.9 : 5)); jour24.visible = J24.vu > 0.01;
     if (jour24.visible) { const d = new Date(), a = angle24(d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600); maintenant.position.set(Math.cos(a) * 3.2, Math.sin(a) * 3.2, 0); for (const m of J24.mats) m.opacity = m.userData.op * J24.vu; if (!CALME) maintenant.scale.setScalar(0.5 + 0.07 * Math.sin(t * 1.4)); } }
+  if (lum) { const on = document.body.classList.contains("scene") && !FX.perdu; if (on || lum.vu > 0.01) {      // la lumière de l'orbe tombe sur la fiche
+    const but2 = on ? (st === "speaking" ? 0.42 + voix * 0.75 : st === "thinking" ? 0.5 + 0.2 * Math.sin(t * 3.1) : 0.5 + 0.06 * Math.sin(t * 1.5)) + (1 - eclat) * 0.5 + bat * 0.5 : 0; lum.vu += (but2 - lum.vu) * Math.min(1, dt * (st === "speaking" ? 14 : 4));
+    lum.style.opacity = Math.min(1, lum.vu).toFixed(3); if (!CALME) lum.style.transform = `translate3d(${(regard.x * 130).toFixed(1)}px,${(-regard.y * 26).toFixed(1)}px,0) scale(${(1 + voix * 0.22).toFixed(3)})`; } }
   onde.scale.setScalar(1 + (1 - Math.pow(1 - eclat, 3)) * 1.15); onde.material.opacity = eclat < 1 ? (1 - eclat) * 0.8 : 0;
   const souffle = 1 + 0.05 * Math.sin(t * 1.5) + voix * 0.22;
   recu = Math.max(0, recu - dt * 1.7); touche = Math.max(0, touche - dt * 2.4);

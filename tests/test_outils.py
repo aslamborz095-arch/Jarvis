@@ -3905,6 +3905,23 @@ def test_playlist_meteo_heure():
         brain._TLS.essai = None
 
 
+def test_defi():
+    import defi as k, instant, studio, brain, datetime as D
+    assert [k.choix(q) for q in ("un défi de squats", "défi gainage", "défi marche", "défi sportif")] == ["squats", "gainage", "marche", ""]
+    r = k.challenge_page("pompes", "2027-01-01", 20); h = (studio.APPS / k.NOM).read_text(encoding="utf-8")
+    assert "Défi de janvier : pompes, 31 jours" in r and '"max": 20' in h and '"n": 31' in h and "__" not in h.split("<main>")[1].split("<script>")[0], r
+    assert "Défi d’avril" in k.challenge_page("squats", "2027-04-01") and "Défi 30 jours" in k.challenge_page("marche", "2027-04-12")
+    c, brain._cartes = brain._cartes, lambda *a: None
+    try:
+        r = instant.answer("Donne-moi un défi sportif pour janvier"); assert "Défi de janvier : pompes" in r and "Autre choix" in r, r
+        r = instant.answer("Crée un défi gainage de 30 jours, je tiens 60 secondes"); assert "gainage" in r and "60 s" in r, r
+    finally:
+        brain._cartes = c
+    for q, x in (("Combien de temps pour lire 220 pages ?", "3 h 40"), ("Combien coûte une vignette suisse en 2027 ?", "40 francs"), ("Quels exercices pour renforcer mes genoux ?", "Chaise contre le mur"),
+                 ("Écris-moi un message de bonne année pour mes clients de coaching", "Trois messages"), ("Quelle différence entre un planner daté et non daté ?", "Non daté")):
+        assert x in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

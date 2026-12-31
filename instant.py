@@ -276,6 +276,30 @@ def _paie_agent(m):
             f"- Retenues : cotisations, chômage, accidents, 2e pilier à {a.group(1) if a else 26} ans.\n- Encore à payer : impôt et assurance maladie.{imp}\n- Nuits et dimanches : des suppléments s'ajoutent, à lire dans le contrat.\nDites « simule mon salaire {lieu} avec 4 420 francs » pour voir ce qui reste à la fin du mois.")
 
 
+def _lecture(m):
+    """« Combien de temps pour lire 220 pages ? » : 250 mots par page, 250 mots par minute."""
+    n = int(re.search(r"\b(\d{1,4}) pages?\b", m.string).group(1))
+    if n < 5:
+        return None
+    h = lambda x: f"{x} min" if x < 60 else f"{x // 60} h" + (f" {x % 60:02d}" if x % 60 else "")
+    s = -(-n // 30)
+    return (f"{n} pages : environ {h(n)} de lecture tranquille.\n- Lecteur rapide : {h(round(n * .7))}. Texte difficile, ou lu pour corriger : {h(round(n * 1.7))}.\n- À trente minutes par soir : {s} soir{'s' if s > 1 else ''}.\n"
+            "Repère : une minute par page de roman. Chronométrez dix pages pour avoir votre vraie vitesse.")
+
+
+def _change_simple(m):
+    """L'euro et le franc suisse expliqués avec le cours du jour."""
+    import money
+    x = re.search(r"1 EUR = ([\d.]+) CHF", money.currency_convert(1, "EUR", "CHF"))
+    if not x:
+        return None
+    t = float(x.group(1)); f = lambda v: f"{v:,.0f}".replace(",", " "); g = lambda v: f"{v:.3f}".replace(".", ",")
+    return (f"Un euro s'échange contre {g(t)} franc suisse aujourd'hui (cours de la Banque centrale européenne).\n"
+            f"- Vous donnez 100 euros : vous recevez {f(100 * t)} francs.\n- Vous gagnez 4 000 francs : cela fait {f(4000 / t)} euros.\n"
+            + ("- Sous 1, le franc vaut plus que l'euro. Plus le chiffre baisse, plus un salaire suisse vaut cher en France.\n" if t < 1 else "- Au-dessus de 1, l'euro vaut plus que le franc. Plus le chiffre baisse, plus un salaire suisse vaut cher en France.\n")
+            + "- La banque prend une marge, souvent cachée dans son taux : comparez toujours avec ce cours.\nLe cours change chaque jour. Dites « convertis 500 euros en francs » pour le calcul.")
+
+
 def _google(go):
     """Lecture Google sans IA. Accès coupé : dit tout de suite pourquoi, au lieu de laisser l'IA chercher."""
     import google_apps
@@ -1161,6 +1185,13 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:prises?|techniques?|bases?)\b)(?=.*\blutte\b)(?=.*\b(?:premier|premieres?|debutant\w*|commencer|apprendre)\b)(?!.*\b(?:seance|cours|enfants?|exercices?)\b).{12,120}", _relu("premieres_prises")),
     (r"(?=.*\btiktok\b)(?=.*\b(?:lancer|commencer|demarrer|zero|debuter|percer)\b)(?!.*\b(?:heure|plan|calendrier|script|idees?)\b).{12,120}", _relu("lancer_tiktok")),
     (r"(?=.*\b(?:garer|gare|stationne\w*|parking)\b)(?=.*\b(?:motos?|scooter|§M)\b).{12,130}", _relu("garer_moto")),
+    (r"(?=.*\b(?:defi|challenge)\b)(?=.*\b(?:sport\w*|pompes?|squats?|gainage|planche|abdos|tractions?|corde|marche|etirements?|souplesse|30 jours|trente jours|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b)(?=.*\b(?:fais|cree|donne|propose|lance|prepare|trouve|veux|voudrais|idee)\b)(?!.*\b(?:ecriture|lecture|tiktok|instagram|video|clients?|budget|epargne|script|legende|nom)\b).{10,130}", lambda m: __import__("defi").dit(m)),
+    (r"(?=.*\bcombien (?:de temps|d'heures)\b)(?=.*\b(?:lire|lecture)\b)(?=.*\b\d{1,4} pages?\b)(?!.*\b(?:audio|ecrire|voix)\b).{12,110}", _lecture),
+    (r"(?=.*\b(?:taux de change|cours|change)\b)(?=.*\beuros?\b)(?=.*\bfrancs?(?: suisses?)?\b)(?=.*\b(?:explique\w*|comprendre|comment (?:ca |cela )?(?:marche|fonctionne)|simplement|c'est quoi)\b)(?!.*\d).{12,120}", _change_simple),
+    (r"(?=.*\bvignettes?\b)(?=.*\bsuisse\b)(?=.*\b(?:combien|prix|cout\w*|tarif|acheter|valable|valide|obligatoire|moto)\b)(?!.*\b(?:trajet|aller|plein|peages?)\b).{12,110}", _relu("vignette_suisse")),
+    (r"(?=.*\bgenoux?\b)(?=.*\b(?:renforcer|muscler|proteger|solidifier|stabiliser|exercices?)\b)(?!.*\b(?:entorse|operation|opere|gonfle|craque|roman|scene|dessine)\b).{12,120}", _relu("renforcer_genoux")),
+    (r"(?=.*\b(?:message|sms|mot|texte|mail|voeux)\b)(?=.*\b(?:bonne annee|nouvel an|voeux)\b)(?=.*\b(?:clients?|eleves?)\b).{12,120}", _relu("voeux_clients")),
+    (r"(?=.*\bplanners?\b)(?=.*\bdates?\b)(?=.*\b(?:non|sans|pas|ou|difference)\b)(?=.*\b(?:difference|choisir|mieux|vaut|vendre|ou|entre)\b)(?!.*\b(?:cree|fais|genere|sortie)\b).{12,120}", _relu("planner_date")),
     (r"(?:(?:peux[ -]tu|tu peux) )?(?:me )?(?:(?:fais|faire|cree|creer|prepare|propose|donne|trouve|compose|genere)(?:[ -]moi)? )(?:une |la |ma )?(?:bonne |nouvelle )?playlist\b(?!.*\b(?:youtube|telephone)\b).{0,90}", lambda m: __import__("playlist").dit(m)),
     (r"(?=.*\b(?:salaire|paye|paie|gagne|gagner|touche)\b)(?=.*\bnet\b)(?=.*\bagents? de (?:securite|surete)\b)(?=.*\b(?:suisse|geneve|vaud|valais|neuchatel|jura|berne|lausanne|sion|montreux|vevey|nyon|martigny|fribourg)\b)(?!.*\d{3})(?!.*\b(?:tableau|compare\w*|difference|mail|lettre)\b).{15,140}", _paie_agent),
     (r"(?=.*\baugmentation\b)(?=.*\b(?:comment|demander|negocier|obtenir)\b)(?=.*\b(?:responsable|chef|cadre|direction)\b)(?=.*\b(?:surete|securite)\b)(?!.*\b(?:mail|lettre|suisse|loyer|message)\b).{15,130}", _relu("augmentation_hopital")),
