@@ -1,22 +1,59 @@
 """Contrôle de sécurité du PC : antivirus, pare-feu, mises à jour, accès à distance. Lecture seule, aucun réglage modifié (31/12)."""
-import datetime, json, os, re
+import datetime, os, re
 
-PS = r"""$ErrorActionPreference='SilentlyContinue';$o=@{};
-$m=Get-MpComputerStatus; if($m){$o.temps_reel=$m.RealTimeProtectionEnabled;$o.age=[int]$m.AntivirusSignatureAge;$o.analyse=[long]$m.QuickScanAge}
-$o.autres=@(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct | ForEach-Object {$_.displayName});
-$o.parefeu=@(Get-NetFirewallProfile | Where-Object {-not $_.Enabled} | ForEach-Object {$_.Name}); $o.pf_lu=[bool](Get-NetFirewallProfile);
-$d=(New-Object -ComObject Microsoft.Update.AutoUpdate).Results.LastInstallationSuccessDate; if($d){$o.maj=$d.ToString('yyyy-MM-dd')}
-$o.redemarrer=Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired';
-$o.uac=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System').EnableLUA;
-$o.bureau_distant=(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server').fDenyTSConnections;
-$o.build=[Environment]::OSVersion.Version.Build; $o | ConvertTo-Json -Compress"""
+CV = r"SOFTWARE\Microsoft\Windows\CurrentVersion"
+
+
+def _val(cle, nom):
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, cle, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as k:
+            return winreg.QueryValueEx(k, nom)[0]
+    except OSError:
+        return None
+
+
+def _sous(cle):
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, cle, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as k:
+            return [winreg.EnumKey(k, i) for i in range(winreg.QueryInfoKey(k)[0])]
+    except OSError:
+        return []
+
+
+def _date(n):
+    """Heure Windows (centaines de nanosecondes depuis 1601) → date."""
+    return datetime.date(1601, 1, 1) + datetime.timedelta(days=n // 864_000_000_000) if n else None
 
 
 def lire():
-    import pctools
-    t = pctools._ps(PS, 75)
-    m = re.search(r"\{.*\}", t, re.S)
-    return json.loads(m[0]) if m else {}
+    """Tout vient du registre : une seconde. PowerShell dépassait 75 s sur le PC chargé (31/12)."""
+    import psutil
+    d, df = {}, r"SOFTWARE\Microsoft\Windows Defender"
+    try:
+        marche = psutil.win_service_get("WinDefend").status() == "running"
+        coupe = _val(df + r"\Real-Time Protection", "DisableRealtimeMonitoring") == 1 or _val(r"SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring") == 1
+        d["temps_reel"] = marche and not coupe
+    except Exception:
+        pass      # non lu : dit tel quel, jamais supposé
+    if isinstance(v := _val(df + r"\Signature Updates", "SignaturesLastUpdated"), bytes) and (j := _date(int.from_bytes(v[:8], "little"))):
+        d["age"] = max(0, (datetime.date.today() - j).days)
+    av = r"SOFTWARE\Microsoft\Security Center\Provider\Av"
+    d["autres"] = [n for k in _sous(av) if (n := _val(av + "\\" + k, "DISPLAYNAME"))]
+    pf = r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy"
+    e = {n: _val(pf + "\\" + k, "EnableFirewall") for n, k in (("Private", "StandardProfile"), ("Public", "PublicProfile"), ("Domain", "DomainProfile"))}
+    d["pf_lu"], d["parefeu"] = any(v is not None for v in e.values()), [n for n, v in e.items() if v == 0]
+    paq, dates = CV + r"\Component Based Servicing\Packages", []
+    for k in _sous(paq):
+        if k.startswith("Package_for_RollupFix") and (h := _val(paq + "\\" + k, "InstallTimeHigh")) is not None:
+            dates.append(_date((h << 32) + (_val(paq + "\\" + k, "InstallTimeLow") or 0)))
+    if dates := [x for x in dates if x]:
+        d["maj"] = max(dates).isoformat()
+    d["redemarrer"] = bool(_sous(CV + r"\WindowsUpdate\Auto Update") and "RebootRequired" in _sous(CV + r"\WindowsUpdate\Auto Update"))
+    d["uac"], d["bureau_distant"] = _val(CV + r"\Policies\System", "EnableLUA"), _val(r"SYSTEM\CurrentControlSet\Control\Terminal Server", "fDenyTSConnections")
+    d["build"] = int(_val(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber") or 0)
+    return d
 
 
 def bilan(d, auj=None):
