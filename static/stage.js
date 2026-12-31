@@ -29,7 +29,7 @@
   let part = 0;
   function ouvrir(titre, plein) {
     clearTimeout(part); document.body.classList.remove("range");
-    $("s-titre").textContent = titre; $("s-outils").replaceChildren(); $("s-corps").replaceChildren(); $("s-corps").scrollTop = 0;
+    window.decode ? window.decode($("s-titre"), titre) : ($("s-titre").textContent = titre); $("s-outils").replaceChildren(); $("s-corps").replaceChildren(); $("s-corps").scrollTop = 0;
     $("stage").classList.toggle("plein", !!plein);
     $("stage").hidden = false; document.body.classList.add("scene");
     window.FX3D?.suivre?.();

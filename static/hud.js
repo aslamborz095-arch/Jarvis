@@ -249,13 +249,22 @@ function evolveCard(e) {
   choix("Amélioration testée", e.text, "", [["Activer", true], ["Écarter", false]], (ok) => api("/api/evolution/apply", { method: "POST", body: JSON.stringify({ name: e.name, approve: ok }) }));
 }
 const LABELS = { listening: "J'ÉCOUTE", thinking: "ANALYSE", speaking: "RÉPONSE", "": "EN VEILLE" };
+// Un texte se décode : les lettres défilent puis se fixent de gauche à droite (état, titre d'une fiche)
+const CHIFFRE = "ABCDEFGHJKLMNPRSTUVXYZ0123456789+/<>";
+window.decode = (el, t) => {
+  clearInterval(el._d); el.setAttribute("aria-label", t);
+  if (document.hidden || t.length > 70 || matchMedia("(prefers-reduced-motion:reduce)").matches) { el.textContent = t; return; }
+  const min = el.id !== "state", n = t.length, pas = Math.max(1, n / 11); let k = 0;
+  const image = () => { k += pas; el.textContent = k >= n ? t : t.slice(0, Math.floor(k)) + [...t.slice(Math.floor(k), Math.floor(k + 5))].map((c) => c === " " ? c : (min ? CHIFFRE[Math.random() * CHIFFRE.length | 0].toLowerCase() : CHIFFRE[Math.random() * CHIFFRE.length | 0])).join(""); if (k >= n) clearInterval(el._d); };
+  image(); el._d = setInterval(image, 34);
+};
 function setState(s, label) {
   document.body.classList.remove("listening", "thinking", "speaking");
   if (s) { document.body.classList.add(s); reveille(); }
   if (window.FX) FX.state = s || "idle";
   const t = label || (!s && coupe ? "LIAISON PERDUE" : !s && window.FX?.urgence ? "URGENCE" : LABELS[s]) || "EN VEILLE";
-  if ($("state").textContent !== t) { $("state").classList.remove("neuf"); void $("state").offsetWidth; $("state").classList.add("neuf"); }
-  $("state").textContent = t; $("state").dataset.text = t;
+  const change = $("state").dataset.text !== t; if (change) { $("state").classList.remove("neuf"); void $("state").offsetWidth; $("state").classList.add("neuf"); }
+  $("state").dataset.text = t; if (change) decode($("state"), t);
 }
 
 // ---------- Écriture animée des réponses (écran d'accueil) ----------

@@ -3823,6 +3823,17 @@ def test_exercices():
         assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
 
 
+def test_repas_oeufs():
+    import instant
+    r = instant.answer("Combien de protéines dans 200 g de thon et 3 œufs ?"); assert "52 g" in r and "Total : environ 72 g" in r, r
+    r = instant.answer("Combien de protéines dans 3 œufs et 100 g de pain ?"); assert "3 œufs" in r and "Total" in r, r
+    assert "20 g de protéines pour 3 œufs" in instant.answer("Combien de protéines dans 3 œufs ?")
+    for q, m in (("Comment annoncer à ma copine que je veux partir en Suisse ?", "décider avec toi"), ("Quelles sont les étapes pour vendre mon planner sur Etsy cette semaine ?", "Jour 1"), ("Quel est le meilleur moment pour partir en Suisse côté impôts ?", "du 1er janvier au jour du départ"),
+                 ("Comment faire la bande-annonce de mon roman ?", "une seule promesse"), ("Est-ce que je peux cumuler hôpital et micro-entreprise ?", "autorisation écrite"), ("Comment gérer un patient qui a peur des piqûres ?", "aiguilles"), ("Que faire si je perds mon badge professionnel à l'hôpital ?", "désactiver"),
+                 ("Comment annoncer à mes parents que je pars vivre en Suisse ?", "vous perdre")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

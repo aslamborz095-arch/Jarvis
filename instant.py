@@ -448,6 +448,14 @@ FECULE = (("riz", "riz", 7.5, 2.7), ("pates?", "pâtes", 12, 5), ("lentilles", "
 
 
 def _proteines(q):
+    if (o := re.search(r"\b(\d{1,2}|un|deux|trois|quatre|cinq|six) (?:gros |petits )?(?:oeufs?|ufs?)\b", q)) and re.search(r"\b\d{2,4} ?(?:g|grammes?)\b", q):      # œufs et aliments pesés ensemble : les œufs disparaissaient, ou le reste (31/12)
+        k = {"un": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6}.get(o[1]) or int(o[1])
+        x = [(int(g), next((a for a in FECULE + PROT if re.search(rf"\b(?:{a[0]})\b", t)), None)) for g, t in re.findall(r"\b(\d{2,4}) ?(?:g|grammes?) (?:de |d')?(.+?)(?= et |,|\+| \d{1,4} ?|$)", q)]
+        if x and all(b for _, b in x):
+            i = lambda v: f"{v:.0f}"
+            return ("Protéines du repas :\n" + "\n".join(f"- {g} g de {b[1]} : {i(g * b[2] / 100)} g" + (f" pesés crus, {i(g * b[3] / 100)} g pesés cuits." if b[3] else ".") for g, b in x) + f"\n- {k} œuf{'s' if k > 1 else ''} : {i(k * 6.5)} g.\n"
+                    f"Total : environ {i(sum(g * b[2] / 100 for g, b in x) + k * 6.5)} g" + (" si la viande et les féculents sont pesés crus." if any(b[3] for _, b in x) else "."))
+        return None
     v = [(int(g), next((a for a in FECULE + PROT if re.search(rf"\b(?:{a[0]})\b", x)), None)) for g, x in re.findall(r"\b(\d{2,4}) ?(?:g|grammes?) (?:de |d')?(.+?)(?= et \d|,|\+| \d{2,4} ?g|$)", q)]
     if len(v) > 1 and all(a for _, a in v) and not re.search(r"\bpar jour|besoin", q):      # tout le repas, pas seulement le premier aliment (29/12)
         n = lambda x: f"{x:.0f}" if x >= 10 else f"{x:.1f}".replace(".", ",")
@@ -1185,6 +1193,12 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\bcravate\b)(?=.*\b(?:noeud|nouer|mettre|faire)\b).{8,90}", _relu("cravate")),
     (r"(?=.*\b(?:enfant|fils|fille|petit)\b)(?=.*\b(?:colere|crise|hurle|caprice)\b)(?=.*\b(?:calmer|gerer|comment|faire)\b)(?!.*\b(?:epilepsie|asthme|convuls\w*|lutte|cours|urgences|hopital|perdu)\b).{12,110}", _relu("enfant_colere")),
     (r"(?=.*\b(?:evier|lavabo|canalisation|douche)\b)(?=.*\b(?:deboucher|bouchee?|s'ecoule (?:pas|mal))\b).{8,100}", _relu("evier")),
+    (r"(?=.*\bplanners?\b)(?=.*\b(?:etapes?|lancer|publier|mettre en vente|mettre en ligne|vendre)\b)(?=.*\b(?:etapes?|semaine|publier|mettre en (?:vente|ligne))\b)(?!.*\b(?:prix|tags?|photos?|annonce|combien|reste|plus de)\b).{12,130}", _relu("planner_semaine")),
+    (r"(?=.*\b(?:cumuler?|cumul|avoir)\b)(?=.*\b(?:hopital|fonctionnaire|agent public|fonction publique|contractuel)\b)(?=.*\b(?:micro[ -]?entreprise|auto[ -]?entrepreneur|activite|coach\w*|deuxieme|second)\b)(?!.*\b(?:lettre|courrier|ecris|redige|demande de)\b).{12,140}", _relu("cumul_activite")),
+    (r"(?=.*\b(?:moment|quand|mois|date)\b)(?=.*\b(?:partir|depart|demenager|m'installer)\b)(?=.*\bsuisse\b)(?=.*\b(?:impots?|fiscal\w*|meilleure?)\b).{12,130}", _relu("suisse_quand")),
+    (r"(?=.*\b(?:bande[ -]annonce|trailer|teaser)\b)(?=.*\b(?:roman|livre|ebook)\b)(?=.*\b(?:comment|reussir|conseils?|idees?)\b).{12,110}", _relu("bande_annonce")),
+    (r"(?=.*\bpatiente?s?\b)(?=.*\b(?:peur|phobie|panique|angoisse\w*)\b)(?=.*\b(?:piqures?|aiguilles?|prise de sang|soins?|perfusion)\b).{12,120}", _relu("peur_piqure")),
+    (r"(?=.*\bbadge\b)(?=.*\b(?:perds?|perdu|perte|vole|oublie)\b).{10,110}", _relu("badge_perdu")),
     (r"(?=.*\b(?:ivre|alcoolise\w*|bourre|saoul|soul|drogue)\b)(?=.*\b(?:voiture|volant|conduire|cles?|moto|scooter|repartir)\b)(?=.*\b(?:visiteur|patient|homme|quelqu'un|personne|ami|collegue|proche)\b)(?!.*\b(?:roman|scene|amende|permis|sanction)\b).{15,130}", _relu("ivre_volant")),
     (r"(?=.*\b(?:demarr\w*|repartir|depart)\b)(?=.*\ben (?:cote|pente|montee)\b).{12,110}", _relu("cote_moto")),
     (r"(?=.*\bjalousie|jaloux|jalouse\b)(?=.*\b(?:scene|roman|livre|personnage|chapitre)\b)(?=.*\b(?:comment|conseils?|reussir)\b).{12,110}", _relu("jalousie_roman")),
@@ -1481,6 +1495,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?:(?:peux-tu |tu peux )?(?:mets?|passe|change|affiche|colore)(?:[ -]toi)? )(?:(?:l'interface|ton interface|l'ecran|l'orbe|la couleur|ta couleur|le theme|les couleurs|jarvis)(?: de (?:l'interface|l'orbe|jarvis))? )?(?:en |au |a la couleur )(?P<c>bleue?|or|dore|rouge|violet|mauve|verte?|rose|blanc)", lambda m: __import__("couleur").interface_color(m["c"]) if re.search(r"interface|ecran|orbe|couleur|theme|jarvis|toi", m.string) else None),
     (r"(?:remets?|reviens a|remettre) (?:la |les )?couleurs? (?:d'origine|normales?|de base|par defaut|bleue?)", lambda m: __import__("couleur").interface_color("bleu")),
     (r"(?:change (?:la |de )?couleurs?|quelles? couleurs? (?:peux-tu|tu peux|possibles?).*)(?: (?:de l'interface|de l'orbe))?", lambda m: __import__("couleur").interface_color("")),
+    (r"(?=.*\b(?:annoncer|dire|expliquer|parler)\b)(?=.*\b(?:copine|femme|compagne|fiancee|cherie)\b)(?=.*\b(?:partir|pars|demenager?|vivre|m'installer|depart)\b)(?!.*\b(?:lettre|mail|ecris|rompre|quitter)\b).{15,140}", _relu("depart_couple")),
     (r"(?=.*\b(?:annoncer|dire|expliquer)\b)(?=.*\b(?:famille|parents|mere|pere|copine|proches)\b)(?=.*\b(?:partir|pars|demenager?|vivre|m'installer)\b)(?=.*\b(?:suisse|etranger|ailleurs|loin)\b)(?!.*\b(?:lettre|mail|ecris)\b).{15,140}", _relu("depart_famille")),
     (r"(?=.*\b(?:annoncer|dire|prevenir|parler de)\b)(?=.*\b(?:mon depart|ma demission|je pars|je quitte|demissionne)\b)(?=.*\b(?:chef|cadre|employeur|patron|responsable|superieur)\b)(?!.*\b(?:lettre|mail|ecris|redige)\b).{12,120}", _relu("annoncer_depart")),
     (r"(?=.*\b(?:facture|consommation|consommer)\b)(?=.*\b(?:electricite|electrique|energie|chauffage)\b)(?=.*\b(?:baisser|reduire|moins|diminuer|economiser)\b)(?!.*\b(?:suisse|pc|telephone)\b).{12,120}", _relu("facture_elec")),
