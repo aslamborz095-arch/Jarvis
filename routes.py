@@ -49,9 +49,13 @@ def _traces(s):
 def sans_autoroute(points):
     """Route à moto ou en voiture sans autoroute (Valhalla, serveur public d'OpenStreetMap). points : [(lat, lon), …]. None si indisponible."""
     import httpx, json
+    q = json.dumps({"locations": [{"lat": round(a, 6), "lon": round(o, 6)} for a, o in points], "costing": "motorcycle", "costing_options": {"motorcycle": {"use_highways": 0, "use_trails": 0}}, "units": "kilometers"}, separators=(",", ":"))
     try:
-        t = httpx.get("https://valhalla1.openstreetmap.de/route", headers=UA, timeout=25, params={"json": json.dumps(
-            {"locations": [{"lat": a, "lon": o} for a, o in points], "costing": "motorcycle", "costing_options": {"motorcycle": {"use_highways": 0, "use_trails": 0}}, "units": "kilometers"})}).json()["trip"]
+        j = httpx.get("https://valhalla1.openstreetmap.de/route?json=" + urllib.parse.quote(q, safe=""), headers=UA, timeout=25).json()      # aucun espace : encodé « + », le serveur refusait la demande (31/12)
+        if "trip" not in j:
+            print(f"[routes] sans autoroute : {str(j.get('error') or j)[:160]}", flush=True)
+            return None
+        t = j["trip"]
     except Exception as e:
         print(f"[routes] sans autoroute : {type(e).__name__}", flush=True)
         return None

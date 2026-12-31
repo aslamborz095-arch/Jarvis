@@ -3936,6 +3936,10 @@ def test_balade():
         httpx.get = faux; routes.sans_autoroute = lambda P: None; routes._geo = lambda q: (47.1, 5.1, q); brain._cartes = lambda *a: None
         r = instant.answer("Fais-moi une balade à moto par Beaune, Nuits-Saint-Georges et Pommard"); assert "Boucle par Beaune, Nuits-Saint-Georges et Pommard : 160 km" in r and "A 38" in r, r
         t = (studio.APPS / k.NOM).read_text(encoding="utf-8"); assert "postMessage" in t and "waypoints=Beaune%7CNuits" in t and "__D__" not in t
+        routes.sans_autoroute = sa; U = []
+        httpx.get = lambda u, **o: U.append(u) or R({"trip": {"summary": {"length": 12.5, "time": 900}, "legs": [{"summary": {"length": 12.5, "time": 900}, "maneuvers": [{"length": 5, "street_names": ["D 974"]}], "shape": "_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI"}]}})
+        x = routes.sans_autoroute([(47.1, 5.1), (47.2, 5.2)]); assert x["distance"] == 12500 and x["routes"] == ["D 974"] and len(x["trace"]) == 3 and "+" not in U[0] and "%20" not in U[0], U
+        httpx.get = lambda u, **o: R({"error": "non"}); assert routes.sans_autoroute([(47.1, 5.1), (47.2, 5.2)]) is None; httpx.get = faux
         routes.sans_autoroute = lambda P: {"distance": 90000, "duration": 6000, "legs": [{"distance": 30000, "duration": 2000}] * (len(P) - 1), "trace": [[47.3 + i / 99, 5 + i % 7 / 99] for i in range(2000)], "routes": ["D 1"], "autoroute": False}
         r = instant.answer("Fais-moi une balade à moto par Beaune et Pommard"); assert "90 km, 1 h 40" in r and "Calculée sans autoroute" in r, r
         r = routes.route_plan("Dijon", "Beaune", "moto", True); assert "(sans autoroute) : 90 km" in r and "D 1" in r, r
