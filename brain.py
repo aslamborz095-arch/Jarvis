@@ -469,7 +469,7 @@ GROUPS = {
     "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
     "protection": (("virus", "antivirus", "pare-feu", "securite de mon pc", "securite du pc", "pirat", "protege"), lambda n: n == "pc_security"),
-    "planner": (("planner", "agenda imprimable", "agenda a imprimer"), lambda n: n == "create_planner"),
+    "planner": (("planner", "agenda imprimable", "agenda a imprimer"), lambda n: n in ("create_planner", "planner_photos")),
     "dodo": (("sommeil", "dormir", "sieste", "mes nuits"), lambda n: n == "sleep_plan"),
     "offre": (("offre d'emploi", "annonce d'emploi", "cette offre", "recruteur"), lambda n: n == "job_offer_check"),
     "bilan": (("bilan", "mon annee", "retrospective", "recap"), lambda n: n == "year_review"),

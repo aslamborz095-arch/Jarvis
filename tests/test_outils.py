@@ -3776,6 +3776,23 @@ def test_planner():
         assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
 
 
+def test_photos_planner():
+    import planner as k, instant, studio, tempfile, pathlib, re
+    H = k.photos("Mon planner", "Pour vous", "#2f5d8a"); assert len(H) == 6 and all("width:1500px" in h for h in H)
+    assert "8 h 15 à 15 h" in H[1] and H[2].count("class=x") > 200 and "Exemple rempli" in H[1] and "Exemple rempli" in H[2]
+    g = studio.APPS
+    try:
+        studio.APPS = pathlib.Path(tempfile.mkdtemp()); r = k.planner_photos(); assert "Créez d'abord" in r, r
+        assert "Créez d'abord" in instant.answer("Fais les photos de vente de mon planner")
+    finally:
+        studio.APPS = g
+    import visuel; assert visuel._genre("affiche de vente") == "affiche"
+    for q, m in (("J'ai un saignement de nez, je fais quoi ?", "penchée en avant"), ("Entorse de la cheville, que faire ?", "quatre pas"), ("Comment faire un pansement ?", "Eau courante"), ("Un visiteur filme un patient, je fais quoi ?", "226-1"), ("Comment calmer une foule ?", "Ouvrez l'espace"),
+                 ("Quels vêtements pour un entretien en sécurité ?", "chemise"), ("Comment écrire une lettre d'amour ?", "un moment"), ("Comment rédiger les remerciements d'un livre ?", "demi-page"), ("Comment coller deux pièces imprimées en 3D ?", "cyanoacrylate"),
+                 ("Comment créer une chaîne YouTube ?", "Dix titres"), ("Comment changer un essuie-glace ?", "serviette")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

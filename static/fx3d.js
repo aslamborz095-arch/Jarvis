@@ -370,6 +370,13 @@ function ecrit(texte, duree = 4200) {
   const ok = vise2((x, T) => { x.textAlign = "center"; x.textBaseline = "middle"; x.font = "500 100px Saira, system-ui, sans-serif"; const p = Math.min(T * 0.62, (T * 0.96 * 100) / x.measureText(texte).width); x.font = `500 ${p}px Saira, system-ui, sans-serif`; x.fillText(texte, T / 2, T / 2 + p * 0.04); }, 200, 1.16);
   if (!ok) return false; signe.vu = ""; signe.min = performance.now() + duree; signe.jusqu = 0; touched = performance.now(); return true;
 }
+// En veille, il rêve : de temps en temps un symbole se forme, sans qu'on lui parle ; la lune revient la nuit. Rien qui ressemble à une alerte (courrier, appel, feu)
+function reve() {
+  if (CALME || level > 2 || FX.perdu || FX.urgence || document.hidden || artifice >= 0 || signe.min > performance.now()) return false;
+  const h = new Date().getHours(), lune = SUJETS.find(([r]) => r.test("sommeil")), L = SUJETS.filter((s) => s !== lune && s[1] !== signe.reve && !["mail", "telephone", "incendie", "malaise", "rappel"].some((x) => s[0].test(x))), s = (h >= 21 || h < 7) && Math.random() < 0.4 && signe.reve !== lune[1] ? lune : L[Math.floor(Math.random() * L.length)];
+  if (!vise2((x, T) => { x.scale(T / 24, T / 24); x.lineWidth = 0.95; x.lineCap = x.lineJoin = "round"; x.stroke(new Path2D(s[1])); }, 132, 1)) return false;
+  signe.reve = s[1]; signe.vu = ""; signe.min = performance.now() + 5200; signe.jusqu = 0; return true;
+}
 // Action réussie : une coche ; ratée : une croix. Les points du symbole en cours y vont directement
 const ISSUE = { ok: "M4.600 12.800l4.900 4.900L19.600 7", ko: "M6.500 6.500l11 11M17.500 6.500l-11 11" };
 function issue(quoi) {
@@ -489,4 +496,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, signal, outil, sujet, minuteur, journee, ecrit, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };
+window.FX3D = { place, suivre, signal, outil, sujet, minuteur, journee, ecrit, reve, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };
