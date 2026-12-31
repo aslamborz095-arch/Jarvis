@@ -241,6 +241,18 @@ function journee(soleil, rappels) {
 }
 dessine24();
 
+// Jours de fête : une poussière de couleur tombe derrière l'orbe (or au réveillon, neige à Noël…) ; rien les autres jours
+const FETES = { "12-31": [0xffc861, 0xfff1c9], "1-1": [0xffc861, 0xfff1c9], "12-24": [0xffffff, 0xcfe8ff], "12-25": [0xffffff, 0xcfe8ff], "2-14": [0xff6f9c, 0xffc2d4], "7-14": [0x4d7dff, 0xffffff, 0xff4b4b], "10-31": [0xff8a2b, 0xa066ff] };
+const paillettes = (() => {
+  const j = window.JOUR_ESSAI || new Date(), C = FETES[j.getMonth() + 1 + "-" + j.getDate()]; if (!C || CALME) return null;
+  const n = LOW ? 140 : 240, p = new Float32Array(n * 3), c = new Float32Array(n * 3), k = new THREE.Color(); for (let i = 0; i < n; i++) { p.set([(Math.random() - 0.5) * 19, (Math.random() - 0.5) * 12, -5 + Math.random() * 5], i * 3); k.set(C[i % C.length]); c.set([k.r, k.g, k.b], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("teint", new THREE.BufferAttribute(c, 3));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, px: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float t, px; attribute vec3 teint; varying vec4 c; void main(){ vec3 p = position; float g = fract(p.x * 7.31 + p.z * 3.17); p.y = mod(p.y - t * (.16 + g * .3) + 6., 12.) - 6.; p.x += sin(t * (.3 + g * .5) + g * 40.) * .35;
+  float l = .35 + .65 * pow(.5 + .5 * sin(t * (1.1 + g * 2.) + g * 60.), 3.); c = vec4(teint, l * smoothstep(6., 4.6, abs(p.y))); vec4 m = modelViewMatrix * vec4(p, 1.); gl_PointSize = px * (6.5 + g * 7.) * 10. / -m.z; gl_Position = projectionMatrix * m; }`,
+    fragmentShader: `varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; gl_FragColor = vec4(c.rgb, (1. - d) * (1. - d) * c.a * 1.7); }` }));
+  m.frustumCulled = false; scene.add(m); return m;
+})();
 // Poussière lointaine
 const N = LOW ? 260 : 700, pos = new Float32Array(N * 3);
 for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 26; pos[i * 3 + 1] = (Math.random() - 0.5) * 15; pos[i * 3 + 2] = -9 + Math.random() * 11; }
@@ -487,6 +499,7 @@ function frame(now) {
     if (flux.visible) { if (st === "thinking" || st === "speaking") u.sens.value = st === "thinking" ? 1 : -1; u.cours.value = (u.cours.value + dt * (u.sens.value > 0 ? 1 + Math.min(1.2, pense * 0.12) : -0.75) + 1000) % 1000; } }
   if (artifice >= 0) { artifice += dt; const u = gerbes.material.uniforms; gerbes.visible = true; u.t.value = artifice; u.px.value = ratio(); u.large.value = Math.min(5, 3.6 * innerWidth / innerHeight); touched = now; if (artifice > 6.2) { artifice = -1; gerbes.visible = false; } }
   if (rond < 40) rond += dt * (6.5 + rond * 0.35); { const u = sol.material.uniforms; u.onde.value = rond; u.px.value = ratio(); u.foyer.value = reactor.position.x; u.vie.value = CALME ? 1 : Math.min(1, u.vie.value + dt * 0.45); sol.visible = level < 3 && !FX.perdu; }
+  if (paillettes) { paillettes.visible = level < 3 && !FX.urgence && !FX.perdu; paillettes.material.uniforms.t.value = t; paillettes.material.uniforms.px.value = ratio(); }
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;
 
   if (prise.id === null) { prise.ax += prise.vx * dt; prise.ay += prise.vy * dt; prise.vx *= Math.exp(-dt * 1.5); prise.vy *= Math.exp(-dt * 1.5); prise.ay += (Math.round(prise.ay / 6.2832) * 6.2832 - prise.ay) * Math.min(1, dt * 0.9); }      // l'élan s'éteint, l'orbe se redresse

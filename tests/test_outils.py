@@ -3803,6 +3803,26 @@ def test_annonce_planner():
     c = Path("static/hud.css").read_text(encoding="utf-8") if "Path" in globals() else open("static/hud.css", encoding="utf-8").read(); assert "@keyframes onde" in c
 
 
+def test_exercices():
+    import exercices as k, instant, studio, tempfile, pathlib
+    assert "function corps(" in k.page("pompes") and "__" not in k.page("pompes").replace("__proto__", ""), "page incomplète"
+    for n, x in k.EX.items():
+        for c in "pq":
+            for z in [x[c]["t"], x[c]["c"], x[c]["m"], x[c]["b"], *x[c]["jp"], *x[c]["jl"], *x[c]["bp"]]:
+                assert 40 <= z[0] <= 280 and 20 <= z[1] <= 292, (n, c, z)
+    g, v = studio.APPS, studio.vignette
+    try:
+        studio.APPS = pathlib.Path(tempfile.mkdtemp()); studio.vignette = lambda *a: None
+        for q, m in (("Comment faire des pompes correctement ?", "Pompes, le geste"), ("Montre-moi une traction", "Tractions, le geste"), ("Comment faire du gainage ?", "4 séries de 30 secondes"), ("Montre-moi comment faire un squat", "Squats, le geste")):
+            r = instant.answer(q) or ""; assert m in r, (q, r[:90])
+    finally:
+        studio.APPS, studio.vignette = g, v
+    for q, m in (("Quelqu'un a pris trop de médicaments, je fais quoi ?", "Ne le faites pas vomir"), ("Quelqu'un s'est électrocuté, que faire ?", "Coupez le courant"), ("Quelqu'un se noie, que faire ?", "Cinq insufflations"), ("Fracture ouverte, que faire ?", "on ne remet rien en place"),
+                 ("Comment réagir face à une arme blanche ?", "partir"), ("Comment passer de 0 à 10 tractions ?", "Étape 1"), ("Comment gérer la fin de ma garde quand la relève n'arrive pas ?", "Ne quittez pas"), ("Comment nettoyer la chaîne de ma moto ?", "Nettoyant spécial"),
+                 ("Comment faire un nœud de cravate ?", "Grand pan"), ("Comment calmer un enfant en colère ?", "À sa hauteur"), ("Comment déboucher un évier ?", "Siphon")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
