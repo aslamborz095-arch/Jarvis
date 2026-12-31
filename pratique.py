@@ -588,6 +588,17 @@ RELU = {
                "S'il est éveillé et répond :\n1. Plus d'alcool. De l'eau par petites gorgées, seulement s'il tient assis.\n2. Au chaud, sur le côté, jamais sur le dos. Une bassine à côté.\n3. Jamais seul, même endormi : réveillez-le toutes les quinze minutes. L'alcool continue de monter après le dernier verre.\n4. Ni café, ni douche froide, ni vomissement forcé : rien n'accélère l'élimination.\n5. Ni volant, ni balcon, ni baignade. Clés dans votre poche.\n\nUn doute suffit pour appeler le 15 : personne ne vous reprochera l'appel.",
     "animal_petards": "Chat ou chien face aux pétards :\n1. Dedans avant la nuit, fenêtres, volets et chatière fermés. Beaucoup d'animaux se perdent ce soir-là.\n2. Une pièce au centre du logement, avec sa cachette : carton, dessous de lit, panier couvert. La porte de la pièce reste ouverte.\n3. Télé ou musique à volume normal, lumière allumée : les éclairs se voient moins.\n4. Restez calme et présent. S'il vient, caressez-le : le rassurer n'aggrave pas sa peur. S'il se cache, laissez-le.\n"
                       "5. Jeu et repas avant les premiers tirs, litière tout près.\n6. Collier avec téléphone et puce à jour, au cas où.\n\nJamais un calmant pour humain, ni un reste d'ordonnance.\nHalètement qui dure, blessure ou animal prostré le lendemain : vétérinaire. Panique chaque année : parlez-lui-en un mois avant.",
+    "magasins_ferie": "Magasins un jour férié :\n- Aucune loi n'impose la fermeture, sauf le 1er mai pour la plupart. Chaque magasin décide.\n- 1er janvier et 25 décembre : presque tout est fermé. Les hypermarchés, les galeries et les enseignes de bricolage aussi, en général.\n"
+                      "- Les plus probables : petites supérettes de centre-ville, boulangeries le matin, stations-service, gares, aéroports, épiceries de nuit.\n- Autres jours fériés : beaucoup ouvrent le matin, parfois toute la journée.\n\nPharmacie de garde : 3237.\nJe n'ai pas vérifié les horaires de chaque magasin : regardez le vôtre avant de partir.\n"
+                      "Autour de vous : https://www.google.com/maps/search/supermarch%C3%A9+ouvert+maintenant",
+    "smic_2027": "Smic au 1er janvier 2027 :\n- 12,51 € brut de l'heure.\n- 1 897,35 € brut par mois, pour 35 heures.\n- Environ 1 502 € net par mois.\nPas de hausse au 1er janvier : le montant est le même qu'en décembre.\nSource : https://www.service-public.gouv.fr/particuliers/vosdroits/F2300",
+    "nuit_blanche": "Après une nuit blanche :\n1. Ne conduisez pas. Dix-sept heures sans dormir ralentissent autant que 0,5 g d'alcool. Bus, covoiturage, ou vingt minutes de sieste avant.\n2. Sieste le matin : 90 minutes, trois heures au plus. Réveil programmé.\n3. Lumière du jour et marche de vingt minutes au lever.\n4. Eau et vrai repas. Dernier café avant 14 h.\n5. Ni sport intense ni décision importante.\n"
+                    "6. Coucher vers 21 h 30 ou 22 h : la nuit suivante fait presque tout le travail.\n\nVous reprenez une garde ce soir ? Alors l'inverse : dormez le plus possible dans la journée, en un bloc, puis une sieste de vingt minutes avant de partir.\nUne nuit blanche se rattrape en un ou deux jours. Plusieurs de suite : parlez-en au médecin.",
+    "plan_planner": "Vendre vos premiers planners en quatre semaines :\n\nSemaine 1, mettre en vente :\n- Une seule annonce, non datée, A4 et Letter dans le même achat.\n- Six photos, titre court, treize mots-clés, prix entre 5 et 8 €.\n- Achetez-la vous-même en regardant tout le parcours sur votre téléphone, ou faites-la relire à un ami.\n\n"
+                    "Semaine 2, premiers visiteurs :\n- Offrez dix exemplaires à des collègues de nuit contre un avis sincère, bon ou mauvais. Jamais un avis acheté.\n- Trois vidéos courtes : « ma semaine de nuits sur une page ».\n\nSemaine 3, corriger :\n- Des vues, pas de clic : changez la première photo.\n- Des clics, pas de vente : prix, photos des pages, description.\n- Pas de vue : titre et mots-clés.\n\n"
+                    "Semaine 4, élargir :\n- Deuxième annonce, une variante par métier : infirmière, sécurité, usine.\n\nVisée réaliste : une à cinq ventes le premier mois. Zéro reste courant : jugez sur trois mois et dix annonces.\nDites « écris l'annonce Etsy de mon planner » et « fais les photos de vente de mon planner » : les deux sont prêtes en une minute.",
+    "objectif_coaching": "Un objectif de coaching tenable, avec un travail de nuit à côté :\n| | Séances par semaine | Encaissé par mois à 35 € |\n| --- | --- | --- |\n| Mars | 2 | 303 € |\n| Juin | 4 | 607 € |\n| Décembre | 6 | 910 € |\nRetirez environ un quart de cotisations, puis les trajets.\n\n"
+                         "Mon choix : six séances par semaine en décembre, pas plus. Au-delà, le sommeil paie.\nComment y arriver :\n1. Trois clients réguliers valent mieux que douze d'un jour : proposez un forfait de dix séances.\n2. Demandez un avis et un contact à chaque client content.\n3. Bloquez deux créneaux fixes sur vos jours de repos.\n4. Bilan le premier du mois : séances faites, clients gardés, argent net.\n\nDites « garde cet objectif » pour le suivre.",
     "arme_blanche": "Face à une arme blanche : partir. Même un expert se fait couper, et vous n'avez rien à prouver.\n1. De la distance, tout de suite. Moins de sept mètres, il est sur vous avant que vous réagissiez.\n2. Un obstacle entre vous : table, voiture, porte. Tournez autour.\n3. Il veut votre argent ou votre téléphone : posez-le loin de vous, partez de l'autre côté.\n"
                     "4. Criez une seule chose claire : « Couteau ! » Les gens s'écartent, quelqu'un appelle. 17 ou 112, 114 par SMS.\n5. Coincé, sans issue : sac, blouson, chaise devant vous, tenus loin du corps. Protégez cou et ventre. Dès qu'il y a un passage, courez.\n\n"
                     "N'essayez pas de désarmement appris en vidéo. La lutte non plus : au corps à corps, on ne voit pas la lame.\n\n"
@@ -1731,6 +1742,9 @@ def moto_meteo(prevision):
     if not t:
         return ""
     b, pl = min(t), int(p.group(1)) if p else 0
+    v = re.search(r"rafales jusqu'[àa] (\d+)", prevision)
+    if v and int(v[1]) >= 70:
+        return f"Non : rafales jusqu'à {v[1]} km/h. Une moto se fait déporter d'une voie."
     if b <= 3:
         return "Déconseillé, surtout tôt le matin et le soir : risque de verglas."
     if re.search(r"orage|neige|verglas|temp[êe]te", prevision, re.I):
@@ -1739,6 +1753,8 @@ def moto_meteo(prevision):
         return "Plutôt non : pluie probable, route glissante."
     if pl >= 30 or re.search(r"pluie|averse|bruine|brouillard", re.sub(r"\d+ % de risque de pluie", "", prevision), re.I):
         return "Possible, avec un équipement de pluie : route glissante par moments."
+    if v:
+        return f"Possible, mais rafales jusqu'à {v[1]} km/h : ralentissez sur les ponts et en doublant un camion."
     return "Oui, bonnes conditions." if max(t) >= 12 else "Oui, mais couvrez-vous bien : il fera froid."
 
 

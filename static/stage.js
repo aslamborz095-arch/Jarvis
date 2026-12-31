@@ -96,7 +96,7 @@
     return ou;
   }
   const hote = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
-  const PUCE = /^\s*(?:[-*•–]|(\d{1,2})[.)])\s+/, METEO = /^(?:[-•]\s*)?(?:([^,:]{2,30}), )?([^:]{3,30}) : (.+?), entre (-?\d+) et (-?\d+) °C(?:, (\d+) % de risque de pluie)?/;
+  const PUCE = /^\s*(?:[-*•–]|(\d{1,2})[.)])\s+/, METEO = /^(?:[-•]\s*)?(?:([^,:]{2,30}), )?([^:]{3,30}) : (.+?), entre (-?\d+) et (-?\d+) °C(?:, (\d+) % de risque de pluie)?(?:, rafales jusqu'à (\d+) km\/h)?/;
 
   // Renvoie true si la réponse mérite la scène (sinon elle reste en grand sous l'orbe)
   // Premiers secours : l'interface passe en rouge, l'orbe bat, un chronomètre part de la demande
@@ -129,14 +129,14 @@
     const txt = (res.riche || res.reply || "").trim(), ls = txt.split("\n").map((l) => l.replace(/^#+\s*/, "").trimEnd()).filter((l) => l.trim());
     const dit = ls.length === 1 && ls[0].match(/^(.{5,140}?\.) (?=[A-ZÉ][^,:.]{1,30}, [^:.]{3,30} : )/);      // « Plutôt non : pluie probable. Lyon, dimanche… »
     if (dit) ls.splice(0, 1, dit[1], ls[0].slice(dit[0].length));
-    const met = ls.map((l) => l.match(METEO)).filter(Boolean), passe = (d) => window.FX3D?.meteo?.(GENRES[CIEL.findIndex(([r]) => r.test(d.toLowerCase().replace(/,? ?\d+ % de risque.*/, "")))]);      // le temps annoncé tombe dans la scène
+    const met = ls.map((l) => l.match(METEO)).filter(Boolean), passe = (d) => window.FX3D?.meteo?.(GENRES[CIEL.findIndex(([r]) => r.test(d.toLowerCase().replace(/,? ?\d+ % de risque.*/, "")))], +(d.match(/rafales jusqu'à (\d+)/)?.[1] || 0));      // le temps annoncé tombe dans la scène
     if (!met.length && ls.length === 1 && /^[^.]{3,60} : -?\d+ °C, /.test(ls[0])) passe(ls[0]);
     if (met.length && met.length >= ls.length - 1) {
       const k = ouvrir("Météo" + (met.find((m) => m[1]) ? " à " + met.find((m) => m[1])[1] : "")), g = el("div", "s-met");
       const avis = ls.find((l) => !METEO.test(l));
       if (avis) k.append(el("p", "s-p", avis));
-      met.forEach((m, i) => { const d = el("div"); d.style.setProperty("--i", i); d.append(el("em", "", m[2]), ciel(m[3]), el("strong", "", `${m[5]}°`), el("small", "", `${m[3]}, minimum ${m[4]}°` + (m[6] ? `, pluie ${m[6]} %` : ""))); g.append(d); });
-      k.append(g); passe(met[0][3]); return true;
+      met.forEach((m, i) => { const d = el("div"); d.style.setProperty("--i", i); d.append(el("em", "", m[2]), ciel(m[3]), el("strong", "", `${m[5]}°`), el("small", "", `${m[3]}, minimum ${m[4]}°` + (m[6] ? `, pluie ${m[6]} %` : "")), ...(m[7] ? [el("small", "rafale", `Rafales ${m[7]} km/h`)] : [])); g.append(d); });
+      k.append(g); passe(met[0][3] + met[0][0].slice(met[0][0].indexOf("°C"))); return true;
     }
     if (ls.length < 3) {
       if (txt.length < 240) return false;
@@ -203,7 +203,7 @@
       const r = await fetch("/api/jour", { headers: { "X-Jarvis-Token": jeton() } }); if (!r.ok) return;
       const d = await r.json(), m = (d.meteo || "").match(/: (-?\d+) °C, (.+?), entre (-?\d+) et (-?\d+) °C, (\d+) %/), z = $("meteo");
       z.hidden = !m; if (m) document.body.dataset.temps = GENRES[CIEL.findIndex(([r]) => r.test(m[2].toLowerCase()))]; else delete document.body.dataset.temps;      // pluie, neige, brume… passent aussi derrière l'orbe
-      if (m) { const t = el("div"); t.append(el("b", "", m[1] + "°"), el("div", "", /pluie|averse|bruine/.test(m[2]) ? `${m[2]}, ${m[5]} %` : `${m[2]}, pluie ${m[5]} %`)); z.replaceChildren(ciel(m[2]), t); }
+      if (m) { const t = el("div"); t.append(el("b", "", m[1] + "°"), el("div", "", /pluie|averse|bruine/.test(m[2]) ? `${m[2]}, ${m[5]} %` : `${m[2]}, pluie ${m[5]} %`)); { const v = d.meteo.match(/rafales jusqu'à (\d+)/); if (v) t.append(el("small", "rafale", `Rafales ${v[1]} km/h`)); } z.replaceChildren(ciel(m[2]), t); }
       { const b = $("coupe-g"), non = !!d.google; if (b && b.hidden === non) { b.hidden = !non; window.FX3D?.suivre?.(); } window.FX3D?.manque?.(non); }
       window.FX3D?.journee?.(d.soleil, d.auj); minuteur(d.minuteurs); if (d.couleur && window.Couleur && d.couleur !== window.Couleur.nom && !(window._teinte > Date.now() - 4000)) window.Couleur.mets(d.couleur, true);
       const a = $("agenda"); a.replaceChildren();

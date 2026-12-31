@@ -261,20 +261,22 @@ const meteo = (() => {
   const n = LOW ? 260 : 460, p = new Float32Array(n * 6), a = new Float32Array(n * 6), b = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) { const x = Math.random(), y = Math.random(), z = Math.random(), h = Math.random(), v = Math.random(), w = Math.random(); for (const k of [0, 1]) { p.set([x, y, z], (i * 2 + k) * 3); a.set([h, v, w], (i * 2 + k) * 3); b[i * 2 + k] = k; } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("a", new THREE.BufferAttribute(a, 3)); g.setAttribute("bout", new THREE.BufferAttribute(b, 1));
-  const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, force: { value: 0 }, genre: { value: 0 }, eclair: { value: 0 }, centre: U.centre }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float t, force, genre, eclair; uniform vec4 centre; attribute vec3 a; attribute float bout; varying vec4 c;
+  const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, force: { value: 0 }, genre: { value: 0 }, vent: { value: 0 }, eclair: { value: 0 }, centre: U.centre }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float t, force, genre, eclair, vent; uniform vec4 centre; attribute vec3 a; attribute float bout; varying vec4 c;
 void main(){ vec3 p; float l;
-  if (genre > 1.5) { float an = position.x * 6.2832 + t * .05, k = fract(a.x + t * (.1 + a.y * .12)), r = (1.35 + k * (3. + position.y * 5.) + bout * (.25 + k * 1.3)) * centre.w * 1.9; p = centre.xyz + vec3(cos(an) * r, sin(an) * r, -.6); l = smoothstep(0., .15, k) * pow(1. - k, 1.4) * (1. - bout * .75) * 1.1; c = vec4(mix(vec3(1., .72, .28), vec3(1., .95, .75), a.z), l * force); }
+  if (genre > 2.5) { float x = mod(position.x * 26. + t * (9. + a.y * 9.), 26.) - 13. - bout * (1.1 + a.z * 2.2), z = -5. + position.z * 6.;      // grand vent sec : des filets d'air couchés
+    p = vec3(x, (position.y - .5) * 11. + sin(x * .55 + a.x * 30.) * .28 + sin(t * .7 + a.y * 9.) * .15, z); c = vec4(.72, .88, 1., (1. - bout) * .34 * (.4 + .6 * position.z) * step(a.x, .55) * force); }
+  else if (genre > 1.5) { float an = position.x * 6.2832 + t * .05, k = fract(a.x + t * (.1 + a.y * .12)), r = (1.35 + k * (3. + position.y * 5.) + bout * (.25 + k * 1.3)) * centre.w * 1.9; p = centre.xyz + vec3(cos(an) * r, sin(an) * r, -.6); l = smoothstep(0., .15, k) * pow(1. - k, 1.4) * (1. - bout * .75) * 1.1; c = vec4(mix(vec3(1., .72, .28), vec3(1., .95, .75), a.z), l * force); }
   else { float nei = step(.5, genre), v = mix(9. + a.y * 5., .8 + a.y * .8, nei), y = mod(position.y * 13. - t * v, 13.) - 6.5, z = -5. + position.z * 6.;
-    p = vec3((position.x - .5) * 21. + mix(y * .12, sin(t * (.5 + a.y) + a.x * 40.) * .5, nei), y, z); float lon = mix(.5 + a.z * .55, .045 + a.z * .03, nei); p.xy += bout * mix(vec2(.12, 1.) * lon, vec2(cos(a.x * 40. + t * (a.y + .4)), sin(a.x * 40. + t * (a.y + .4))) * lon, nei);
+    float pen = .12 + vent * (1.25 + .25 * sin(t * 1.3 + position.z * 2.)); p = vec3((position.x - .5) * (21. + vent * 16.) + mix(y * pen, sin(t * (.5 + a.y) + a.x * 40.) * .5 + y * vent * 1.6, nei), y, z); float lon = mix(.5 + a.z * .55, .045 + a.z * .03, nei); p.xy += bout * mix(vec2(pen, 1.) * lon, vec2(cos(a.x * 40. + t * (a.y + .4)), sin(a.x * 40. + t * (a.y + .4))) * lon, nei);
     l = mix((1. - bout) * .5 + .08, .95, nei) * (.45 + .55 * position.z); c = vec4(mix(vec3(.55, .8, 1.), vec3(1.), max(nei, eclair)), l * force * (1. + eclair * 1.6)); }
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
     fragmentShader: `varying vec4 c; void main(){ gl_FragColor = c; }` }));
   m.frustumCulled = false; m.visible = false; scene.add(m); return Object.assign(m, { fin: 0, orage: false });
 })();
-function meteoVue(quoi) {
-  const g = { pluie: 0, orage: 0, neige: 1, soleil: 2, eclaircie: 2 }[quoi]; if (g === undefined || CALME || level > 2 || FX.perdu || FX.urgence || document.hidden) return false;
-  meteo.material.uniforms.genre.value = g; meteo.orage = quoi === "orage"; meteo.fin = performance.now() + 12000; meteo.visible = true; touched = performance.now(); return true;
+function meteoVue(quoi, kmh = 0) {      // kmh : rafales ; elles couchent la pluie, et se voient seules par temps sec
+  const mouille = { pluie: 0, orage: 0, neige: 1 }[quoi], g = mouille ?? (kmh >= 60 ? 3 : { soleil: 2, eclaircie: 2 }[quoi]); if (g === undefined || CALME || level > 2 || FX.perdu || FX.urgence || document.hidden) return false;
+  meteo.material.uniforms.genre.value = g; meteo.material.uniforms.vent.value = Math.max(0, Math.min(1, (kmh - 35) / 60)); meteo.orage = quoi === "orage"; meteo.fin = performance.now() + 12000; meteo.visible = true; touched = performance.now(); return true;
 }
 // Mode ambiant, la nuit : une vraie constellation de la saison se trace à côté de l'orbe, reste un moment et s'efface
 const CIELS = {      // étoiles [x, y, éclat] et traits

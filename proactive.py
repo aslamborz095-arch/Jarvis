@@ -20,15 +20,23 @@ WMO = {0: "ciel dégagé", 1: "plutôt dégagé", 2: "partiellement nuageux", 3:
 _WEB = httpx.Client(timeout=10)      # connexion réutilisée
 
 
+def _rafales(x, seuil=60):
+    """Rafales fortes seulement : « , rafales jusqu'à 95 km/h »."""
+    try:
+        return f", rafales jusqu'à {round(x / 5) * 5} km/h" if x and x >= seuil else ""
+    except TypeError:
+        return ""
+
+
 def weather():
     try:
         d = _WEB.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
             "latitude": LAT, "longitude": LON, "current": "temperature_2m,weather_code",
-            "daily": "temperature_2m_min,temperature_2m_max,precipitation_probability_max", "timezone": "Europe/Paris", "forecast_days": 1}).json()
+            "daily": "temperature_2m_min,temperature_2m_max,precipitation_probability_max,wind_gusts_10m_max", "timezone": "Europe/Paris", "forecast_days": 1}).json()
         c, dl = d["current"], d["daily"]
         return (f"{CITY} : {round(c['temperature_2m'])} °C, {WMO.get(c['weather_code'], 'temps variable')}, "
                 f"entre {round(dl['temperature_2m_min'][0])} et {round(dl['temperature_2m_max'][0])} °C, "
-                f"{dl['precipitation_probability_max'][0]} % de risque de pluie")
+                f"{dl['precipitation_probability_max'][0]} % de risque de pluie" + _rafales((dl.get("wind_gusts_10m_max") or [0])[0]))
     except Exception:
         return ""
 
@@ -127,7 +135,7 @@ def _moment(quand, ville):
             return f"Ville introuvable : {ville}."
         lat, lon, nom = r[0]["latitude"], r[0]["longitude"], r[0]["name"]
     d = _WEB.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={"latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": days[0] + 2,
-                                                                             "hourly": "temperature_2m,precipitation_probability,weather_code"})
+                                                                             "hourly": "temperature_2m,precipitation_probability,weather_code,wind_gusts_10m"})
     d.raise_for_status()
     h, base = d.json()["hourly"], days[0] * 24
     a, b = base + mo[1], base + mo[2]
@@ -141,7 +149,7 @@ def _moment(quand, ville):
     pluie = [a % 24 + i for i, x in enumerate(p) if (x or 0) >= 50]
     dit = "pluie probable" if pm >= 60 else "pluie possible" if pm >= 30 else "pas de pluie attendue"
     ciel = WMO.get(pire if pire < 51 or pm >= 30 else 3, "temps variable")
-    return (f"{nom}, {quand.strip()} : {dit} ({pm} % de risque" + (f", surtout vers {pluie[0] % 24} h" if pluie and len(pluie) < len(p) else "") + f"), {ciel}, entre {round(min(t))} et {round(max(t))} °C")
+    return (f"{nom}, {quand.strip()} : {dit} ({pm} % de risque" + (f", surtout vers {pluie[0] % 24} h" if pluie and len(pluie) < len(p) else "") + f"), {ciel}, entre {round(min(t))} et {round(max(t))} °C" + _rafales(max((x or 0 for x in h.get("wind_gusts_10m", [0])[a:b]), default=0)))
 
 
 def weather_hour(heure: int, quand: str = "", ville: str = ""):
@@ -165,7 +173,7 @@ def weather_hour(heure: int, quand: str = "", ville: str = ""):
                 return f"Ville introuvable : {ville}."
             lat, lon, nom = r[0]["latitude"], r[0]["longitude"], r[0]["name"]
         d = _WEB.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={"latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": i // 24 + 1,
-                                                                                 "hourly": "temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m"})
+                                                                                 "hourly": "temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m"})
         d.raise_for_status()
         h = {k: v[i] for k, v in d.json()["hourly"].items()}
     except Exception as e:
@@ -174,7 +182,7 @@ def weather_hour(heure: int, quand: str = "", ville: str = ""):
     p, c, t, a = h["precipitation_probability"] or 0, h["weather_code"], round(h["temperature_2m"]), round(h["apparent_temperature"])
     dit = "minuit" if i % 24 == 0 else "midi" if i % 24 == 12 else f"{i % 24} h"
     lequel = "la nuit de " + JOURS[(j - datetime.timedelta(days=1)).weekday()] + " à " + JOURS[j.weekday()] if i % 24 == 0 else JOURS[j.weekday()]
-    return (f"{nom}, à {dit}, {lequel} : {t} °C" + (f", ressenti {a}" if abs(a - t) > 1 else "") + f", {WMO.get(c if c < 51 or p >= 30 else 3, 'temps variable')}, {p} % de risque de pluie, vent {round(h['wind_speed_10m'])} km/h.")
+    return (f"{nom}, à {dit}, {lequel} : {t} °C" + (f", ressenti {a}" if abs(a - t) > 1 else "") + f", {WMO.get(c if c < 51 or p >= 30 else 3, 'temps variable')}, {p} % de risque de pluie, vent {round(h['wind_speed_10m'])} km/h{_rafales(h.get('wind_gusts_10m'))}.")
 
 
 def weather_forecast(quand: str = "", ville: str = ""):
@@ -202,7 +210,7 @@ def weather_forecast(quand: str = "", ville: str = ""):
             lat, lon, nom = r[0]["latitude"], r[0]["longitude"], r[0]["name"]
         d = _WEB.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={
             "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": max(days) + 1,
-            "daily": "weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max"})
+            "daily": "weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,wind_gusts_10m_max"})
         d.raise_for_status()
         dl = d.json()["daily"]
         out = []
@@ -211,7 +219,7 @@ def weather_forecast(quand: str = "", ville: str = ""):
             p = dl["precipitation_probability_max"][i]
             out.append(f"{JOURS[j.weekday()]} {j.day:02d}/{j.month:02d} : {WMO.get(dl['weather_code'][i], 'temps variable')}, "
                        f"entre {round(dl['temperature_2m_min'][i])} et {round(dl['temperature_2m_max'][i])} °C"
-                       + (f", {p} % de risque de pluie" if p is not None and not (dl["weather_code"][i] >= 51 and p < 30) else ""))   # « pluie, 0 % de risque » : contradictoire
+                       + (f", {p} % de risque de pluie" if p is not None and not (dl["weather_code"][i] >= 51 and p < 30) else "") + _rafales((dl.get("wind_gusts_10m_max") or [0] * 20)[i]))   # « pluie, 0 % de risque » : contradictoire
         return f"{nom}, " + (out[0] if len(out) == 1 else "\n".join([out[0], *out[1:]]))
     except Exception as e:
         return f"Service météo injoignable ({type(e).__name__})."

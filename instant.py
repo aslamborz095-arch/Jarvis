@@ -53,6 +53,7 @@ def _norm(s):
     s = re.sub(r"[,!?;]+(?=\s|$)|\.+$", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     s = re.sub(r"\b(?:mes?|mais|met) lecons?(?= (?:a|sur) )", "mets le son", s)   # même prononciation, relevé sur le PC
+    s = re.sub(r"\bpremier (?=janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)", "1er ", s)
     return digits(s)
 
 
@@ -1246,6 +1247,12 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:discours|toast|mot|phrase)\b)(?=.*\b(?:minuit|nouvel an|reveillon|nouvelle annee|trinquer)\b)(?!.*\b(?:mail|clients?|collegues?|patron|sms|message)\b).{12,110}", _relu("discours_minuit")),
     (r"(?=.*\b(?:quelqu'un|ami|amie|copain|personne|invite\w*|il|elle|pote)\b)(?=.*\b(?:trop bu|bu trop|ivre mort|coma ethylique|saoul|cuite)\b)(?=.*\b(?:aider|faire|quoi|gerer|reveille|dort|comment)\b)(?!.*\b(?:patient|urgences|volant|roman|scene|garde|agent)\b).{12,120}", _relu("trop_bu")),
     (r"(?=.*\b(?:chat|chien|chaton|chiot|animal|animaux)\b)(?=.*\b(?:petards?|feux? d'artifice|explosions?)\b).{12,120}", _relu("animal_petards")),
+    (r"(?=.*\b(?:magasins?|commerces?|supermarches?|courses|boulangeries?|ouverts?)\b)(?=.*\b(?:1er janvier|jour de l'an|nouvel an|jours? feries?)\b)(?=.*\b(?:ouverts?|ouvrent|ferme\w*|faire (?:mes|les|des) courses|trouver)\b)(?!.*\b(?:suisse|travail\w*|paye|majore\w*)\b).{12,120}", _relu("magasins_ferie")),
+    (r"(?=.*\bsmic\b)(?=.*\b(?:combien|montant|vaut|est de|quel|net|brut|2027)\b)(?!.*\b(?:augment\w*|hausse|suisse|genev\w*|apprenti|calcule|heures?|mi[ -]temps|change\w*|1er janvier)\b).{6,80}", _relu("smic_2027")),
+    (r"(?=.*\b(?:recuperer|recupere|tenir|remettre|apres)\b)(?=.*\bnuit blanche\b)(?!.*\b(?:roman|scene|conduire|volant|enfant)\b).{12,110}", _relu("nuit_blanche")),
+    (r"(?=.*\b(?:plan|strategie|comment|etapes?|programme)\b)(?=.*\b(?:vendre|vente|lancer|ventes)\b)(?=.*\bplanners?\b)(?=.*\b(?:janvier|premiers?|premieres?|ce mois|quatre semaines|mois)\b)(?!.*\b(?:tiktok|instagram|photos?|annonce|publicite|pub|description|titre|tags?|prix|combien|quand|moment|semaine\b(?!s))\b).{12,120}", _relu("plan_planner")),
+    (r"(?=.*\bobjectifs?\b)(?=.*\b(?:coaching|coach|seances?|clients?)\b)(?=.*\b(?:annee|2027|realistes?|fixer|mois)\b)(?!.*\b(?:range|note|ajoute|supprime|epargne)\b).{12,110}", _relu("objectif_coaching")),
+    (r"(?:quel temps (?:fait-il|fera-t-il|il fera|va-t-il faire|il va faire)|(?:quelle (?:est |sera )?|donne(?:-moi| moi)? )?(?:la )?meteo) (?:pour |de |du |le |ce |au )*(?P<q>\d{1,2}(?:er)? (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))(?: a (?P<v>[a-z][a-z' -]{2,30}))?", lambda m: __import__("proactive").weather_forecast(m.group("q"), (m.group("v") or "").strip().title())),
     (r"(?=.*\b(?:balade|viree|boucle|road ?trip|itineraire|tour)\b)(?=.*\b(?:moto|§M|motard)\b)(?=.*\b(?:fais|cree|prepare|propose|donne|trouve|organise|planifie|idee|veux|voudrais|ou)\b)(?!.*\b(?:temps|meteo|filmer|video|tenue|equipement|playlist|verifier|suisse|jours|semaine|sans permis)\b).{12,150}", lambda m: __import__("balade").dit(m)),
     (r"(?=.*\b(?:allure|courir|course|vitesse|marathon|footing|temps)\b)(?=.*(?:\b\d{1,3}(?:[.,]\d+)? ?(?:km|kilometres?)\b|marathon))(?=.*\b(?:allure|courir|course a pied|marathon|footing|au km)\b)(?=.*\d ?(?:min\w*|h\b|h\d|heures?|'|:)).{12,130}", _allure),
     (r"(?=.*\b(?:remise|reduction|solde|soldes|rabais|promo|promotion)\b)(?=.*\d ?(?:%|pour ?cent))(?=.*\d ?(?:€|euros?|francs?|chf))(?!.*\b(?:impot|etsy|planners?|clients?|tva|salaire)\b).{10,110}", _remise),

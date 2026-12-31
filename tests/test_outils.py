@@ -3967,6 +3967,24 @@ def test_conserve():
     assert "Plat cuisiné" not in (instant.answer("Combien de temps garder les fiches de paie ?") or "")
 
 
+def test_rafales():
+    import proactive as p, pratique, instant, datetime as D
+    assert p._rafales(94) == ", rafales jusqu'à 95 km/h" and p._rafales(40) == "" and p._rafales(None) == ""
+    w = p._WEB.get; t = D.date.today()
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"daily": {"time": [(t + D.timedelta(days=i)).isoformat() for i in range(8)], "weather_code": [61] * 8, "temperature_2m_min": [8] * 8, "temperature_2m_max": [12] * 8, "precipitation_probability_max": [90] * 8, "wind_gusts_10m_max": [96] * 8}}
+    try:
+        p._WEB.get = lambda u, **o: R()
+        r = p.weather_forecast("demain"); assert "rafales jusqu'à 95 km/h" in r, r
+        assert pratique.moto_meteo(r).startswith("Non : rafales"), r
+    finally:
+        p._WEB.get = w
+    assert "rafales" in pratique.moto_meteo("Ville : ciel dégagé, entre 12 et 18 °C, 0 % de risque de pluie, rafales jusqu'à 65 km/h")
+    for q, x in (("Quels magasins sont ouverts le 1er janvier ?", "3237"), ("Combien vaut le smic en 2027 ?", "12,51"), ("Comment récupérer après une nuit blanche ?", "Ne conduisez pas"), ("Fais-moi un plan pour vendre mes premiers planners en janvier", "Semaine 1"), ("Quel objectif réaliste pour mon coaching cette année ?", "910 €")):
+        assert x in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
