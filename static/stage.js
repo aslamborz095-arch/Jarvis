@@ -129,13 +129,14 @@
     const txt = (res.riche || res.reply || "").trim(), ls = txt.split("\n").map((l) => l.replace(/^#+\s*/, "").trimEnd()).filter((l) => l.trim());
     const dit = ls.length === 1 && ls[0].match(/^(.{5,140}?\.) (?=[A-ZÉ][^,:.]{1,30}, [^:.]{3,30} : )/);      // « Plutôt non : pluie probable. Lyon, dimanche… »
     if (dit) ls.splice(0, 1, dit[1], ls[0].slice(dit[0].length));
-    const met = ls.map((l) => l.match(METEO)).filter(Boolean);
+    const met = ls.map((l) => l.match(METEO)).filter(Boolean), passe = (d) => window.FX3D?.meteo?.(GENRES[CIEL.findIndex(([r]) => r.test(d.toLowerCase().replace(/,? ?\d+ % de risque.*/, "")))]);      // le temps annoncé tombe dans la scène
+    if (!met.length && ls.length === 1 && /^[^.]{3,60} : -?\d+ °C, /.test(ls[0])) passe(ls[0]);
     if (met.length && met.length >= ls.length - 1) {
       const k = ouvrir("Météo" + (met.find((m) => m[1]) ? " à " + met.find((m) => m[1])[1] : "")), g = el("div", "s-met");
       const avis = ls.find((l) => !METEO.test(l));
       if (avis) k.append(el("p", "s-p", avis));
       met.forEach((m, i) => { const d = el("div"); d.style.setProperty("--i", i); d.append(el("em", "", m[2]), ciel(m[3]), el("strong", "", `${m[5]}°`), el("small", "", `${m[3]}, minimum ${m[4]}°` + (m[6] ? `, pluie ${m[6]} %` : ""))); g.append(d); });
-      k.append(g); return true;
+      k.append(g); passe(met[0][3]); return true;
     }
     if (ls.length < 3) {
       if (txt.length < 240) return false;

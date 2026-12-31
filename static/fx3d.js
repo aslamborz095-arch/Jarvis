@@ -256,6 +256,26 @@ const paillettes = (() => {
     fragmentShader: `varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; gl_FragColor = vec4(c.rgb, (1. - d) * (1. - d) * c.a * 1.7); }` }));
   m.frustumCulled = false; scene.add(m); return m;
 })();
+// Réponse météo : le temps annoncé passe dans la scène, une douzaine de secondes. 0 pluie, 1 neige, 2 soleil (des rayons partent de l'orbe)
+const meteo = (() => {
+  const n = LOW ? 260 : 460, p = new Float32Array(n * 6), a = new Float32Array(n * 6), b = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { const x = Math.random(), y = Math.random(), z = Math.random(), h = Math.random(), v = Math.random(), w = Math.random(); for (const k of [0, 1]) { p.set([x, y, z], (i * 2 + k) * 3); a.set([h, v, w], (i * 2 + k) * 3); b[i * 2 + k] = k; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("a", new THREE.BufferAttribute(a, 3)); g.setAttribute("bout", new THREE.BufferAttribute(b, 1));
+  const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, force: { value: 0 }, genre: { value: 0 }, eclair: { value: 0 }, centre: U.centre }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float t, force, genre, eclair; uniform vec4 centre; attribute vec3 a; attribute float bout; varying vec4 c;
+void main(){ vec3 p; float l;
+  if (genre > 1.5) { float an = position.x * 6.2832 + t * .05, k = fract(a.x + t * (.1 + a.y * .12)), r = (1.35 + k * (3. + position.y * 5.) + bout * (.25 + k * 1.3)) * centre.w * 1.9; p = centre.xyz + vec3(cos(an) * r, sin(an) * r, -.6); l = smoothstep(0., .15, k) * pow(1. - k, 1.4) * (1. - bout * .75) * 1.1; c = vec4(mix(vec3(1., .72, .28), vec3(1., .95, .75), a.z), l * force); }
+  else { float nei = step(.5, genre), v = mix(9. + a.y * 5., .8 + a.y * .8, nei), y = mod(position.y * 13. - t * v, 13.) - 6.5, z = -5. + position.z * 6.;
+    p = vec3((position.x - .5) * 21. + mix(y * .12, sin(t * (.5 + a.y) + a.x * 40.) * .5, nei), y, z); float lon = mix(.5 + a.z * .55, .045 + a.z * .03, nei); p.xy += bout * mix(vec2(.12, 1.) * lon, vec2(cos(a.x * 40. + t * (a.y + .4)), sin(a.x * 40. + t * (a.y + .4))) * lon, nei);
+    l = mix((1. - bout) * .5 + .08, .95, nei) * (.45 + .55 * position.z); c = vec4(mix(vec3(.55, .8, 1.), vec3(1.), max(nei, eclair)), l * force * (1. + eclair * 1.6)); }
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+    fragmentShader: `varying vec4 c; void main(){ gl_FragColor = c; }` }));
+  m.frustumCulled = false; m.visible = false; scene.add(m); return Object.assign(m, { fin: 0, orage: false });
+})();
+function meteoVue(quoi) {
+  const g = { pluie: 0, orage: 0, neige: 1, soleil: 2, eclaircie: 2 }[quoi]; if (g === undefined || CALME || level > 2 || FX.perdu || FX.urgence || document.hidden) return false;
+  meteo.material.uniforms.genre.value = g; meteo.orage = quoi === "orage"; meteo.fin = performance.now() + 12000; meteo.visible = true; touched = performance.now(); return true;
+}
 // Poussière lointaine
 const N = LOW ? 260 : 700, pos = new Float32Array(N * 3);
 for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 26; pos[i * 3 + 1] = (Math.random() - 0.5) * 15; pos[i * 3 + 2] = -9 + Math.random() * 11; }
@@ -501,6 +521,7 @@ function frame(now) {
   { const u = couronne.material.uniforms, on = (st === "speaking" || st === "listening") && !dixieme.fin ? 1 : 0; u.vu.value += (on - u.vu.value) * Math.min(1, dt * (on ? 5 : 3)); u.dedans.value += ((st === "listening" ? 1 : 0) - u.dedans.value) * Math.min(1, dt * 6); couronne.visible = u.vu.value > 0.01; }
   { const u = flux.material.uniforms, f = CALME || level > 2 ? 0 : st === "thinking" ? 0.85 : st === "speaking" ? 0.22 + voix * 0.4 : 0; u.force.value += (f - u.force.value) * Math.min(1, dt * (f ? 2.2 : 3.5)); flux.visible = u.force.value > 0.01;
     if (flux.visible) { if (st === "thinking" || st === "speaking") u.sens.value = st === "thinking" ? 1 : -1; u.cours.value = (u.cours.value + dt * (u.sens.value > 0 ? 1 + Math.min(1.2, pense * 0.12) : -0.75) + 1000) % 1000; } }
+  if (meteo.visible) { const u = meteo.material.uniforms, on = now < meteo.fin && !FX.urgence && !FX.perdu; u.t.value = t % 600; u.force.value += ((on ? 1 : 0) - u.force.value) * Math.min(1, dt * (on ? 1.6 : 1.1)); u.eclair.value = meteo.orage && Math.sin(t * 1.7) * Math.sin(t * 0.61) > 0.8 ? 0.5 + 0.5 * Math.sin(t * 47) : 0; if (on) touched = now; else if (u.force.value < 0.01) meteo.visible = false; }
   if (artifice >= 0) { artifice += dt; const u = gerbes.material.uniforms; gerbes.visible = true; u.t.value = artifice; u.px.value = ratio(); u.large.value = Math.min(5, 3.6 * innerWidth / innerHeight); touched = now; if (artifice > 6.2) { artifice = -1; gerbes.visible = false; } }
   if (rond < 40) rond += dt * (6.5 + rond * 0.35); { const u = sol.material.uniforms; u.onde.value = rond; u.px.value = ratio(); u.foyer.value = reactor.position.x; u.vie.value = CALME ? 1 : Math.min(1, u.vie.value + dt * 0.45); sol.visible = level < 3 && !FX.perdu; }
   if (arcManque.visible) arcManque.material.opacity = CALME ? 0.7 : 0.5 + 0.4 * Math.sin(t * 2.4);
@@ -514,4 +535,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, signal, outil, sujet, minuteur, journee, ecrit, reve, vague, manque, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };
+window.FX3D = { meteo: meteoVue, place, suivre, signal, outil, sujet, minuteur, journee, ecrit, reve, vague, manque, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };

@@ -255,6 +255,27 @@ def _weather(m):
     return None if r.startswith(("Jour non", "Ville intr")) else r
 
 
+def _meteo_heure(m):
+    import proactive
+    g = m.groupdict()
+    h = 24 if g["h"] == "minuit" else 12 if g["h"] == "midi" else int(g["n"])
+    return proactive.weather_hour(h, g.get("q") or g.get("q2") or "", g.get("v") or "") or None
+
+
+def _paie_agent(m):
+    """« Salaire net d'un agent de sécurité à Lausanne » : le net, pas seulement le brut."""
+    import pratique
+    t = m.string
+    c = re.search(r"\b(?:geneve|vaud|valais|neuchatel|jura|berne|lausanne|sion|montreux|vevey|nyon|martigny|fribourg)\b", t)
+    a = re.search(r"\b(\d\d) ans\b", t)
+    r = pratique.salaire_suisse(53000 / 12, int(a.group(1)) if a else 26, c.group(0) if c else "")
+    net = re.search(r"environ ([\d \xa0\u202f]+) CHF net", r).group(1)
+    lieu = {"geneve": "à Genève", "vaud": "dans le canton de Vaud", "valais": "en Valais", "neuchatel": "à Neuchâtel", "jura": "dans le Jura", "fribourg": "à Fribourg"}.get(c.group(0), "à " + c.group(0).title()) if c else "en Suisse"
+    imp = " À Genève, l'impôt d'un frontalier est retenu sur la paie." if c and c.group(0) == "geneve" else ""
+    return (f"Agent de sécurité {lieu}, première année à temps plein : environ {net} francs net par mois.\n- Brut : environ 4 420 francs par mois, soit 53 000 par an (convention collective, barème 2023, un peu plus depuis).\n"
+            f"- Retenues : cotisations, chômage, accidents, 2e pilier à {a.group(1) if a else 26} ans.\n- Encore à payer : impôt et assurance maladie.{imp}\n- Nuits et dimanches : des suppléments s'ajoutent, à lire dans le contrat.\nDites « simule mon salaire {lieu} avec 4 420 francs » pour voir ce qui reste à la fin du mois.")
+
+
 def _google(go):
     """Lecture Google sans IA. Accès coupé : dit tout de suite pourquoi, au lieu de laisser l'IA chercher."""
     import google_apps
@@ -1140,6 +1161,11 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:prises?|techniques?|bases?)\b)(?=.*\blutte\b)(?=.*\b(?:premier|premieres?|debutant\w*|commencer|apprendre)\b)(?!.*\b(?:seance|cours|enfants?|exercices?)\b).{12,120}", _relu("premieres_prises")),
     (r"(?=.*\btiktok\b)(?=.*\b(?:lancer|commencer|demarrer|zero|debuter|percer)\b)(?!.*\b(?:heure|plan|calendrier|script|idees?)\b).{12,120}", _relu("lancer_tiktok")),
     (r"(?=.*\b(?:garer|gare|stationne\w*|parking)\b)(?=.*\b(?:motos?|scooter|§M)\b).{12,130}", _relu("garer_moto")),
+    (r"(?:(?:peux[ -]tu|tu peux) )?(?:me )?(?:(?:fais|faire|cree|creer|prepare|propose|donne|trouve|compose|genere)(?:[ -]moi)? )(?:une |la |ma )?(?:bonne |nouvelle )?playlist\b(?!.*\b(?:youtube|telephone)\b).{0,90}", lambda m: __import__("playlist").dit(m)),
+    (r"(?=.*\b(?:salaire|paye|paie|gagne|gagner|touche)\b)(?=.*\bnet\b)(?=.*\bagents? de (?:securite|surete)\b)(?=.*\b(?:suisse|geneve|vaud|valais|neuchatel|jura|berne|lausanne|sion|montreux|vevey|nyon|martigny|fribourg)\b)(?!.*\d{3})(?!.*\b(?:tableau|compare\w*|difference|mail|lettre)\b).{15,140}", _paie_agent),
+    (r"(?=.*\baugmentation\b)(?=.*\b(?:comment|demander|negocier|obtenir)\b)(?=.*\b(?:responsable|chef|cadre|direction)\b)(?=.*\b(?:surete|securite)\b)(?!.*\b(?:mail|lettre|suisse|loyer|message)\b).{15,130}", _relu("augmentation_hopital")),
+    (r"(?=.*\b(?:vitamines?|complements? alimentaires?|magnesium)\b)(?=.*\b(?:nuits?)\b)(?!.*\b(?:enceinte|enfant|bebe|medicament\w*|roman)\b).{12,120}", _relu("vitamines_nuit")),
+    (r"(?=.*\b(?:recettes?|menu|repas|manger|cuisiner|plat|diner)\b)(?=.*\b(?:reveillon|nouvel an|31 decembre|saint[ -]sylvestre)\b)(?!.*\b(?:restaurant|resto|livr\w*|allergi\w*|vegetari\w*|vegan|halal|sans porc|personnes|enfants?|sans)\b).{12,120}", _relu("menu_reveillon")),
     (r"(?=.*\baugmentation\b)(?=.*\b(?:hopital|public|contractuel|chu)\b)(?!.*\b(?:mail|lettre|suisse)\b).{12,120}", _relu("augmentation_hopital")),
     (r"(?=.*\branger\b)(?=.*\b(?:appartement|studio|chambre|chez moi|maison)\b)(?!.*\b(?:telechargements?|dossier|fichiers?)\b).{12,110}", _relu("ranger_appart")),
     (r"(?:(?:verifie|controle|teste|analyse|regarde|fais le point sur)(?:[ -]moi)? )(?:la |si )?(?:securite (?:de mon |du |de l')(?:pc|ordinateur|ordi)|mon (?:pc|ordinateur|ordi) est (?:bien )?(?:protege|en securite|securise))|(?:est-ce que )?mon (?:pc|ordinateur|ordi) est(?:-il)? (?:bien )?(?:protege|en securite|securise|a l'abri)(?: contre les virus)?", lambda m: __import__("protection").pc_security()),
@@ -1557,7 +1583,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:insulte\w*|injurie\w*|m'agresse verbalement|outrage)\b)(?=.*\b(?:visiteur|patient|famille|client|quelqu'un|homme|personne|on m'|m')\b)(?=.*\b(?:reagir|que faire|quoi faire|comment|repondre|gerer)\b)(?!.*\b(?:roman|scene|rapport|ecris|redige)\b).{12,130}", _relu("insulte")),
     (r"(?=.*\b(?:resilier|resiliation|preavis|quitter|donner conge|rendre)\b)(?=.*\b(?:bail|appartement|logement|location)\b)(?!.*\b(?:suisse|geneve|lausanne|valais|vaud|sion|ecris|redige|lettre|bailleur me|proprietaire me)\b).{12,130}", _relu("resilier_bail")),
     (r"(?=.*\bplaquettes?\b)(?=.*\b(?:moto|scooter|§M)\b)(?!.*\b(?:prix|acheter|combien)\b).{12,120}", _relu("plaquettes_moto")),
-    (r"(?=.*\b(?:proteger|protection|empecher|vole\w*|copie\w*|pirat\w*|partage)\b)(?=.*\b(?:planners?|pdf|ebooks?|fichiers?|produits? numeriques?)\b)(?=.*\b(?:etsy|copie\w*|vole\w*|pirat\w*|revend\w*|partage)\b)(?!.*\b(?:mot de passe|antivirus|ordinateur|sauvegarde)\b).{12,130}", _relu("proteger_pdf")),
+    (r"(?=.*\b(?:proteger|protection|empecher|vole\w*|copie\w*|pirat\w*|partage)\b)(?=.*\b(?:planners?|pdf|ebooks?|fichiers?|produits? numeriques?)\b)(?=.*\b(?:etsy|copie\w*|vole\w*|pirat\w*|revend\w*|revente|partage)\b)(?!.*\b(?:mot de passe|antivirus|ordinateur|sauvegarde)\b).{12,130}", _relu("proteger_pdf")),
     (r"(?=.*\b(?:presenter|premiere? (?:seance|rendez-vous|rencontre|contact)|nouveau client)\b)(?=.*\b(?:client|coaching|eleve)\b)(?=.*\b(?:comment|reussir|preparer|conseils?|dire)\b)(?!.*\b(?:etsy|ecris|redige|sms|bio|trouver|affiche)\b).{12,130}", _relu("premier_client")),
     (r"(?=.*\b(?:coupure|panne) (?:de |d')?(?:courant|electricite|electrique)\b)(?=.*\b(?:hopital|urgences|service|travail|poste)\b).{12,130}", _relu("coupure_courant")),
     (r"(?=.*\b(?:economiser|consommer moins|reduire|baisser)\b)(?=.*\b(?:essence|carburant|consommation|gazole)\b)(?!.*\b(?:eau|electri\w*|chauffage|gaz)\b).{12,120}", _relu("eco_conduite")),
@@ -1736,6 +1762,7 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (rf"combien (?:de mails non lus (?:ai-je|ai je|j'ai|est-ce que j'ai)|(?:ai-je|ai je|j'ai|est-ce que j'ai) de mails non lus)(?: recus?)?(?P<d1> {RECENT})?|(?:j'ai |ai-je |est-ce que j'ai )?(?:des )?(?:nouveaux mails|mails non lus)(?P<d2> {RECENT})?", _mails),
     (rf"(?:(?:quel est|affiche|montre(?:-moi| moi)?|lis(?:-moi| moi)?|donne(?:-moi| moi)?) )?mon agenda(?: (?:d'|de |pour )?(?P<q1>{JOUR}))?|(?:qu'est-ce que j'ai|qu'ai-je|j'ai quoi)(?: de prevu)? (?P<q2>{JOUR})", _agenda),
     (r"(?:(?:combien|ca) (?:font|fait|vaut)|calcule|c'est combien) (?P<e>[\d(][^a-wyz]*(?:(?:fois|plus|moins|multiplie par|divise par|de|sur)[^a-wyz]+)*)", _calc),
+    (rf"(?:quel temps (?:fait-il|fait il|il fait|fera-t-il|fera t-il|fera t il|il fera|va-t-il faire|il va faire)|(?:quelle (?:est|sera) |donne(?:-moi| moi)? )?la meteo|meteo)(?: (?:pour |de )?(?P<q>{QUAND}))?(?: (?:a|vers|pour) (?P<h>minuit|midi|(?P<n>\d{{1,2}}) ?(?:h|heures?)(?: ?00)?))(?: (?P<q2>{QUAND}))?(?: a (?P<v>(?!minuit|midi|ce |la |le |les )[a-z][a-z' -]{{2,30}}?))?", _meteo_heure),
     (r"(?:quel temps (?:fait-il|fait il|il fait)|(?:quelle est )?la meteo|meteo)(?: aujourd'hui| du jour)?", _weather),
     (rf"(?:quel temps (?:fait-il|fait il|il fait|fera-t-il|fera t-il|fera t il|il fera)|(?:quelle est )?la meteo|meteo)"
      rf" a (?P<v>(?!ce |cet|la |le |les |l')[a-z][a-z' -]{{2,30}}?) (?P<q>{QUAND})", _weather),

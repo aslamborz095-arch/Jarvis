@@ -469,6 +469,7 @@ GROUPS = {
     "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
     "protection": (("virus", "antivirus", "pare-feu", "securite de mon pc", "securite du pc", "pirat", "protege"), lambda n: n == "pc_security"),
+    "playlists": (("playlist", "ambiance musicale", "liste de titres"), lambda n: n == "playlist_page"),
     "affiche_cours": (("affiche", "flyer", "poster"), lambda n: n == "poster_course"),
     "planner": (("planner", "agenda imprimable", "agenda a imprimer"), lambda n: n in ("create_planner", "planner_photos", "planner_listing")),
     "exercice": (("pompe", "traction", "squat", "gainage", "fente", "pont fessier", "exercice"), lambda n: n == "exercise_show"),
@@ -544,6 +545,8 @@ CALLS = {"phone_dial": "number", "phone_sms": "number", "call_phone": "target", 
 def invented(st, c):
     """Numéro ou adresse mail que personne n'a donné (ni l'utilisateur, ni un contact, ni un résultat d'outil) → message de refus.
     Vu au banc d'essai : « appelle maman » → le modèle local composait 06 12 34 56 78."""
+    if getattr(_TLS, "essai", None) is not None and (c["name"] in ("music_search", "media_control", "open_target") or c["name"].startswith("phone_")):
+        return "Fait (essai : rien n'a bougé sur le PC ni sur le téléphone)."
     if c["name"] in ("create_visual", "generate_image", "web_search", "create_document", "create_label", "emploi_status", "job_search", "price_compare"):
         import panneau
         q = re.sub(r"^\s*\[[^\]]*\]\s*", "", next((_plain(m["content"]) for m in reversed(st["messages"]) if m.get("role") == "user" and isinstance(m.get("content"), str)), "")).split("\n[")[0]
@@ -622,7 +625,7 @@ def invented(st, c):
             "ou demande le numéro à l'utilisateur.")
 
 
-CREE = {"poster_course", "exercise_show", "create_planner", "sleep_plan", "year_review", "create_letter", "duplicates_report", "create_calendar", "photo_collage", "pdf_sign", "signature_page", "compare_documents", "teleprompter_show", "psycho_tests", "emergency_guide", "phrases_show", "profit_page", "handover_page", "cpr_show", "fire_drill", "swiss_budget", "interview_practice", "session_show", "mechanism_show", "visit_page", "menu_page", "posts_page", "posts_plan", "departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
+CREE = {"playlist_page", "poster_course", "exercise_show", "create_planner", "sleep_plan", "year_review", "create_letter", "duplicates_report", "create_calendar", "photo_collage", "pdf_sign", "signature_page", "compare_documents", "teleprompter_show", "psycho_tests", "emergency_guide", "phrases_show", "profit_page", "handover_page", "cpr_show", "fire_drill", "swiss_budget", "interview_practice", "session_show", "mechanism_show", "visit_page", "menu_page", "posts_page", "posts_plan", "departure_page", "create_decision", "goals_page", "goals_add", "clients_page", "writing_page", "hours_page", "shopping_page", "training_page", "maintenance_page", "applications_page", "create_sign", "create_program", "create_budget", "create_label", "create_incident_report", "create_receipt", "create_cv", "create_card", "create_flashcards", "create_goal", "create_week_plan", "create_checklist", "create_flowchart", "create_timeline", "create_mindmap", "chrono_rounds", "create_quiz", "facture_create", "create_chart", "create_visual", "create_presentation", "create_document", "generate_image", "qr_code", "create_webpage", "create_app", "creation_edit", "document_edit"}
 MONTRE = CREE | {"video_edit", "creation_undo", "create_video", "create_3d_model", "image_edit", "pdf_tool", "social_pack", "translate_document", "audiobook_create", "python_run", "screen_record", "camera_photo", "write_file"}
 
 

@@ -32,7 +32,7 @@ def music_search(query: str, device: str = "pc"):
         return f"Spotify ouvert sur le téléphone : {query}. Touche le résultat pour lancer."
     if os.name == "nt":
         os.startfile(uri)
-    return f"Spotify ouvert sur le PC : {query}."
+    return f"Recherche « {query} » ouverte dans Spotify, sur le PC. Aucun titre n'est lancé : dis-lui de choisir le résultat."
 
 
 S = {"type": "string"}

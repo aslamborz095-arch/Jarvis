@@ -144,6 +144,39 @@ def _moment(quand, ville):
     return (f"{nom}, {quand.strip()} : {dit} ({pm} % de risque" + (f", surtout vers {pluie[0] % 24} h" if pluie and len(pluie) < len(p) else "") + f"), {ciel}, entre {round(min(t))} et {round(max(t))} °C")
 
 
+def weather_hour(heure: int, quand: str = "", ville: str = ""):
+    """« à minuit ce soir », « à 18 h demain » : le temps à cette heure-là. '' si le jour n'est pas compris."""
+    q = unicodedata.normalize("NFKD", quand or "").encode("ascii", "ignore").decode().lower().replace("-", " ").strip()
+    soir = bool(re.search(r"\b(?:soir|nuit)\b", q))
+    days = _jours(re.sub(r"\b(?:ce|cet|cette|nuit|matin|midi|soir)\b|apres(?! demain)", " ", q).strip())
+    if len(days) != 1 or not 0 <= heure <= 24:
+        return ""
+    now = datetime.datetime.now()
+    i = days[0] * 24 + heure % 24
+    if heure in (0, 24) or soir and heure < 6 or i < now.hour:      # minuit : celui qui vient, donc le jour d'après
+        i += 24
+    if i >= 14 * 24:
+        return ""
+    lat, lon, nom = LAT, LON, CITY
+    try:
+        if ville and ville.strip().lower() != CITY.lower():
+            r = _WEB.get("https://geocoding-api.open-meteo.com/v1/search", timeout=10, params={"name": ville.strip(), "count": 1, "language": "fr"}).json().get("results")
+            if not r:
+                return f"Ville introuvable : {ville}."
+            lat, lon, nom = r[0]["latitude"], r[0]["longitude"], r[0]["name"]
+        d = _WEB.get("https://api.open-meteo.com/v1/forecast", timeout=10, params={"latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": i // 24 + 1,
+                                                                                 "hourly": "temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m"})
+        d.raise_for_status()
+        h = {k: v[i] for k, v in d.json()["hourly"].items()}
+    except Exception as e:
+        return f"Service météo injoignable ({type(e).__name__})."
+    j = now.date() + datetime.timedelta(days=i // 24)
+    p, c, t, a = h["precipitation_probability"] or 0, h["weather_code"], round(h["temperature_2m"]), round(h["apparent_temperature"])
+    dit = "minuit" if i % 24 == 0 else "midi" if i % 24 == 12 else f"{i % 24} h"
+    lequel = "la nuit de " + JOURS[(j - datetime.timedelta(days=1)).weekday()] + " à " + JOURS[j.weekday()] if i % 24 == 0 else JOURS[j.weekday()]
+    return (f"{nom}, à {dit}, {lequel} : {t} °C" + (f", ressenti {a}" if abs(a - t) > 1 else "") + f", {WMO.get(c if c < 51 or p >= 30 else 3, 'temps variable')}, {p} % de risque de pluie, vent {round(h['wind_speed_10m'])} km/h.")
+
+
 def weather_forecast(quand: str = "", ville: str = ""):
     """Prévisions Open-Meteo (sans clé), jusqu'à 14 jours, n'importe quelle ville."""
     try:

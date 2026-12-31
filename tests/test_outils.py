@@ -3879,6 +3879,32 @@ def test_affiche_cours():
     r = instant.answer("Crée un tableau comparatif entre Lausanne, Sion et Genève pour y vivre"); assert r.startswith("| |") and "Sion" in r, r[:80]
 
 
+def test_playlist_meteo_heure():
+    import playlist as k, instant, proactive, studio, brain, re as _re
+    for a, v in k.AMB.items():
+        assert len(v[4]) == 12 and len(set(v[4])) == 12 and all(x.count("|") == 1 for x in v[4]), a
+        h = k.page(a); assert h.count("open.spotify.com/search/") == 12 and "Copier la liste" in h
+    assert [k.choix(q) for q in ("la nuit du réveillon", "ma séance de lutte", "ma nuit de garde", "dormir", "une balade à moto", "un dîner avec ma copine")] == ["fete", "sport", "nuit", "calme", "route", "amour"]
+    w = proactive._WEB.get; vus = []
+    class Rep:
+        def raise_for_status(self): pass
+        def json(self): return {"hourly": {x: list(range(400)) if x == "temperature_2m" else [3] * 400 for x in ("temperature_2m", "apparent_temperature", "precipitation_probability", "weather_code", "wind_speed_10m")}}
+    try:
+        proactive._WEB.get = lambda u, **o: vus.append(u) or Rep()
+        r = instant.answer("Quel temps fera-t-il à minuit ce soir ?"); assert "à minuit" in r and ": 24 °C" in r and not any("geocoding" in u for u in vus), r
+        r = instant.answer("Quel temps fera-t-il demain à 18h ?"); assert "à 18 h" in r and ": 42 °C" in r, r
+    finally:
+        proactive._WEB.get = w
+    r = instant.answer("Quel est le salaire net d'un agent de sécurité à Lausanne ?"); assert _re.search(r"environ 3.\d{3} francs net", r), r
+    for q, x in (("Comment demander une augmentation à mon responsable de sûreté ?", "hôpital public"), ("Quelles vitamines quand on travaille de nuit ?", "Vitamine D"), ("Donne-moi une recette pour le réveillon avec ce qu'on trouve partout", "Menu de réveillon"), ("Comment protéger mon planner PDF contre la revente ?", "licence")):
+        assert x in (instant.answer(q) or ""), q
+    brain._TLS.essai = []
+    try:
+        assert "essai" in brain.invented({"messages": []}, {"name": "music_search", "args": {"query": "x"}})
+    finally:
+        brain._TLS.essai = None
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
