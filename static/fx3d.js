@@ -122,6 +122,31 @@ const halo = lueur(0.34), coeur = lueur(0.95);
 const cercle = (r, op, de = 0, arc = Math.PI * 2, larg = 0.012) => new THREE.Mesh(new THREE.RingGeometry(r - larg / 2, r + larg / 2, Math.ceil(180 * arc / 6.28), 1, de, arc),
   add(new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
 const cadran = new THREE.Group(); reactor.add(cadran);
+// Le regard : un iris autour du cœur, qui suit la souris, le doigt, la frappe ou la fiche ouverte ; il s'ouvre pour écouter et se resserre pour réfléchir
+const iris = new THREE.Group(); reactor.add(iris); const irisMats = [];
+for (const [r, o, de, a, l] of [[1.02, 0.55, 0, Math.PI * 2, 0.014], [0.62, 0.5, 0.5, 2.1, 0.022], [0.62, 0.5, 0.5 + Math.PI, 2.1, 0.022]]) { const m = cercle(r, o, de, a, l); m.userData.op = o; m.material.depthTest = false; irisMats.push([m.material, o]); iris.add(m); }
+{ const p = []; for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2, l = i % 6 ? 0.055 : 0.12; p.push(Math.cos(a) * 1.07, Math.sin(a) * 1.07, 0, Math.cos(a) * (1.07 + l), Math.sin(a) * (1.07 + l), 0); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); const m = add(new THREE.LineBasicMaterial({ color: accent, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); irisMats.push([m, 0.5]); iris.add(new THREE.LineSegments(g, m)); }
+const regard = { x: 0, y: 0, bx: 0, by: 0, vu: -1e9, sx: 0, sy: 0, hasard: 0, ouvert: 1, lu: 0 };
+addEventListener("pointermove", (e) => { regard.vu = performance.now(); regard.sx = e.clientX; regard.sy = e.clientY; }, { passive: true });
+function cible(now, st) {      // relue dix fois par seconde : la mesure de la page coûte plus cher que le mouvement
+  const el = document.getElementById("reactor"), b = el?.getBoundingClientRect(); if (!b) return; const vers = (x, y) => { const dx = x - b.left - b.width / 2, dy = -(y - b.top - b.height / 2), d = Math.hypot(dx, dy) || 1, f = Math.min(1, d / (innerHeight * 0.42)); regard.bx = (dx / d) * f; regard.by = (dy / d) * f; };
+  const z = document.getElementById("input"), fiche = document.body.classList.contains("scene");
+  if (CALME) regard.bx = regard.by = 0;
+  else if (st === "thinking") { regard.bx = 0.55 * Math.cos(now * 0.0016); regard.by = 0.45 + 0.25 * Math.sin(now * 0.0023); }      // il cherche, les yeux en l'air
+  else if (st === "speaking") regard.bx = regard.by = 0;      // il vous parle : droit devant
+  else if (z && document.activeElement === z && z.value) { const r = z.getBoundingClientRect(); vers(r.left + Math.min(r.width, 30 + z.value.length * 8), r.top + r.height / 2); }
+  else if (now - regard.vu < 3500) vers(regard.sx, regard.sy);
+  else if (fiche) { const r = document.getElementById("stage")?.getBoundingClientRect(); if (r) vers(r.left + r.width / 2, r.top + r.height / 3); }
+  else if (now > regard.hasard) { regard.hasard = now + 2200 + Math.random() * 4200; const loin = Math.random() < 0.45 ? 0 : 0.25 + Math.random() * 0.4, a = Math.random() * 6.283; regard.bx = Math.cos(a) * loin; regard.by = Math.sin(a) * loin * 0.6; }
+}
+function regarde(now, dt, st, fo) {
+  if (now - regard.lu > 100) { regard.lu = now; cible(now, st); }
+  const k = Math.min(1, dt * 7); regard.x += (regard.bx - regard.x) * k; regard.y += (regard.by - regard.y) * k;
+  regard.ouvert += ((st === "listening" ? 1.2 : st === "thinking" ? 0.8 : 1) + U.voix.value * 0.16 - regard.ouvert) * Math.min(1, dt * 8);
+  const X = regard.x * 0.5, Y = regard.y * 0.5; iris.position.set(X * 1.12, Y * 1.12, 0.6); iris.rotation.set(-regard.y * 0.42, regard.x * 0.42, iris.rotation.z + dt * (st === "thinking" ? 0.9 : 0.06)); iris.scale.setScalar(regard.ouvert);
+  coeur.position.set(X * 1.25, Y * 1.25, 0.5); halo.position.set(X * 0.5, Y * 0.5, 0); noyau.position.set(X, Y, 0); for (const [m, o] of irisMats) m.opacity = o * (1 - fo) * Math.min(1, U.naiss.value * 1.2);
+}
 cadran.add(cercle(2.72, 0.2));
 const grad = (() => {
   const p = []; for (let i = 0; i < 180; i++) { const a = (i / 180) * Math.PI * 2, l = i % 15 ? 0.045 : 0.13; p.push(Math.cos(a) * 2.79, Math.sin(a) * 2.79, 0, Math.cos(a) * (2.79 + l), Math.sin(a) * (2.79 + l), 0); }
@@ -388,6 +413,7 @@ function frame(now) {
   const montre = now < signe.min || st === "thinking" && now < signe.jusqu; if (FX.urgence || FX.perdu) signe.jusqu = signe.min = 0;
   U.forme.value = Math.max(0, Math.min(1, U.forme.value + dt * (montre ? 1.25 : -1.5))); U.centre.value.set(reactor.position.x, reactor.position.y, reactor.position.z, reactor.scale.x);
   const fo = U.forme.value * U.forme.value * (3 - 2 * U.forme.value); coeur.material.opacity = 0.95 * (1 - fo * 0.93); halo.material.opacity = 0.34 * (1 - fo * 0.35);
+  regarde(now, dt, st, fo);
   U.t.value = t % 1000; U.vit.value = vit; U.amp.value = amp + touche * 0.05 + bat * 0.07; U.voix.value = voix; U.onde.value = choc;
   U.px.value = ratio() * Math.max(0.55, reactor.scale.x) * innerHeight / 900 * (LOW ? 1.25 : 1);
 

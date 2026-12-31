@@ -468,7 +468,7 @@ GROUPS = {
     "papiers": (("rapport", "incident", "recu", "main courante", "compte rendu", "etiquette"), lambda n: n in ("create_label", "create_incident_report", "create_receipt")),
     "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
-    "doublons": (("doublon", "en double", "place", "espace disque"), lambda n: n in ("duplicates_report", "disk_report")),
+    "doublons": (("doublon", "en double", "place", "espace disque"), lambda n: n in ("duplicates_report", "duplicates_clean", "disk_report")),
     "calendrier": (("calendrier", "roulement", "jours feries"), lambda n: n == "create_calendar"),
     "frise": (("frise", "chronologi", "timeline", "ligne du temps", "retrace", "etapes de m"), lambda n: n == "create_timeline"),
     "mentale": (("carte mentale", "mind map", "mindmap", "carte heuristique", "schema de mes idees"), lambda n: n == "create_mindmap"),
@@ -903,7 +903,7 @@ def _call_model(st):
 
 
 # Résultats qui sont déjà une réponse lisible
-DIRECT = {"pc_slow", "print_cost", "name_ideas", "route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
+DIRECT = {"duplicates_clean", "pc_slow", "print_cost", "name_ideas", "route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
           "place_search", "train_search", "team_matches", "matchs_du_jour", "book_read", "job_search", "rent_search", "client_log", "writing_log", "hours_log", "shopping_add", "training_log", "maintenance_log", "application_add", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "finances_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status", "factures_list", "listing_generate"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
@@ -1064,6 +1064,8 @@ def coupee(t):
     if "\n" not in t and len(t) < 100 and re.match(r"(?:[A-ZÀ-Ý][a-zà-ÿ]+ez|Faites|Dites)\b", t) and len(t.split()) >= 4 and re.search(r"[a-zà-ÿ]$", t):      # « Faites quelques rotations articulaires » (29/12)
         return True
     avant = [x for x in t.split("\n")[:-1] if re.match(r"\s*(?:\d+[.)]|[-•])\s", x)]
+    if len(avant) == 1 and len(t) > 90 and re.match(r"\s*2[.)]\s", d) and len(d) > 25 and re.search(r"[a-zà-ÿ,]$", d) and re.search(r"[.!?…]\s*$", avant[0]):      # « 1. … compacte.\n2. Gardez les coudes rentrés contre les côtes » (31/12)
+        return True
     if len(avant) > 1 and re.match(r"\s*(?:\d+[.)]|[-•])\s", d) and len(d) > 25 and re.search(r"[a-zà-ÿ,]$", d) and all(re.search(r"[.!?…]\s*$", x) for x in avant):      # « 4. Inspectez la tension et la propreté de la chaîne de transmission » (29/12)
         return True
     if len(t) < 120 or not re.search(r"[.!?…]\s", t) or re.search(r"https?://\S*$", t) or not re.search(r"[A-Za-zÀ-ÿ',]$", t):

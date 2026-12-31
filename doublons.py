@@ -1,5 +1,5 @@
 """Fichiers en double : même contenu, noms ou dossiers différents. Lecture seule : ici rien n'est jamais supprimé (31/12)."""
-import datetime, hashlib, html, json, os, pathlib, threading, time
+import datetime, hashlib, html, json, os, pathlib, re, threading, time
 
 import diskscan
 
@@ -118,7 +118,45 @@ def duplicates_report(refaire: bool = False):
         return "Aucun fichier de plus de 1 Mo en double dans vos dossiers personnels, monsieur."
     p = page(r)
     return (f"Page créée : {p}\n{r['nombre']} fichier{'s' if r['nombre'] > 1 else ''} en double, {diskscan.go(r['gain'])} à récupérer. Les plus lourds :\n"
-            + "\n".join(f"- {pathlib.PureWindowsPath(g['chemins'][0]).name} : {len(g['chemins'])} fois {diskscan.go(g['taille'])}" for g in r["groupes"][:5]) + "\nRien n'a été supprimé.")
+            + "\n".join(f"- {pathlib.PureWindowsPath(g['chemins'][0]).name} : {len(g['chemins'])} fois {diskscan.go(g['taille'])}" for g in r["groupes"][:5]) + "\nRien n'a été supprimé. Dites « mets les doublons à la corbeille » : je vous demanderai votre accord.")
+
+
+COPIE = re.compile(r"(?i)\(\d+\)|[ _-](?:copie|copy)\b")
+
+
+def _en_trop(chemins):
+    """Copies qu'on peut jeter sans risque : celles de Téléchargements ou du Bureau, ou nommées « (1) », « copie ». Une reste toujours."""
+    h = pathlib.Path.home()
+    passage = lambda c: any(str(c).startswith(str(h / d) + os.sep) for d in ("Downloads", "Desktop")) or bool(COPIE.search(pathlib.Path(c).stem))
+    garde = min(range(len(chemins)), key=lambda i: (passage(chemins[i]), bool(COPIE.search(pathlib.Path(chemins[i]).stem)), i))
+    return chemins[garde], [c for i, c in enumerate(chemins) if i != garde and passage(c)]
+
+
+def duplicates_clean():
+    """Après validation à l'écran : copies en trop à la corbeille (récupérables), contenu relu juste avant."""
+    import tools
+    try:
+        r = json.loads(FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "Je dois d'abord chercher : dites « trouve mes doublons »."
+    n, gain, rate = 0, 0, 0
+    for g in r["groupes"]:
+        garde, trop = _en_trop(g["chemins"])
+        e = _empreinte(garde, True) if trop else None
+        for c in list(trop):
+            if not e or _empreinte(c, True) != e:      # changé ou déplacé depuis la recherche
+                continue
+            if tools.corbeille(c):
+                n += 1; gain += g["taille"]; g["chemins"].remove(c)
+            else:
+                rate += 1
+    r["groupes"] = [g for g in r["groupes"] if len(g["chemins"]) > 1]
+    r["nombre"], r["gain"] = len(r["groupes"]), sum(g["taille"] * (len(g["chemins"]) - 1) for g in r["groupes"])
+    FILE.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+    if not n:
+        return "Aucune copie mise à la corbeille : celles qui restent sont dans des dossiers rangés, à vous de choisir." + (f" {rate} refusée(s) par Windows." if rate else "")
+    return (f"{n} copie{'s' if n > 1 else ''} à la corbeille, soit {diskscan.go(gain)}. Un exemplaire de chaque fichier est gardé. La place se libère quand vous videz la corbeille."
+            + (f" Restent {r['nombre']} doublons dans des dossiers rangés : à vous de choisir." if r["nombre"] else "") + (f" {rate} copie(s) refusée(s) par Windows." if rate else ""))
 
 
 def dit(m=None):
@@ -130,6 +168,7 @@ def dit(m=None):
     return r
 
 
-SPECS = [("duplicates_report", "Fichiers en double (contenu identique) dans les dossiers personnels du PC, et place à récupérer. Lecture seule, ne supprime rien. refaire=true relance la recherche.", {"type": "object", "properties": {"refaire": {"type": "boolean"}}, "required": []})]
-FUNCS = {"duplicates_report": duplicates_report}
-DANGEROUS = set()
+SPECS = [("duplicates_report", "Fichiers en double (contenu identique) dans les dossiers personnels du PC, et place à récupérer. Lecture seule, ne supprime rien. refaire=true relance la recherche.", {"type": "object", "properties": {"refaire": {"type": "boolean"}}, "required": []}),
+         ("duplicates_clean", "Met à la corbeille les copies en trop déjà trouvées par duplicates_report (Téléchargements, Bureau, noms « (1) » ou « copie »), en gardant un exemplaire. Seulement si l'utilisateur demande de nettoyer ses doublons.", {"type": "object", "properties": {}, "required": []})]
+FUNCS = {"duplicates_report": duplicates_report, "duplicates_clean": duplicates_clean}
+DANGEROUS = {"duplicates_clean"}

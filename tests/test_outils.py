@@ -3619,6 +3619,20 @@ def test_doublons():
     finally:
         k.FILE, studio.APPS, k.lance = g
     assert all((d / n).is_file() for n in ("a/un.bin", "deux.bin", "faux.bin"))
+    import tools, brain
+    h = pathlib.Path.home(); assert k._en_trop([str(h / "Downloads" / "x.pdf"), str(h / "Documents" / "x.pdf")]) == (str(h / "Documents" / "x.pdf"), [str(h / "Downloads" / "x.pdf")])
+    assert k._en_trop([str(h / "Documents" / "a.pdf"), str(h / "Documents" / "b.pdf")])[1] == [] and k._en_trop([str(h / "Downloads" / "a (1).pdf"), str(h / "Downloads" / "a.pdf")]) == (str(h / "Downloads" / "a.pdf"), [str(h / "Downloads" / "a (1).pdf")])
+    (d / "un (1).bin").write_bytes(x); (d / "change (2).bin").write_bytes(bytes(y)); jete = []
+    g = k.FILE, tools.corbeille; k.FILE = TMP / "dbl2.json"; tools.corbeille = lambda p: jete.append(str(p)) or True
+    try:
+        k.FILE.write_text(json.dumps({"date": r["date"], "nombre": 1, "gain": 1, "groupes": [{"taille": len(x), "chemins": [str(d / "deux.bin"), str(d / "un (1).bin"), str(d / "change (2).bin")]}]}), encoding="utf-8")
+        t = k.duplicates_clean(); assert jete == [str(d / "un (1).bin")] and "1 copie à la corbeille" in t, (jete, t)      # contenu changé : gardé
+    finally:
+        k.FILE, tools.corbeille = g
+    assert "duplicates_clean" in tools.DANGEROUS and brain.coupee("1. Rentrez le menton et collez les gants aux tempes pour former une barrière compacte.\n2. Gardez les coudes rentrés contre les côtes")
+    for q, m in (("Comment trouver un bon titre pour mon ebook de préparation physique ?", "Sous-titre"), ("Un visiteur ivre veut reprendre sa voiture, je fais quoi ?", "gagner du temps"), ("Comment démarrer en côte à moto ?", "frein arrière"), ("Comment écrire une scène de jalousie dans un roman ?", "ne contient pas le mot"),
+                 ("Que faire si je me fais arnaquer sur Vinted ?", "Tout est OK"), ("Comment tenir ses bras hauts en boxe quand on fatigue ?", "Crispation"), ("Quelles aides pour créer sa micro-entreprise ?", "60 jours"), ("Comment répondre à un client qui demande un remboursement sur Etsy ?", "dans la journée"), ("Comment préparer son sac pour une nuit de garde ?", "Carnet".lower())):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
     for q, m in (("Un collègue s'est endormi pendant la garde, je fais quoi ?", "vraiment du sommeil"), ("Comment calmer un enfant qui hurle aux urgences ?", "à sa hauteur"), ("Quel équipement moto choisir pour l'hiver ?", "EN 13594"),
                  ("Comment améliorer mon cardio pour la boxe ?", "deux étages"), ("Quelles sont les questions pièges à un entretien de sécurité en Suisse ?", "brut annuel"), ("Comment enlever une odeur de cigarette dans une voiture ?", "Filtre d'habitacle"),
                  ("Comment vendre plus de livres sur Amazon sans budget pub ?", "La page Amazon"), ("Ma première couche en 3D ne colle pas, je fais quoi ?", "liquide vaisselle"), ("Comment s'excuser après une dispute avec sa copine ?", "quatre phrases")):
