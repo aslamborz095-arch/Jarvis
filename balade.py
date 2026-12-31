@@ -62,13 +62,19 @@ def ride_page(stops=None, km=0, direction="", vehicle="moto"):
     if not L:
         return "Je n'ai pas trouvé d'étapes. Donnez-moi deux ou trois villes à traverser."
     lieux = [dep] + L
-    pts = ";".join(f"{o},{a}" for _, a, o in lieux + [dep])
+    x = routes.sans_autoroute([(a, o) for _, a, o in lieux + [dep]])
+    if x:
+        T = x["trace"]; pas = max(1, len(T) // 900)
+        r = {"legs": x["legs"], "distance": x["distance"], "duration": x["duration"] / 1.1}
+        trace = [[round(a, 5), round(o, 5)] for a, o in T[::pas] + T[-1:]]
+        auto = ["prévue"] if x["autoroute"] else []
+    pts = "" if x else ";".join(f"{o},{a}" for _, a, o in lieux + [dep])
     try:
-        r = httpx.get(routes.OSRM["driving"] + pts, params={"overview": "simplified", "geometries": "geojson", "steps": "true"}, headers=routes.UA, timeout=25).json()["routes"][0]
+        r = r if x else httpx.get(routes.OSRM["driving"] + pts, params={"overview": "simplified", "geometries": "geojson", "steps": "true"}, headers=routes.UA, timeout=25).json()["routes"][0]
     except Exception as e:
         return f"Calcul de la balade indisponible ({type(e).__name__}). Réessayez dans un moment."
-    trace = [[round(a, 5), round(o, 5)] for o, a in r["geometry"]["coordinates"]]
-    auto = sorted({s.get("ref", "").split(";")[0].strip() for g in r["legs"] for s in g["steps"] if re.match(r"A ?\d", s.get("ref") or "") and s["distance"] > 1500})
+    trace = trace if x else [[round(a, 5), round(o, 5)] for o, a in r["geometry"]["coordinates"]]
+    auto = auto if x else sorted({s.get("ref", "").split(";")[0].strip() for g in r["legs"] for s in g["steps"] if re.match(r"A ?\d", s.get("ref") or "") and s["distance"] > 1500})
     total, roule = r["distance"] / 1000, r["duration"] * 1.1
     v = pratique.vehicule(vehicle) or pratique.vehicule("moto")
     f = lambda x, n=0: f"{x:.{n}f}".replace(".", ",")
@@ -77,7 +83,7 @@ def ride_page(stops=None, km=0, direction="", vehicle="moto"):
     fin = h0 + roule / 3600 + 1.75
     hh = lambda x: f"{int(x)} h {int(x % 1 * 60) // 15 * 15:02d}"
     noms = [l[0] for l in lieux]
-    et = [[f"{a} → {b}", f"{g['distance'] / 1000:.0f} km, {_d(g['duration'] * 1.1)}"] for a, b, g in zip(noms, noms[1:] + [dep[0]], r["legs"])]
+    et = [[f"{a} → {b}", f"{g['distance'] / 1000:.0f} km, {_d(g['duration'] * (1 if x else 1.1))}"] for a, b, g in zip(noms, noms[1:] + [dep[0]], r["legs"])]
     titre = titre or "Boucle par " + ", ".join(noms[1:-1]) + (" et " if len(noms) > 2 else "") + noms[-1]
     ch = [["kilomètres", f"{total:.0f}"], ["de route", _d(roule)]] + ([["litres d'essence", f(total * v[2] / 100, 1)]] if v else [])
     N = [f"Départ {hh(h0)}, retour vers {hh(fin)} avec 1 h 45 de pauses."]
@@ -86,7 +92,9 @@ def ride_page(stops=None, km=0, direction="", vehicle="moto"):
     if hiver:
         N.append("En hiver, visez un retour avant 17 h : verglas possible à l'ombre et nuit tôt." if fin <= 17 else "Trop long pour une journée d'hiver : la nuit tombe vers 17 h. Demandez une boucle de 100 km.")
     if auto:
-        N.append("Un passage prend l'autoroute " + ", ".join(auto) + " : activez « éviter les autoroutes » dans Google Maps.")
+        N.append("Un passage prend l'autoroute" + ("" if x else " " + ", ".join(auto)) + " : activez « éviter les autoroutes » dans Google Maps.")
+    else:
+        N.append("Calculée sans autoroute. Activez aussi « éviter les autoroutes » dans Google Maps, sinon il peut changer le trajet.")
     maps = "https://www.google.com/maps/dir/?api=1&" + urllib.parse.urlencode({"origin": dep[0], "destination": dep[0], "waypoints": "|".join(noms[1:]), "travelmode": "driving"})
     D = {"trace": trace, "lieux": lieux, "etapes": et, "chiffres": ch, "maps": maps}
     studio.APPS.mkdir(parents=True, exist_ok=True)

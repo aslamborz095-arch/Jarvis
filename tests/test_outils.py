@@ -3924,7 +3924,8 @@ def test_defi():
 
 def test_balade():
     import balade as k, instant, studio, brain, httpx, routes, pratique, perso
-    g, h, c, pg = routes._geo, httpx.get, brain._cartes, pratique._get; vus = []
+    g, h, c, pg, sa = routes._geo, httpx.get, brain._cartes, pratique._get, routes.sans_autoroute; vus = []
+    assert routes._traces("_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI") == [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]
     class R:
         def __init__(self, d): self.d = d
         def json(self): return self.d
@@ -3932,17 +3933,26 @@ def test_balade():
         n = u.split("/driving/")[1].count(";"); vus.append(n)
         return R({"routes": [{"distance": 40000 * n, "duration": 2700 * n, "geometry": {"coordinates": [[5.0 + i * .02, 47.3 + (i % 5) * .03] for i in range(30)]}, "legs": [{"distance": 40000, "duration": 2700, "steps": [{"ref": "A 38", "distance": 9000}]}] * n}]})
     try:
-        httpx.get = faux; routes._geo = lambda q: (47.1, 5.1, q); brain._cartes = lambda *a: None
+        httpx.get = faux; routes.sans_autoroute = lambda P: None; routes._geo = lambda q: (47.1, 5.1, q); brain._cartes = lambda *a: None
         r = instant.answer("Fais-moi une balade à moto par Beaune, Nuits-Saint-Georges et Pommard"); assert "Boucle par Beaune, Nuits-Saint-Georges et Pommard : 160 km" in r and "A 38" in r, r
         t = (studio.APPS / k.NOM).read_text(encoding="utf-8"); assert "postMessage" in t and "waypoints=Beaune%7CNuits" in t and "__D__" not in t
+        routes.sans_autoroute = lambda P: {"distance": 90000, "duration": 6000, "legs": [{"distance": 30000, "duration": 2000}] * (len(P) - 1), "trace": [[47.3 + i / 99, 5 + i % 7 / 99] for i in range(2000)], "routes": ["D 1"], "autoroute": False}
+        r = instant.answer("Fais-moi une balade à moto par Beaune et Pommard"); assert "90 km, 1 h 40" in r and "Calculée sans autoroute" in r, r
+        r = routes.route_plan("Dijon", "Beaune", "moto", True); assert "(sans autoroute) : 90 km" in r and "D 1" in r, r
         pratique._get = lambda u, **o: R([{"nom": "Lieu%d" % int(o["lat"] * 1000), "centre": {"coordinates": [o["lon"], o["lat"]]}}])
         r = instant.answer("Fais-moi un itinéraire de balade moto d'une journée autour de Dijon"); assert "Lieu" in r and " km, " in r, r
     finally:
-        routes._geo, httpx.get, brain._cartes, pratique._get = g, h, c, pg
+        routes._geo, httpx.get, brain._cartes, pratique._get, routes.sans_autoroute = g, h, c, pg, sa
     r = instant.answer("Comment calculer mon allure de course pour 5 km en 25 minutes ?"); assert "5 min 00 au kilomètre" in r and "12,0 km/h" in r, r
     r = instant.answer("Quelle allure pour un semi-marathon en 1h45 ?"); assert "4 min 59" in r, r
     r = instant.answer("Combien font 15 % de remise sur 89,90 euros ?"); assert "76,4" in r and "13,4" in r, r
     for q, x in (("Comment calmer un patient agité sans le toucher ?", "Deux mètres"), ("Donne-moi une idée de cadeau à moins de 20 euros pour un collègue", "thermos"), ("Quel est le meilleur moment pour poster un planner sur Etsy ?", "non daté")):
+        assert x in (instant.answer(q) or ""), q
+
+
+def test_dos_chat():
+    import instant
+    for q, x in (("Quel âge a un chat de 3 ans en âge humain ?", "28 ans"), ("Que faire si je me coince le dos pendant ma garde ?", "uriner"), ("Donne-moi trois idées de vidéos TikTok sur la lutte", "double jambes"), ("Combien de jours de repos après un cycle de 3 nuits ?", "36 heures")):
         assert x in (instant.answer(q) or ""), q
 
 

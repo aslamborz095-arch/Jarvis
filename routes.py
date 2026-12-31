@@ -28,6 +28,43 @@ def _dur(s):
     return f"{h} h {m:02d}" if h else f"{m} min"
 
 
+def _traces(s):
+    """Tracé compressé (six décimales) → [[lat, lon], …]."""
+    L, i, a, o = [], 0, 0, 0
+    while i < len(s):
+        v = []
+        for _ in (0, 1):
+            n = d = 0
+            while True:
+                b = ord(s[i]) - 63; i += 1
+                n |= (b & 31) << d; d += 5
+                if b < 32:
+                    break
+            v.append(~(n >> 1) if n & 1 else n >> 1)
+        a += v[0]; o += v[1]
+        L.append([a / 1e6, o / 1e6])
+    return L
+
+
+def sans_autoroute(points):
+    """Route à moto ou en voiture sans autoroute (Valhalla, serveur public d'OpenStreetMap). points : [(lat, lon), …]. None si indisponible."""
+    import httpx, json
+    try:
+        t = httpx.get("https://valhalla1.openstreetmap.de/route", headers=UA, timeout=25, params={"json": json.dumps(
+            {"locations": [{"lat": a, "lon": o} for a, o in points], "costing": "motorcycle", "costing_options": {"motorcycle": {"use_highways": 0, "use_trails": 0}}, "units": "kilometers"})}).json()["trip"]
+    except Exception as e:
+        print(f"[routes] sans autoroute : {type(e).__name__}", flush=True)
+        return None
+    R = []
+    for l in t["legs"]:
+        for m in l["maneuvers"]:
+            for n in (m.get("street_names") or [])[:1]:
+                if m["length"] > 3 and n not in R:
+                    R.append(n)
+    return {"distance": t["summary"]["length"] * 1000, "duration": t["summary"]["time"], "legs": [{"distance": l["summary"]["length"] * 1000, "duration": l["summary"]["time"]} for l in t["legs"]],
+            "trace": [p for l in t["legs"] for p in _traces(l["shape"])], "routes": R, "autoroute": bool(t["summary"].get("has_highway"))}
+
+
 def route_plan(origin: str, destination: str, mode: str = "voiture", avoid_highways: bool = False):
     import httpx
     if (origin or "").strip().lower() in ("", "france", "ici", "chez moi", "ma position", "domicile", "maison", "actuelle", "position actuelle"):      # 26/12 : trajet calculé depuis le centre de la France
@@ -37,6 +74,11 @@ def route_plan(origin: str, destination: str, mode: str = "voiture", avoid_highw
         a, b = _geo(origin), _geo(destination)
     except Exception as e:
         return f"Itinéraire impossible : {e}"
+    x = sans_autoroute([a[:2], b[:2]]) if avoid_highways and PROFILE.get((mode or "voiture").lower(), "driving") == "driving" else None
+    if x and not x["autoroute"]:
+        g = "https://www.google.com/maps/dir/?api=1&" + urllib.parse.urlencode({"origin": origin, "destination": destination, "travelmode": "driving"})
+        return (f"{a[2]} → {b[2]} en {mode} (sans autoroute) : {x['distance'] / 1000:.0f} km, environ {_dur(x['duration'])} (hors trafic).\nPar : {', '.join(x['routes'][:8]) or 'routes locales'}.\n"
+                f"Google Maps : {g}\nDans Google Maps ou Waze, activez aussi « éviter les autoroutes ».")
     prof = PROFILE.get((mode or "voiture").lower(), "driving")
     url = OSRM[prof] + f"{a[1]},{a[0]};{b[1]},{b[0]}"
     params = {"overview": "false", "steps": "true", "alternatives": "false"}

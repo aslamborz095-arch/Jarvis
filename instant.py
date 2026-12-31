@@ -314,6 +314,21 @@ def _remise(m):
     return f"Vous payez {f(v - r)} {u} au lieu de {f(v)} : {f(r)} {u} de moins."
 
 
+def _age_chat(m):
+    """Équivalences habituelles : 1 an = 15, 2 ans = 24, puis quatre par an."""
+    x = re.search(r"\b(\d{1,2}) (ans?|mois)\b", m.string)
+    n = int(x.group(1))
+    if x.group(2) == "mois":
+        T = {1: 1, 2: 2, 3: 4, 4: 6, 5: 8, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 14, 12: 15}
+        if n not in T:
+            return None
+        return f"Un chat de {n} mois correspond à un enfant d'environ {T[n]} an{'s' if T[n] > 1 else ''}. " + ("Il apprend encore avec sa mère : rien d'autre que des soins doux." if n < 3 else "C'est l'âge des bêtises : jeux tous les jours, fenêtres et fils protégés.")
+    if not 1 <= n <= 25:
+        return None
+    h = 15 if n == 1 else 24 + 4 * (n - 2)
+    return f"Un chat de {n} an{'s' if n > 1 else ''} a environ {h} ans en âge humain. " + ("Jeune adulte : en pleine forme, un contrôle chez le vétérinaire par an." if n < 7 else "Il entre dans l'âge mûr : un contrôle par an, poids et reins surveillés." if n < 11 else "Chat âgé : deux contrôles par an, et une gamelle d'eau dans chaque pièce.")
+
+
 def _lecture(m):
     """« Combien de temps pour lire 220 pages ? » : 250 mots par page, 250 mots par minute."""
     n = int(re.search(r"\b(\d{1,4}) pages?\b", m.string).group(1))
@@ -1223,6 +1238,10 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:prises?|techniques?|bases?)\b)(?=.*\blutte\b)(?=.*\b(?:premier|premieres?|debutant\w*|commencer|apprendre)\b)(?!.*\b(?:seance|cours|enfants?|exercices?)\b).{12,120}", _relu("premieres_prises")),
     (r"(?=.*\btiktok\b)(?=.*\b(?:lancer|commencer|demarrer|zero|debuter|percer)\b)(?!.*\b(?:heure|plan|calendrier|script|idees?)\b).{12,120}", _relu("lancer_tiktok")),
     (r"(?=.*\b(?:garer|gare|stationne\w*|parking)\b)(?=.*\b(?:motos?|scooter|§M)\b).{12,130}", _relu("garer_moto")),
+    (r"(?=.*\bchat(?:te|on)?\b)(?=.*\bage\b)(?=.*\b(?:humain|humaine|homme|equivalent)\b)(?=.*\b\d{1,2} (?:ans?|mois)\b).{12,110}", _age_chat),
+    (r"(?=.*\b(?:dos|lumbago|reins)\b)(?=.*\b(?:coince\w*|bloque\w*|lumbago|tour de reins)\b)(?!.*\b(?:exercices? pour|roman|scene|patient|video)\b).{10,120}", _relu("dos_coince")),
+    (r"(?=.*\b(?:idees?|sujets?)\b)(?=.*\b(?:videos?|tiktok|reels?|shorts?)\b)(?=.*\blutte\b)(?!.*\b(?:script|legende|titre|planning|calendrier|semaine)\b).{12,120}", _relu("videos_lutte")),
+    (r"(?=.*\b(?:repos|recuperer|recuperation)\b)(?=.*\bnuits\b)(?=.*\b(?:combien|jours?|heures?|cycle|apres)\b)(?=.*\b(?:[2-5]|deux|trois|quatre|cinq) nuits\b)(?!.*\b(?:planning|calendrier|sommeil|dormir|dois je|fais|cree|entre deux)\b).{12,120}", _relu("repos_cycle")),
     (r"(?=.*\b(?:balade|viree|boucle|road ?trip|itineraire|tour)\b)(?=.*\b(?:moto|§M|motard)\b)(?=.*\b(?:fais|cree|prepare|propose|donne|trouve|organise|planifie|idee|veux|voudrais|ou)\b)(?!.*\b(?:temps|meteo|filmer|video|tenue|equipement|playlist|verifier|suisse|jours|semaine|sans permis)\b).{12,150}", lambda m: __import__("balade").dit(m)),
     (r"(?=.*\b(?:allure|courir|course|vitesse|marathon|footing|temps)\b)(?=.*(?:\b\d{1,3}(?:[.,]\d+)? ?(?:km|kilometres?)\b|marathon))(?=.*\b(?:allure|courir|course a pied|marathon|footing|au km)\b)(?=.*\d ?(?:min\w*|h\b|h\d|heures?|'|:)).{12,130}", _allure),
     (r"(?=.*\b(?:remise|reduction|solde|soldes|rabais|promo|promotion)\b)(?=.*\d ?(?:%|pour ?cent))(?=.*\d ?(?:€|euros?|francs?|chf))(?!.*\b(?:impot|etsy|planners?|clients?|tva|salaire)\b).{10,110}", _remise),

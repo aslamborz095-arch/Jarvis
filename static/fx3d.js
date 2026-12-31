@@ -276,6 +276,39 @@ function meteoVue(quoi) {
   const g = { pluie: 0, orage: 0, neige: 1, soleil: 2, eclaircie: 2 }[quoi]; if (g === undefined || CALME || level > 2 || FX.perdu || FX.urgence || document.hidden) return false;
   meteo.material.uniforms.genre.value = g; meteo.orage = quoi === "orage"; meteo.fin = performance.now() + 12000; meteo.visible = true; touched = performance.now(); return true;
 }
+// Mode ambiant, la nuit : une vraie constellation de la saison se trace à côté de l'orbe, reste un moment et s'efface
+const CIELS = {      // étoiles [x, y, éclat] et traits
+  "Orion": [[[.25, .85, 1.5], [.7, .8, 1.1], [.42, .48, 1], [.5, .52, 1], [.58, .56, 1], [.35, .12, 1], [.8, .15, 1.6], [.5, .97, .7]], "02 14 23 34 25 46 07 71"],
+  "Grande Ourse": [[[.03, .4, 1.1], [.2, .6, 1.1], [.34, .62, 1.1], [.5, .6, .8], [.55, .4, 1], [.85, .4, 1], [.9, .66, 1.2]], "01 12 23 34 45 56 63"],
+  "Cassiopée": [[[.03, .7, 1], [.26, .32, 1], [.5, .55, 1.1], [.74, .16, 1.2], [.97, .52, 1.1]], "01 12 23 34"],
+  "Lion": [[[.76, .3, 1.5], [.72, .55, 1.1], [.78, .7, .8], [.93, .76, .9], [.03, .36, 1.2], [.26, .62, 1], [.28, .38, .9]], "01 12 23 15 54 46 60 56"],
+  "Cygne": [[[.18, .92, 1.5], [.4, .64, 1.1], [.95, .04, 1], [.14, .3, 1], [.72, .9, 1]], "01 12 31 14"],
+  "Lyre": [[[.68, .93, 1.7], [.58, .74, .8], [.38, .68, .8], [.24, .12, 1], [.45, .16, 1]], "01 12 23 34 41"] };
+const SAISON = (m) => m > 9 || m < 3 ? ["Orion", "Cassiopée", "Grande Ourse"] : m < 5 ? ["Lion", "Grande Ourse"] : ["Cygne", "Lyre", "Cassiopée", "Grande Ourse"];
+const astres = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 512; const tex = new THREE.CanvasTexture(c);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { carte: { value: tex }, p: { value: 0 }, force: { value: 0 }, t: { value: 0 }, col: U.col }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: `uniform sampler2D carte; uniform float p, force, t; uniform vec3 col; varying vec2 u;
+void main(){ vec4 k = texture2D(carte, u); float etoile = k.r, trait = k.g, nom = k.b, vu = smoothstep(u.x - .12, u.x, p * 1.15), sc = .8 + .2 * sin(t * 2.3 + u.x * 40. + u.y * 23.);
+  gl_FragColor = vec4(mix(col, vec3(1.), etoile * .8), (etoile * sc + trait * .34 * vu + nom * .5 * smoothstep(.8, 1., p)) * force); }` }));
+  m.visible = false; m.frustumCulled = false; scene.add(m); return Object.assign(m, { c, tex, fin: 0, tour: -1, suite: 0, ne: 0 });
+})();
+function constelle(now) {
+  const L = SAISON((window.JOUR_ESSAI || new Date()).getMonth()), nom = L[++astres.tour % L.length], [E, tr] = CIELS[nom], x = astres.c.getContext("2d"), S = 512, X = (e) => 60 + e[0] * (S - 120), Y = (e) => 40 + (1 - e[1]) * (S - 150);
+  x.globalCompositeOperation = "source-over"; x.fillStyle = "#000"; x.fillRect(0, 0, S, S); x.globalCompositeOperation = "lighter"; x.strokeStyle = "#0f0"; x.lineWidth = 2.4;
+  for (const q of tr.split(" ")) { const a = E[+q[0]], b = E[+q[1]]; x.beginPath(); x.moveTo(X(a), Y(a)); x.lineTo(X(b), Y(b)); x.stroke(); }
+  for (const e of E) { const r = 15 * e[2], g = x.createRadialGradient(X(e), Y(e), 0, X(e), Y(e), r); g.addColorStop(0, "#f00"); g.addColorStop(0.25, "rgba(255,0,0,.75)"); g.addColorStop(1, "rgba(255,0,0,0)"); x.fillStyle = g; x.beginPath(); x.arc(X(e), Y(e), r, 0, 7); x.fill(); }
+  x.fillStyle = "#00f"; x.font = "400 25px Saira, system-ui, sans-serif"; x.textAlign = "center"; x.fillText(nom, S / 2, S - 30); astres.tex.needsUpdate = true;
+  const h = Math.tan(camera.fov * Math.PI / 360) * 12, w = h * camera.aspect, haut = camera.aspect < 1, c = astres.tour % 2 ? -1 : 1, T = haut ? Math.min(3.2, w * 0.86) : Math.min(4.4, w * 0.5);
+  astres.position.set(c * (haut ? w * 0.38 : w * 0.66), haut ? h * 0.77 : h * 0.34, -2); astres.scale.setScalar(T); astres.ne = now; astres.fin = now + 21000; astres.suite = now + 32000; astres.visible = true;
+}
+function cielNuit(now, dt, t) {
+  const h = (window.JOUR_ESSAI || new Date()).getHours(), on = document.body.classList.contains("repos") && (h >= 20 || h < 7) && !CALME && level < 3 && !FX.perdu && !FX.urgence && artifice < 0;
+  if (!on && !astres.visible) { astres.suite = now + 9000; return; }
+  if (on && !astres.visible && now > astres.suite) constelle(now);
+  const u = astres.material.uniforms; u.t.value = t % 1000; u.p.value = Math.min(1, Math.max(0, (now - astres.ne - 900) / 4200)); u.force.value += ((on && now < astres.fin ? 1 : 0) - u.force.value) * Math.min(1, dt * (on ? 0.9 : 5)); if (now > astres.ne + 500 && u.force.value < 0.01) astres.visible = false;
+}
 // Poussière lointaine
 const N = LOW ? 260 : 700, pos = new Float32Array(N * 3);
 for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 26; pos[i * 3 + 1] = (Math.random() - 0.5) * 15; pos[i * 3 + 2] = -9 + Math.random() * 11; }
@@ -537,6 +570,7 @@ function frame(now) {
   { const u = flux.material.uniforms, f = CALME || level > 2 ? 0 : st === "thinking" ? 0.85 : st === "speaking" ? 0.22 + voix * 0.4 : 0; u.force.value += (f - u.force.value) * Math.min(1, dt * (f ? 2.2 : 3.5)); flux.visible = u.force.value > 0.01;
     if (flux.visible) { if (st === "thinking" || st === "speaking") u.sens.value = st === "thinking" ? 1 : -1; u.cours.value = (u.cours.value + dt * (u.sens.value > 0 ? 1 + Math.min(1.2, pense * 0.12) : -0.75) + 1000) % 1000; } }
   if (meteo.visible) { const u = meteo.material.uniforms, on = now < meteo.fin && !FX.urgence && !FX.perdu; u.t.value = t % 600; u.force.value += ((on ? 1 : 0) - u.force.value) * Math.min(1, dt * (on ? 1.6 : 1.1)); u.eclair.value = meteo.orage && Math.sin(t * 1.7) * Math.sin(t * 0.61) > 0.8 ? 0.5 + 0.5 * Math.sin(t * 47) : 0; if (on) touched = now; else if (u.force.value < 0.01) meteo.visible = false; }
+  cielNuit(now, dt, t);
   if (artifice >= 0) { artifice += dt; const u = gerbes.material.uniforms; gerbes.visible = true; u.t.value = artifice; u.px.value = ratio(); u.large.value = Math.min(5, 3.6 * innerWidth / innerHeight); touched = now; if (artifice > 6.2) { artifice = -1; gerbes.visible = false; } }
   if (rond < 40) rond += dt * (6.5 + rond * 0.35); { const u = sol.material.uniforms; u.onde.value = rond; u.px.value = ratio(); u.foyer.value = reactor.position.x; u.vie.value = CALME ? 1 : Math.min(1, u.vie.value + dt * 0.45); sol.visible = level < 3 && !FX.perdu; }
   if (arcManque.visible) arcManque.material.opacity = CALME ? 0.7 : 0.5 + 0.4 * Math.sin(t * 2.4);
