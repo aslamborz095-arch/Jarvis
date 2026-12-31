@@ -178,6 +178,21 @@ void main(){
 let rond = 40;
 const vague = () => { if (!CALME) rond = 0.2; };
 
+// Couronne de voix : 96 barres autour du cadran, poussées par le volume réel de la voix (celle de Jarvis, ou la vôtre quand il écoute)
+const couronne = (() => {
+  const N = 96, p = [], e = [], n = [];
+  for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, d = 0.0125; for (const [c, h] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { p.push(Math.cos(a + c * d), Math.sin(a + c * d), 0); e.push(h); n.push(i); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("bout", new THREE.Float32BufferAttribute(e, 1)); g.setAttribute("n", new THREE.Float32BufferAttribute(n, 1));
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { t: U.t, voix: U.voix, col: U.col, vu: { value: 0 }, dedans: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float t, voix, vu, dedans; attribute float bout, n; varying float l;
+void main(){ float k = abs(n - 48.) / 48., s = k * 9.;                                                // symétrique : graves en haut, aigus en bas
+  float b = .5 + .5 * sin(s * 2.1 - t * 6.3) * sin(s * 5.3 + t * 9.1) + .28 * sin(s * 11. - t * 15.);
+  float h = clamp(voix, 0., 1.2) * max(b, .06) * (1.2 - k * .85), r = 2.93 + bout * (.03 + h * .82) * mix(1., -.55, dedans);
+  l = vu * (.32 + h * 1.1) * mix(1., .35, bout); gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy * r, 0., 1.); }`,
+    fragmentShader: `uniform vec3 col; varying float l; void main(){ gl_FragColor = vec4(mix(col, vec3(1.), l * .25), l); }` }));
+  m.frustumCulled = false; m.rotation.z = Math.PI * 1.5; m.visible = false; cadran.add(m); return m;
+})();
+
 // Mode ambiant : la journée entière en un cadran de 24 heures, minuit en bas, midi en haut. Le jour en doré, la nuit à peine visible, un point pour maintenant, un trait par rappel
 const jour24 = new THREE.Group(); cadran.add(jour24); jour24.visible = false;
 const J24 = { vu: 0, soleil: [], rappels: [], fait: "", mats: [] }, angle24 = (h) => -Math.PI / 2 - (h / 24) * Math.PI * 2;
@@ -403,6 +418,7 @@ function frame(now) {
   recu = Math.max(0, recu - dt * 1.7); touche = Math.max(0, touche - dt * 2.4);
   coeur.scale.setScalar(1.25 * souffle * (1 + recu * 1.1 + touche * 0.35 + bat * 0.75)); halo.scale.setScalar(6.4 * souffle * (1 + recu * .22 + bat * .2));
   bloom.strength = (LOW ? 0.55 : 0.65) + voix * 0.3;
+  { const u = couronne.material.uniforms, on = (st === "speaking" || st === "listening") && !dixieme.fin ? 1 : 0; u.vu.value += (on - u.vu.value) * Math.min(1, dt * (on ? 5 : 3)); u.dedans.value += ((st === "listening" ? 1 : 0) - u.dedans.value) * Math.min(1, dt * 6); couronne.visible = u.vu.value > 0.01; }
   if (artifice >= 0) { artifice += dt; const u = gerbes.material.uniforms; gerbes.visible = true; u.t.value = artifice; u.px.value = ratio(); u.large.value = Math.min(5, 3.6 * innerWidth / innerHeight); touched = now; if (artifice > 6.2) { artifice = -1; gerbes.visible = false; } }
   if (rond < 40) rond += dt * (6.5 + rond * 0.35); { const u = sol.material.uniforms; u.onde.value = rond; u.px.value = ratio(); u.foyer.value = reactor.position.x; u.vie.value = CALME ? 1 : Math.min(1, u.vie.value + dt * 0.45); sol.visible = level < 3 && !FX.perdu; }
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;

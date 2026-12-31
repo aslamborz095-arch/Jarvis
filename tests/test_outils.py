@@ -3605,6 +3605,26 @@ def test_calendrier():
         assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
 
 
+def test_doublons():
+    import doublons as k, instant, studio
+    d = TMP / "dbl"; (d / "a").mkdir(parents=True); (d / "iCloud").mkdir()
+    x = os.urandom(2**20 + 5); y = bytearray(x); y[600000] ^= 1      # même taille, même début, même fin
+    for n, c in (("a/un.bin", x), ("deux.bin", x), ("faux.bin", bytes(y)), ("petit.bin", b"a" * 99), ("a/petit.bin", b"a" * 99), ("iCloud/trois.bin", x)):
+        (d / n).write_bytes(c)
+    r = k.cherche([d]); assert r["nombre"] == 1 and len(r["groupes"][0]["chemins"]) == 2 and r["gain"] == len(x) and "faux" not in str(r) and "iCloud" not in str(r), r
+    g = k.FILE, studio.APPS, k.lance; k.FILE, studio.APPS, k.lance = TMP / "dbl.json", TMP / "Jarvis" / "Applis", lambda: None
+    try:
+        assert "je vous préviens" in instant.answer("Trouve mes doublons")
+        k.FILE.write_text(json.dumps(r), encoding="utf-8"); t = instant.answer("mes fichiers en double"); assert "Rien n'a été supprimé" in t and (studio.APPS / "Fichiers en double.html").is_file(), t
+    finally:
+        k.FILE, studio.APPS, k.lance = g
+    assert all((d / n).is_file() for n in ("a/un.bin", "deux.bin", "faux.bin"))
+    for q, m in (("Un collègue s'est endormi pendant la garde, je fais quoi ?", "vraiment du sommeil"), ("Comment calmer un enfant qui hurle aux urgences ?", "à sa hauteur"), ("Quel équipement moto choisir pour l'hiver ?", "EN 13594"),
+                 ("Comment améliorer mon cardio pour la boxe ?", "deux étages"), ("Quelles sont les questions pièges à un entretien de sécurité en Suisse ?", "brut annuel"), ("Comment enlever une odeur de cigarette dans une voiture ?", "Filtre d'habitacle"),
+                 ("Comment vendre plus de livres sur Amazon sans budget pub ?", "La page Amazon"), ("Ma première couche en 3D ne colle pas, je fais quoi ?", "liquide vaisselle"), ("Comment s'excuser après une dispute avec sa copine ?", "quatre phrases")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
