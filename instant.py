@@ -276,6 +276,44 @@ def _paie_agent(m):
             f"- Retenues : cotisations, chômage, accidents, 2e pilier à {a.group(1) if a else 26} ans.\n- Encore à payer : impôt et assurance maladie.{imp}\n- Nuits et dimanches : des suppléments s'ajoutent, à lire dans le contrat.\nDites « simule mon salaire {lieu} avec 4 420 francs » pour voir ce qui reste à la fin du mois.")
 
 
+def _allure(m):
+    """Allure de course : distance et temps → allure ; distance et allure → temps."""
+    q = m.string
+    d = re.search(r"\b(\d{1,3}(?:[.,]\d+)?) ?(?:km|kilometres?)\b", q)
+    km = float(d.group(1).replace(",", ".")) if d else 42.195 if re.search(r"(?<!semi )(?<!semi-)\bmarathon\b", q) else 21.0975 if "semi" in q else 0
+    r = q.replace(d.group(0), " ") if d else q
+    al = re.search(r"\b(\d{1,2}) ?(?:min(?:utes?)?|:|')? ?(\d{2})? ?(?:s(?:econdes?)?)? ?(?:au|par|/|le) ?(?:km|kilometre)", r)
+    h = re.search(r"\b(\d) ?h(?:eures?)? ?(\d{2})?\b", r); mi = re.search(r"\b(\d{1,3}) ?(?:min(?:utes?)?|')\b ?(\d{2})?", r)
+    if not 0.4 <= km <= 100:
+        return None
+    if al:
+        s = int(al.group(1)) * 60 + int(al.group(2) or 0)
+    elif h or mi:
+        s = ((int(h.group(1)) * 3600 + int(h.group(2) or 0) * 60) if h else int(mi.group(1)) * 60 + int(mi.group(2) or 0)) / km
+    else:
+        return None
+    if not 150 <= s <= 900:
+        return None
+    a = lambda x: f"{int(round(x)) // 60} min {int(round(x)) % 60:02d}"
+    t = lambda x: f"{int(round(x)) // 3600} h {int(round(x)) % 3600 // 60:02d}" if x >= 3600 else a(x)
+    k = f"{km:g}".replace(".", ",")
+    return (f"{k} km en {t(s * km)} : allure de {a(s)} au kilomètre, soit {3600 / s:.1f} km/h.\n".replace(".", ",", 1) +
+            "| Passage | Temps |\n| --- | --- |\n" + "\n".join(f"| {x} km | {t(s * x)} |" for x in sorted({1, 2, 3, 5, 10, 15, 20, 30, 40}) if x < km) + f"\n| {k} km | {t(s * km)} |\n\n"
+            f"Partez cinq secondes plus lentement au premier kilomètre ({a(s + 5)}), puis tenez l'allure.\nPour l'essayer : 5 fois 1 km à {a(s)}, deux minutes de repos.")
+
+
+def _remise(m):
+    q = m.string
+    p, x = re.search(r"(\d{1,2}(?:[.,]\d+)?) ?(?:%|pour ?cent)", q), re.search(r"(\d[\d ]*(?:[.,]\d+)?) ?(?:€|euros?|francs?|chf)", q)
+    if not p or not x:
+        return None
+    v, t = (float(k.group(1).replace(" ", "").replace(",", ".")) for k in (x, p))
+    r = round(v * t / 100 + 1e-9, 2)
+    f = lambda y: f"{y:,.2f}".replace(",", " ").replace(".", ",")
+    u = "francs" if re.search(r"franc|chf", x.group(0)) else "€"
+    return f"Vous payez {f(v - r)} {u} au lieu de {f(v)} : {f(r)} {u} de moins."
+
+
 def _lecture(m):
     """« Combien de temps pour lire 220 pages ? » : 250 mots par page, 250 mots par minute."""
     n = int(re.search(r"\b(\d{1,4}) pages?\b", m.string).group(1))
@@ -1185,6 +1223,12 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:prises?|techniques?|bases?)\b)(?=.*\blutte\b)(?=.*\b(?:premier|premieres?|debutant\w*|commencer|apprendre)\b)(?!.*\b(?:seance|cours|enfants?|exercices?)\b).{12,120}", _relu("premieres_prises")),
     (r"(?=.*\btiktok\b)(?=.*\b(?:lancer|commencer|demarrer|zero|debuter|percer)\b)(?!.*\b(?:heure|plan|calendrier|script|idees?)\b).{12,120}", _relu("lancer_tiktok")),
     (r"(?=.*\b(?:garer|gare|stationne\w*|parking)\b)(?=.*\b(?:motos?|scooter|§M)\b).{12,130}", _relu("garer_moto")),
+    (r"(?=.*\b(?:balade|viree|boucle|road ?trip|itineraire|tour)\b)(?=.*\b(?:moto|§M|motard)\b)(?=.*\b(?:fais|cree|prepare|propose|donne|trouve|organise|planifie|idee|veux|voudrais|ou)\b)(?!.*\b(?:temps|meteo|filmer|video|tenue|equipement|playlist|verifier|suisse|jours|semaine|sans permis)\b).{12,150}", lambda m: __import__("balade").dit(m)),
+    (r"(?=.*\b(?:allure|courir|course|vitesse|marathon|footing|temps)\b)(?=.*(?:\b\d{1,3}(?:[.,]\d+)? ?(?:km|kilometres?)\b|marathon))(?=.*\b(?:allure|courir|course a pied|marathon|footing|au km)\b)(?=.*\d ?(?:min\w*|h\b|h\d|heures?|'|:)).{12,130}", _allure),
+    (r"(?=.*\b(?:remise|reduction|solde|soldes|rabais|promo|promotion)\b)(?=.*\d ?(?:%|pour ?cent))(?=.*\d ?(?:€|euros?|francs?|chf))(?!.*\b(?:impot|etsy|planners?|clients?|tva|salaire)\b).{10,110}", _remise),
+    (r"(?=.*\b(?:patient|visiteur|personne|quelqu'un|homme)\b)(?=.*\b(?:agitee?|enerve\w*|tendue?|agressi\w*)\b)(?=.*\b(?:calmer|apaiser|desamorcer|parler)\b)(?!.*\b(?:enfant|roman|scene|alcool\w*|ivre|attente|foule|telephone|rapport)\b).{12,120}", _relu("apaiser_parole")),
+    (r"(?=.*\bcadeaux?\b)(?=.*\b(?:collegues?|chef|equipe)\b)(?!.*\b(?:mot|message|depart a la retraite|excuser|roman|patient|visiteur)\b).{12,120}", _relu("cadeau_collegue")),
+    (r"(?=.*\b(?:moment|quand|date|jour|periode|mois)\b)(?=.*\b(?:poster|publier|mettre en (?:vente|ligne)|sortir|lancer|vendre)\b)(?=.*\bplanners?\b)(?!.*\b(?:tiktok|combien|gagner|instagram|video|cree|fais)\b).{15,120}", _relu("etsy_moment")),
     (r"(?=.*\b(?:defi|challenge)\b)(?=.*\b(?:sport\w*|pompes?|squats?|gainage|planche|abdos|tractions?|corde|marche|etirements?|souplesse|30 jours|trente jours|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b)(?=.*\b(?:fais|cree|donne|propose|lance|prepare|trouve|veux|voudrais|idee)\b)(?!.*\b(?:ecriture|lecture|tiktok|instagram|video|clients?|budget|epargne|script|legende|nom)\b).{10,130}", lambda m: __import__("defi").dit(m)),
     (r"(?=.*\bcombien (?:de temps|d'heures)\b)(?=.*\b(?:lire|lecture)\b)(?=.*\b\d{1,4} pages?\b)(?!.*\b(?:audio|ecrire|voix)\b).{12,110}", _lecture),
     (r"(?=.*\b(?:taux de change|cours|change)\b)(?=.*\beuros?\b)(?=.*\bfrancs?(?: suisses?)?\b)(?=.*\b(?:explique\w*|comprendre|comment (?:ca |cela )?(?:marche|fonctionne)|simplement|c'est quoi)\b)(?!.*\d).{12,120}", _change_simple),

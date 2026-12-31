@@ -412,6 +412,18 @@ function reve() {
   if (!vise2((x, T) => { x.scale(T / 24, T / 24); x.lineWidth = 0.95; x.lineCap = x.lineJoin = "round"; x.stroke(new Path2D(s[1])); }, 132, 1)) return false;
   signe.reve = s[1]; signe.vu = ""; signe.min = performance.now() + 5200; signe.jusqu = 0; return true;
 }
+// Un itinéraire : les points de l'orbe le parcourent, du départ à l'arrivée. T : points [x, y] entre 0 et 1
+function trace(T) {
+  T = T.filter((p) => p?.length === 2 && p.every((v) => v >= 0 && v <= 1)); if (T.length < 3 || CALME || FX.perdu || FX.urgence || document.hidden || artifice >= 0) return false;
+  const lx = Math.max(...T.map((p) => p[0])), ly = Math.max(...T.map((p) => p[1])), N = 7; let n = 0; clearInterval(trace.h); signe.vu = ""; signe.jusqu = 0;
+  const pas = () => {
+    if (++n > N || FX.urgence || FX.perdu || FX.state === "listening" || FX.state === "thinking") return clearInterval(trace.h);
+    const L = T.slice(0, Math.max(2, Math.ceil(T.length * n / N)));
+    vise2((x, s) => { const m = s * 0.8, X = (p) => s / 2 + (p[0] - lx / 2) * m, Y = (p) => s / 2 + (p[1] - ly / 2) * m; x.lineWidth = s * 0.034; x.lineCap = x.lineJoin = "round"; x.beginPath(); L.forEach((p, i) => x[i ? "lineTo" : "moveTo"](X(p), Y(p))); x.stroke(); for (const p of [L[0], L[L.length - 1]]) { x.beginPath(); x.arc(X(p), Y(p), s * 0.05, 0, 7); x.fill(); } }, 160, 1.12);
+    signe.min = performance.now() + (n === N ? 6500 : 1500); touched = performance.now();
+  };
+  setTimeout(() => { pas(); trace.h = setInterval(pas, 420); }, 900); return true;
+}
 // Action réussie : une coche ; ratée : une croix. Les points du symbole en cours y vont directement
 const ISSUE = { ok: "M4.600 12.800l4.900 4.900L19.600 7", ko: "M6.500 6.500l11 11M17.500 6.500l-11 11" };
 function issue(quoi) {
@@ -538,4 +550,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { meteo: meteoVue, place, suivre, signal, outil, sujet, minuteur, journee, ecrit, reve, vague, manque, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };
+window.FX3D = { trace, meteo: meteoVue, place, suivre, signal, outil, sujet, minuteur, journee, ecrit, reve, vague, manque, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };

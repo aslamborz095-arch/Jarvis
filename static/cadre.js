@@ -8,6 +8,7 @@ window.cadre = (ou, c, jeton) => {
   f.title = c.titre || c.nom;
   f.src = "/api/doc/" + chemin + (jeton ? "?t=" + encodeURIComponent(jeton) : "");
   addEventListener("message", (e) => {
+    if (e.source === f.contentWindow && Array.isArray(e.data?.trace) && e.data.trace.length < 400 && f.isConnected) return window.FX3D?.trace?.(e.data.trace);      // une carte est ouverte : l'orbe dessine son tracé
     if (e.source !== f.contentWindow || typeof e.data?.memo !== "string" || e.data.memo.length > 4e6) return;
     envois++;
     fetch("/api/memo/" + chemin, { method: "POST", headers: { "X-Jarvis-Token": jeton || "", "Content-Type": "application/json" }, body: e.data.memo, keepalive: e.data.memo.length < 6e4 }).then((r) => r.json()).then((r) => { if (r.v) vue = r.v; }).catch(() => {}).finally(() => { envois--; });
