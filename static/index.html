@@ -68,6 +68,7 @@ if (!matchMedia("(prefers-reduced-motion:reduce)").matches) for (const n of ["pa
   <div id="state" data-text="EN VEILLE">EN VEILLE</div>
   <div id="compte" role="timer" hidden></div>
   <div id="say" aria-live="polite"></div>
+  <button id="coupe-g" type="button" hidden><i></i>Google est déconnecté<b>Reconnecter</b></button>
   <div id="hint">Touchez l'orbe pour parler</div>
   <i id="faisceau" aria-hidden="true"></i>
   <section id="stage" hidden aria-label="Résultat">
@@ -174,6 +175,12 @@ if (!matchMedia("(prefers-reduced-motion:reduce)").matches) for (const n of ["pa
     <p id="g-status" class="muted">—</p>
     <textarea id="g-json" rows="3" spellcheck="false" placeholder="Collez ici le contenu du fichier client_secret….json"></textarea>
     <div class="btns"><button id="g-save" class="ghost">Enregistrer le fichier</button><button id="g-connect">Connecter Google</button></div>
+    <h3 style="margin:26px 0 6px">Agenda, sans coupure</h3>
+    <p class="muted">Google coupe la connexion complète au bout de sept jours. Cette adresse, elle, continue de marcher : Jarvis lit votre agenda, sans pouvoir le modifier. Les mails ont toujours besoin de la connexion.</p>
+    <ol class="muted" style="padding-left:20px;line-height:1.7;margin:12px 0"><li>Sur ordinateur, ouvrez Google Agenda, roue dentée, Paramètres.</li><li>À gauche, cliquez le nom de votre agenda, puis « Intégrer l'agenda ».</li><li>Copiez « Adresse secrète au format iCal » et collez-la ici.</li></ol>
+    <p class="muted">Cette adresse vaut un mot de passe : ne la donnez à personne, pas même dans une conversation.</p>
+    <input id="g-ics" type="password" autocomplete="off" spellcheck="false" placeholder="Adresse secrète au format iCal"><p id="g-ics-out" class="muted"></p>
+    <div class="btns"><button id="g-ics-ok">Relier l'agenda</button></div>
     </section>
     <section data-nom="Mises à jour" hidden>
     <p class="muted">Le dépôt de Jarvis est privé : votre PC a besoin d'un jeton GitHub en lecture seule pour se mettre à jour. Gardé sur ce PC, jamais montré à une IA.</p>

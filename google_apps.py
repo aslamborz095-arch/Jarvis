@@ -51,12 +51,22 @@ def check():
 def status():
     if TOKEN.exists() and time.time() - ETAT["t"] > 600:
         check()
-    return {"client": CLIENT.exists(), "connected": TOKEN.exists(), "ok": ETAT["ok"], "why": ETAT["why"]}
+    import agenda_lien
+    return {"client": CLIENT.exists(), "connected": TOKEN.exists(), "ok": ETAT["ok"], "why": ETAT["why"], "agenda_lien": agenda_lien.pret(), "jours": _jours()}
+
+
+def _jours():
+    """Jours depuis la dernière connexion faite par l'utilisateur ; None si on ne sait pas."""
+    try:
+        c = json.loads(TOKEN.read_text()).get("consent")
+        return int((time.time() - c) // 86400) if c else None
+    except Exception:
+        return None
 
 
 def watch():
     """Contrôle toutes les 6 h ; prévient une fois quand Google coupe l'accès (mails, agenda, colis, emploi… s'arrêtaient sans rien dire)."""
-    told = False
+    told = veille = False
     time.sleep(90)
     while True:
         r = check()
@@ -65,6 +75,11 @@ def watch():
             import wake
             wake.push("notice", text="La connexion Google a expiré : mails et agenda à l'arrêt. Sur le PC : ⚙ puis Connecter Google.")
         told = r is False or (told and r is None)
+        # Google coupe après sept jours tant que le projet est « en test » (24/12 puis 31/12) : prévenir la veille
+        if r and _jours() == 6 and not veille:
+            import wake
+            wake.push("notice", text="La connexion Google s'arrêtera sans doute demain. Un clic la renouvelle : Réglages, Google, Connecter Google.")
+        veille = bool(r) and _jours() == 6
         time.sleep(6 * 3600 if r is not None else 1800)
 
 
@@ -82,7 +97,7 @@ def callback(code):
         "redirect_uri": REDIRECT, "grant_type": "authorization_code"}, timeout=20)
     r.raise_for_status()
     t = r.json(); t["expires_at"] = time.time() + t.get("expires_in", 3600) - 60
-    t["scopes"] = t.get("scope", "")
+    t["scopes"], t["consent"] = t.get("scope", ""), time.time()
     TOKEN.write_text(json.dumps(t))
     ETAT.update(ok=True, why="", t=time.time())
 
@@ -238,12 +253,22 @@ def unread_summary(depuis=""):
 
 
 # ---------- Agenda ----------
+def _evenements(deb, fin, n):
+    """API Google ; accès coupé ou absent : adresse secrète de l'agenda si elle est réglée."""
+    import agenda_lien
+    try:
+        return _api("GET", C, params={"timeMin": deb.isoformat(), "timeMax": fin.isoformat(), "singleEvents": "true", "orderBy": "startTime", "maxResults": n}).get("items", [])
+    except RuntimeError:
+        if not agenda_lien.pret():
+            raise
+        return agenda_lien.evenements(deb, fin)
+
+
 def agenda_say(d1, d2, quand):
     """Rendez-vous entre deux jours compris, en phrases, sans IA."""
     deb = datetime.datetime.combine(d1, datetime.time()).astimezone()
     fin = datetime.datetime.combine(d2 + datetime.timedelta(days=1), datetime.time()).astimezone()
-    it = _api("GET", C, params={"timeMin": deb.isoformat(), "timeMax": fin.isoformat(), "singleEvents": "true",
-                                "orderBy": "startTime", "maxResults": 100}).get("items", [])
+    it = _evenements(deb, fin, 100)
     if not it:
         return f"Rien de prévu {quand}, monsieur."
     out = []
@@ -256,8 +281,7 @@ def agenda_say(d1, d2, quand):
 
 def calendar_list(days: int = 7):
     now = datetime.datetime.now(datetime.timezone.utc)
-    items = _api("GET", C, params={"timeMin": now.isoformat(), "timeMax": (now + datetime.timedelta(days=int(days))).isoformat(),
-                                   "singleEvents": "true", "orderBy": "startTime", "maxResults": 250}).get("items", [])
+    items = _evenements(now, now + datetime.timedelta(days=int(days)), 250)
     if not items:
         return "Aucun rendez-vous."
     return "\n".join(f"[{e['id']}] {(e['start'].get('dateTime') or e['start'].get('date'))[:16].replace('T', ' ')} — {e.get('summary', '(sans titre)')}"

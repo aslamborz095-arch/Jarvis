@@ -82,6 +82,24 @@ def _nouvel_an(m):
     return f"{t.year + 1} arrive dans {x}, monsieur. Dans les dix dernières minutes, l'anneau de l'orbe compte tout seul si l'écran est ouvert."
 
 
+def _semaine_de(m):
+    """« la première semaine de janvier », « la semaine du 11 janvier »."""
+    import datetime
+    MO = "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split()
+    q, t = m.string, datetime.date.today()
+    x = re.search(r"semaine du (\d{1,2})(?:er)? (" + "|".join(MO) + ")", q)
+    y = re.search(r"(premiere|deuxieme|troisieme|quatrieme|derniere) semaine (?:de |d')(" + "|".join(MO) + ")", q)
+    mo = MO.index((x or y)[2]) + 1
+    a = t.year + (mo < t.month)
+    try:
+        j = datetime.date(a, mo, int(x[1])) if x else datetime.date(a, mo, {"premiere": 1, "deuxieme": 8, "troisieme": 15, "quatrieme": 22, "derniere": 25}[y[1]])
+    except ValueError:
+        return None
+    f = j + datetime.timedelta(days=6)
+    nom = lambda d: f"{'1er' if d.day == 1 else d.day} {['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][d.month - 1]}"
+    return _google(lambda g: g.agenda_say(j, f, f"du {nom(j)} au {nom(f)}"))
+
+
 def _voeux(m):
     import datetime
     t = datetime.date.today(); a = t.year + (t.month == 12)
@@ -240,12 +258,13 @@ def _weather(m):
 def _google(go):
     """Lecture Google sans IA. Accès coupé : dit tout de suite pourquoi, au lieu de laisser l'IA chercher."""
     import google_apps
-    if not google_apps.TOKEN.exists():
+    import agenda_lien
+    if not google_apps.TOKEN.exists() and not agenda_lien.pret():
         return None
     try:
         return go(google_apps)
-    except google_apps.Expired as e:
-        return str(e)
+    except google_apps.Expired:
+        return "La connexion Google a expiré, monsieur : ni mails ni agenda pour l'instant. Un clic la rétablit : à l'accueil, « Reconnecter ». Pour l'agenda, l'adresse secrète dans Réglages, Google évite ces coupures."
 
 
 def _mails(m):
@@ -1199,6 +1218,12 @@ RULES = [(re.compile("^" + PRE + r"(?:" + perso.rx(rx) + ")" + POST + "$"), f) f
     (r"(?=.*\b(?:bande[ -]annonce|trailer|teaser)\b)(?=.*\b(?:roman|livre|ebook)\b)(?=.*\b(?:comment|reussir|conseils?|idees?)\b).{12,110}", _relu("bande_annonce")),
     (r"(?=.*\bpatiente?s?\b)(?=.*\b(?:peur|phobie|panique|angoisse\w*)\b)(?=.*\b(?:piqures?|aiguilles?|prise de sang|soins?|perfusion)\b).{12,120}", _relu("peur_piqure")),
     (r"(?=.*\bbadge\b)(?=.*\b(?:perds?|perdu|perte|vole|oublie)\b).{10,110}", _relu("badge_perdu")),
+    (r"(?=.*\b(?:programme|agenda|prevu|rendez[ -]vous|planning)\b)(?=.*\bsemaine (?:du \d|de |d'))(?=.*\b(?:mon|mes|j'ai|quoi|ai[ -]je)\b)(?!.*\b(?:cree|fais|prepare|entrainement|sommeil|repas)\b).{12,110}", _semaine_de),
+    (r"(?=.*\b(?:dire non|refuser)\b)(?=.*\b(?:heures? sup\w*|heure de plus|remplacement|rester plus)\b).{12,130}", _relu("refus_heure_sup")),
+    (r"(?=.*\b(?:§M|moto)\b)(?=.*\b(?:printemps|sortie d'hivernage|remettre en route|reprendre la route|apres l'hiver)\b).{12,120}", _relu("moto_printemps")),
+    (r"(?=.*\b(?:anglais|langue)\b)(?=.*\b(?:patients?|visiteurs?|hopital|urgences)\b)(?=.*\b(?:a l'aise|parler|comprendre|comment)\b)(?!.*\b(?:phrases?|vocabulaire|traduis|traduire|dis)\b).{12,120}", _relu("anglais_patient")),
+    (r"(?=.*\bssiap\b)(?=.*\b(?:ads|aps|agent de (?:securite|surete)|tfp)\b)(?=.*\b(?:differences?|entre|compar\w*|quoi)\b)(?!.*\b(?:suisse|fiches?|quiz)\b).{10,120}", _relu("ads_ssiap")),
+    (r"(?=.*\b(?:message|sms|mot|texte|souhaiter)\b)(?=.*\bbonne annee\b)(?=.*\b(?:collegues?|equipe|service)\b).{12,120}", _relu("voeux_collegues")),
     (r"(?=.*\b(?:ivre|alcoolise\w*|bourre|saoul|soul|drogue)\b)(?=.*\b(?:voiture|volant|conduire|cles?|moto|scooter|repartir)\b)(?=.*\b(?:visiteur|patient|homme|quelqu'un|personne|ami|collegue|proche)\b)(?!.*\b(?:roman|scene|amende|permis|sanction)\b).{15,130}", _relu("ivre_volant")),
     (r"(?=.*\b(?:demarr\w*|repartir|depart)\b)(?=.*\ben (?:cote|pente|montee)\b).{12,110}", _relu("cote_moto")),
     (r"(?=.*\bjalousie|jaloux|jalouse\b)(?=.*\b(?:scene|roman|livre|personnage|chapitre)\b)(?=.*\b(?:comment|conseils?|reussir)\b).{12,110}", _relu("jalousie_roman")),

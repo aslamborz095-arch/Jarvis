@@ -153,6 +153,9 @@ function regarde(now, dt, st, fo) {
   coeur.position.set(X * 1.25, Y * 1.25, 0.5); halo.position.set(X * 0.5, Y * 0.5, 0); noyau.position.set(X, Y, 0); for (const [m, o] of irisMats) m.opacity = o * (1 - fo) * Math.min(1, U.naiss.value * 1.2);
 }
 cadran.add(cercle(2.72, 0.2));
+// Une liaison manque (Google coupé) : un arc orange bat lentement en bas à droite du cadran
+const arcManque = new THREE.Mesh(new THREE.RingGeometry(2.94, 2.99, 24, 1, -0.95, 0.42), new THREE.MeshBasicMaterial({ color: 0xffb054, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); arcManque.visible = false; cadran.add(arcManque);
+const manque = (oui) => { arcManque.visible = !!oui; };
 const grad = (() => {
   const p = []; for (let i = 0; i < 180; i++) { const a = (i / 180) * Math.PI * 2, l = i % 15 ? 0.045 : 0.13; p.push(Math.cos(a) * 2.79, Math.sin(a) * 2.79, 0, Math.cos(a) * (2.79 + l), Math.sin(a) * (2.79 + l), 0); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
@@ -499,6 +502,7 @@ function frame(now) {
     if (flux.visible) { if (st === "thinking" || st === "speaking") u.sens.value = st === "thinking" ? 1 : -1; u.cours.value = (u.cours.value + dt * (u.sens.value > 0 ? 1 + Math.min(1.2, pense * 0.12) : -0.75) + 1000) % 1000; } }
   if (artifice >= 0) { artifice += dt; const u = gerbes.material.uniforms; gerbes.visible = true; u.t.value = artifice; u.px.value = ratio(); u.large.value = Math.min(5, 3.6 * innerWidth / innerHeight); touched = now; if (artifice > 6.2) { artifice = -1; gerbes.visible = false; } }
   if (rond < 40) rond += dt * (6.5 + rond * 0.35); { const u = sol.material.uniforms; u.onde.value = rond; u.px.value = ratio(); u.foyer.value = reactor.position.x; u.vie.value = CALME ? 1 : Math.min(1, u.vie.value + dt * 0.45); sol.visible = level < 3 && !FX.perdu; }
+  if (arcManque.visible) arcManque.material.opacity = CALME ? 0.7 : 0.5 + 0.4 * Math.sin(t * 2.4);
   if (paillettes) { paillettes.visible = level < 3 && !FX.urgence && !FX.perdu; paillettes.material.uniforms.t.value = t; paillettes.material.uniforms.px.value = ratio(); }
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;
 
@@ -509,4 +513,4 @@ function frame(now) {
   composer.render();
 }
 requestAnimationFrame(frame);
-window.FX3D = { place, suivre, signal, outil, sujet, minuteur, journee, ecrit, reve, vague, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };
+window.FX3D = { place, suivre, signal, outil, sujet, minuteur, journee, ecrit, reve, vague, manque, fete, teinte() { const c = window.Couleur || {}; STATE_COL.idle = c.d3; STATE_COL.thinking = c.chaud3; STATE_COL.speaking = c.dit3; touched = performance.now(); }, get level() { return level; } };

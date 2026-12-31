@@ -867,6 +867,11 @@ $("g-save").onclick = async () => {
   $("g-status").textContent = r.ok ? "✔ Fichier enregistré. Cliquez CONNECTER GOOGLE." : "✖ " + r.error;
   if (r.ok) $("g-json").value = "";
 };
+$("g-ics-ok").onclick = async () => {
+  $("g-ics-ok").disabled = true; $("g-ics-out").textContent = "Essai en cours…";
+  try { const r = await api("/api/google/agenda", { method: "POST", body: JSON.stringify({ json: $("g-ics").value.trim() }) }); $("g-ics-out").textContent = r.ok ? r.texte : r.error; if (r.ok) $("g-ics").value = ""; } catch { $("g-ics-out").textContent = "Jarvis ne répond pas."; }
+  $("g-ics-ok").disabled = false;
+};
 $("g-connect").onclick = () => {
   if (!/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { $("g-status").textContent = "La connexion Google se fait depuis le PC (http://127.0.0.1:8765)."; return; }
   window.open("/api/google/auth", "_blank");

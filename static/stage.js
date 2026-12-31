@@ -203,6 +203,7 @@
       const d = await r.json(), m = (d.meteo || "").match(/: (-?\d+) °C, (.+?), entre (-?\d+) et (-?\d+) °C, (\d+) %/), z = $("meteo");
       z.hidden = !m; if (m) document.body.dataset.temps = GENRES[CIEL.findIndex(([r]) => r.test(m[2].toLowerCase()))]; else delete document.body.dataset.temps;      // pluie, neige, brume… passent aussi derrière l'orbe
       if (m) { const t = el("div"); t.append(el("b", "", m[1] + "°"), el("div", "", /pluie|averse|bruine/.test(m[2]) ? `${m[2]}, ${m[5]} %` : `${m[2]}, pluie ${m[5]} %`)); z.replaceChildren(ciel(m[2]), t); }
+      { const b = $("coupe-g"), non = !!d.google; if (b && b.hidden === non) { b.hidden = !non; window.FX3D?.suivre?.(); } window.FX3D?.manque?.(non); }
       window.FX3D?.journee?.(d.soleil, d.auj); minuteur(d.minuteurs); if (d.couleur && window.Couleur && d.couleur !== window.Couleur.nom && !(window._teinte > Date.now() - 4000)) window.Couleur.mets(d.couleur, true);
       const a = $("agenda"); a.replaceChildren();
       const bloc = (nom, l, f) => { if (l?.length) { a.append(el("h3", "", nom)); l.forEach((x) => a.append(f(x))); } };
@@ -210,5 +211,9 @@
       bloc("À faire", d.taches, (x) => el("p", "", x));
     } catch {}
   }
+  if ($("coupe-g")) $("coupe-g").onclick = () => {
+    if (!/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { $("coupe-g").lastChild.textContent = "À faire sur le PC"; return; }
+    window.open("/api/google/auth", "_blank"); const t = setInterval(jour, 4000); setTimeout(() => clearInterval(t), 180000);
+  };
   if (location.host !== "appassets.androidplatform.net") { setTimeout(jour, 600); setInterval(jour, 60000); }
 })();

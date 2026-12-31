@@ -31,3 +31,5 @@ matplotlib
 bleak
 zeroconf
 PyChromecast
+# agenda par adresse iCal (agenda_lien.py)
+python-dateutil

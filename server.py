@@ -271,7 +271,8 @@ def jour(request: Request, x_jarvis_token: str = Header("")):
     import time, proactive
     if time.time() - _JOUR[0] > 1200 or not _JOUR[1]:
         _JOUR[:] = [time.time(), proactive.weather()]
-    return {"meteo": _JOUR[1], "minuteurs": proactive.timers(), "soleil": _soleil(), "auj": [x["when"][11:16] for x in proactive.pending() if x["when"][:10] == time.strftime("%Y-%m-%d") and not x["text"].startswith("minuteur de ")][:12], "couleur": __import__("couleur").lire(), "rappels": [x.lstrip("- ").strip() for x in proactive.reminders_list().splitlines() if x.strip() and not x.startswith("Aucun") and "— minuteur de " not in x][:3],
+    import google_apps
+    return {"google": bool(google_apps.TOKEN.exists() and google_apps.ETAT["ok"] is False), "meteo": _JOUR[1], "minuteurs": proactive.timers(), "soleil": _soleil(), "auj": [x["when"][11:16] for x in proactive.pending() if x["when"][:10] == time.strftime("%Y-%m-%d") and not x["text"].startswith("minuteur de ")][:12], "couleur": __import__("couleur").lire(), "rappels": [x.lstrip("- ").strip() for x in proactive.reminders_list().splitlines() if x.strip() and not x.startswith("Aucun") and "— minuteur de " not in x][:3],
             "taches": [x.lstrip("- ").strip() for x in proactive.tasks_list().splitlines() if x.strip() and not x.startswith("Aucun")][:4]}
 
 
@@ -891,6 +892,19 @@ def google_client(g: GClient, request: Request, x_jarvis_token: str = Header("")
     except Exception as e:
         return {"ok": False, "error": str(e)[:200]}
     return {"ok": True}
+
+
+@app.post("/api/google/agenda")
+def google_agenda(g: GClient, request: Request, x_jarvis_token: str = Header("")):
+    """Adresse secrète de l'agenda (lecture seule), saisie par l'utilisateur dans les réglages."""
+    auth(x_jarvis_token, request)
+    import agenda_lien
+    try:
+        return {"ok": True, "texte": agenda_lien.regle(g.json)}
+    except (ValueError, RuntimeError) as e:
+        return {"ok": False, "error": str(e)[:300]}
+    except Exception as e:
+        return {"ok": False, "error": f"Google ne répond pas ({type(e).__name__})."}
 
 
 @app.get("/api/google/auth")

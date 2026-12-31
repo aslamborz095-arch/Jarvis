@@ -3834,6 +3834,35 @@ def test_repas_oeufs():
         assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
 
 
+def test_agenda_lien():
+    import agenda_lien as k, instant, google_apps as g, datetime, tempfile, pathlib
+    D = datetime.datetime
+    ics = "\r\n".join(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:a", "DTSTART;TZID=Europe/Paris:20261207T190000", "DTEND;TZID=Europe/Paris:20261208T070000", "RRULE:FREQ=WEEKLY;BYDAY=MO", "EXDATE;TZID=Europe/Paris:20270111T190000", "SUMMARY:Garde\\, urgen", " ces", "LOCATION:Hôpital", "END:VEVENT",
+                         "BEGIN:VEVENT", "UID:a", "RECURRENCE-ID;TZID=Europe/Paris:20270118T190000", "DTSTART;TZID=Europe/Paris:20270119T200000", "DTEND;TZID=Europe/Paris:20270120T070000", "SUMMARY:Garde déplacée", "END:VEVENT",
+                         "BEGIN:VEVENT", "UID:b", "DTSTART;VALUE=DATE:20270106", "DTEND;VALUE=DATE:20270107", "SUMMARY:Contrôle technique", "END:VEVENT", "BEGIN:VEVENT", "UID:c", "STATUS:CANCELLED", "DTSTART:20270105T090000Z", "SUMMARY:Annulé", "END:VEVENT",
+                         "BEGIN:VEVENT", "UID:d", "DTSTART;TZID=Europe/Paris:20260101T100000", "RRULE:FREQ=DAILY;UNTIL=20260110T235959Z", "SUMMARY:Fini", "END:VEVENT", "END:VCALENDAR"])
+    r = k.lire(ics, D(2027, 1, 4), D(2027, 1, 11)); assert [x["summary"] for x in r] == ["Garde, urgences", "Contrôle technique"] and r[0]["start"]["dateTime"] == "2027-01-04T19:00:00" and r[1]["start"] == {"date": "2027-01-06"}, r
+    r = k.lire(ics, D(2027, 1, 11), D(2027, 1, 25)); assert [x["summary"] for x in r] == ["Garde déplacée"], r
+    for u in ("https://exemple.com/basic.ics", "http://calendar.google.com/calendar/ical/x/private-ab/basic.ics", "https://calendar.google.com/calendar/ical/x/public/basic.ics"):
+        try:
+            k.regle(u); assert False, u
+        except ValueError:
+            pass
+    F, T, A, V = k.FILE, g.TOKEN, g._api, dict(k._VU)
+    try:
+        d = pathlib.Path(tempfile.mkdtemp()); k.FILE, g.TOKEN = d / "l.json", d / "t.json"
+        def coupe(*a, **b): raise g.Expired("expirée")
+        g._api = coupe; g.TOKEN.write_text("{}")
+        assert "Reconnecter" in instant.answer("Quel est mon programme pour la première semaine de janvier ?")
+        k.FILE.write_text("{}"); k._VU.update(t=__import__("time").time(), ics=ics)
+        r = instant._google(lambda x: x.agenda_say(datetime.date(2027, 1, 4), datetime.date(2027, 1, 10), "du 4 au 10 janvier")); assert r.startswith("2 rendez-vous") and "04/01 à 19:00 : Garde, urgences, Hôpital" in r and "toute la journée : Contrôle" in r, r
+    finally:
+        k.FILE, g.TOKEN, g._api = F, T, A; k._VU.clear(); k._VU.update(V)
+    for q, m in (("Comment dire non à une heure supplémentaire sans me fâcher avec mon chef ?", "non au créneau"), ("Comment préparer ma moto pour le printemps ?", "12,6 volts"), ("Comment être plus à l'aise pour parler anglais avec un patient ?", "par cœur"),
+                 ("Quelle est la différence entre un SSIAP 1 et un ADS ?", "CNAPS"), ("Écris-moi un message pour souhaiter la bonne année à mes collègues de nuit", "Trois messages")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:90])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
