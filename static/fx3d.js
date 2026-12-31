@@ -29,7 +29,7 @@ const accent = new THREE.Color(STATE_COL.idle);
 const mats = [];   // matériaux simples qui prennent la couleur de l'état
 const add = (m) => (mats.push(m), m);
 // Uniformes partagés : tout le mouvement est calculé par la carte graphique, le processeur ne fait presque rien
-const U = { t: { value: 0 }, amp: { value: 0.1 }, voix: { value: 0 }, vit: { value: 0 }, col: { value: accent }, px: { value: 1 }, onde: { value: 9 }, etat: { value: new THREE.Vector3() }, eclat: { value: 1 }, naiss: { value: 0 }, forme: { value: 0 }, avant: { value: new THREE.Color(STATE_COL.idle) }, neuf: { value: new THREE.Color(STATE_COL.idle) }, vire: { value: 9 }, centre: { value: new THREE.Vector4() } };
+const U = { t: { value: 0 }, amp: { value: 0.1 }, voix: { value: 0 }, vit: { value: 0 }, col: { value: accent }, px: { value: 1 }, onde: { value: 9 }, etat: { value: new THREE.Vector3() }, eclat: { value: 1 }, naiss: { value: 0 }, forme: { value: 0 }, avant: { value: new THREE.Color(STATE_COL.idle) }, neuf: { value: new THREE.Color(STATE_COL.idle) }, vire: { value: 9 }, bug: { value: 0 }, centre: { value: new THREE.Vector4() } };
 const CALME = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 const reactor = new THREE.Group();   // l'orbe
@@ -37,12 +37,14 @@ scene.add(reactor);
 
 // Relief vivant : trois sinus croisés, bien moins cher qu'un vrai bruit et sans répétition visible
 const RELIEF = `
-uniform float t, amp, voix, vit, onde, eclat, naiss, forme; uniform vec4 centre; uniform vec3 etat, avant, neuf; uniform float vire;      // etat : écoute, réflexion, parole (0 à 1, se fondent l'un dans l'autre)
+uniform float t, amp, voix, vit, onde, eclat, naiss, forme; uniform vec4 centre; uniform vec3 etat, avant, neuf; uniform float vire, bug;      // etat : écoute, réflexion, parole (0 à 1, se fondent l'un dans l'autre)
 // Réflexion : la peau se tord en bandes qui tournent les unes contre les autres
 vec3 tors(vec3 n){
   float a = etat.y * (sin(n.y*3.4 + t*1.25)*1.15 + sin(n.y*7. - t*.8)*.3), c = cos(a), s = sin(a);
   return vec3(c*n.x + s*n.z, n.y, c*n.z - s*n.x);
 }
+// Erreur ou refus : l'image se brouille, des tranches sautent de côté ; une sur trois vire au bleu, comme un signal mal reçu
+vec2 brouille(float y){ float k = floor(y * 9.), s = floor(t * 17.), a = fract(sin(k * 12.9898 + s * 78.233) * 43758.5453), b = fract(a * 57.31); return vec2(step(.52, a) * (b - .5) * 1.7 * bug, step(.68, b) * step(.52, a) * bug); }
 // Changement d'état : la nouvelle couleur descend du sommet, bordée d'un liseré clair
 vec4 teint(vec3 n){ float a = acos(clamp(n.y,-1.,1.)) + sin(atan(n.z,n.x)*3. + t)*.16; return vec4(mix(avant, neuf, smoothstep(a, a + .42, vire)), step(vire, 5.) * exp(-pow((a - vire + .1)*6., 2.))); }
 float relief(vec3 n){
@@ -75,6 +77,7 @@ void main(){
     vec4 c = viewMatrix * vec4(centre.xyz + vec3(cible * 1.5 + sin(vec2(t * 1.3 + g * 50., t * 1.1 + g * 90.)) * .014, .5 + sin(q * 3.14159) * (g * 2. - .8)) * centre.w, 1.);
     m = mix(m, c, q); l = mix(l, (.4 + .24 * sin(g * 60. + t * 2.6)) * ne, q); gros = mix(gros, 1.05, q);
   } else l *= 1. - forme * (dessin > .5 ? .55 : .9);
+  if (bug > .01) { vec2 z = brouille(m.y - centre.y); m.x += z.x * centre.w; te.rgb = mix(te.rgb, vec3(.35, .85, 1.), z.y * .8); }
   gl_PointSize = taille * px * gros * (10. / -m.z);
   gl_Position = projectionMatrix * m;
 }`,
@@ -104,7 +107,7 @@ const filaments = (() => {
   const m = new THREE.LineSegments(geo, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
     vertexShader: `${RELIEF} attribute float g; varying float l; varying vec4 te; void main(){ vec3 n = tors(normalize(position)); float h = relief(n); te = teint(normalize(position)); vec3 f = normalize(normalMatrix * n);
       float train = fract(g - t * .16 - vit * .05); l = naiss * naiss * (.1 + .5 * pow(1. - abs(f.z), 2.) + (.9 + etat.y * .8) * pow(train, 14. - etat.y * 6.)) * (f.z < 0. ? .4 : 1.) * (1. - forme * .93);
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(n * 1.95 * (1. + h), 1.); }`,
+      vec4 m = modelViewMatrix * vec4(n * 1.95 * (1. + h), 1.); if (bug > .01) m.x += brouille(m.y - centre.y).x * centre.w; gl_Position = projectionMatrix * m; }`,
     fragmentShader: `varying float l; varying vec4 te; void main(){ gl_FragColor = vec4(mix(te.rgb, vec3(1.), min(1., l * .35 + te.a * .4)), l + te.a * .25); }` }));
   m.frustumCulled = false; reactor.add(m); return m;
 })();
@@ -423,6 +426,7 @@ function frame(now) {
 
   if (now < suivi || now > vu) { vu = now + 400; suivre1(); }      // le texte qui s'allonge déplace aussi l'orbe
   reactor.position.lerp(vise, Math.min(1, dt * 9)); reactor.scale.setScalar(reactor.scale.x + (taille - reactor.scale.x) * Math.min(1, dt * 9));
+  U.bug.value = CALME ? 0 : Math.max(ko > 0.12 ? ko : 0, FX.perdu && Math.sin(t * 1.9) * Math.sin(t * 0.73) > 0.86 ? 0.4 : 0);
   if (ko && !CALME) reactor.position.x += Math.sin(now * 0.055) * 0.09 * ko * taille;      // un refus de la tête
   tourne += ((st === "thinking" ? 3 : st === "listening" ? 0.45 : 1) - tourne) * k; const sp = tourne;
   peau.rotation.y += dt * 0.09 * sp; filaments.rotation.y = peau.rotation.y; noyau.rotation.y -= dt * 0.3 * sp; noyau.rotation.x += dt * 0.12 * sp;

@@ -3655,6 +3655,21 @@ def test_lettres():
         assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
 
 
+def test_protection():
+    import protection as k, instant, datetime
+    j = datetime.date(2026, 12, 31)
+    R, S, V, n = k.bilan({"temps_reel": True, "age": 1, "analyse": 3, "autres": ["Windows Defender"], "parefeu": [], "pf_lu": True, "maj": "2026-12-20", "redemarrer": False, "uac": 1, "bureau_distant": 1, "build": 26100}, j)
+    assert not R and not S and not n and len(V) == 6 and "rien d'urgent." in k.texte(R, S, V, n)
+    R, S, V, n = k.bilan({"temps_reel": False, "autres": [], "parefeu": ["Public"], "pf_lu": True, "maj": "2026-08-01", "redemarrer": True, "uac": 0, "bureau_distant": 0, "build": 19045}, j)
+    assert len(R) == 4 and len(S) == 3 and "12 octobre 2027" in str(S) and "4 points à corriger" in k.texte(R, S, V, n)
+    R, S, V, n = k.bilan({}, j); assert not R and not V and len(n) == 3 and "pu lire" in k.texte(R, S, V, n)      # rien lu : jamais annoncé en ordre
+    assert "Windows" in instant.answer("Vérifie la sécurité de mon PC") and "Windows" in instant.answer("Est-ce que mon PC est protégé ?")
+    for q, m in (("Un visiteur fait un malaise dans le couloir et sa famille panique, je gère comment ?", "Deux choses à la fois"), ("Comment préparer sa moto pour l'hivernage ?", "stabilisateur"), ("Comment gagner en souplesse pour la lutte ?", "Grenouille"), ("Comment fidéliser mes clients de coaching ?", "créneau fixe"),
+                 ("Comment protéger mon PC contre les virus ?", "Windows + R"), ("Comment comparer deux offres d'emploi en Suisse ?", "13e compris"), ("Comment augmenter le prix de mes planners sans perdre de ventes ?", "10 à 15 %"), ("Comment gérer un collègue qui ne fait pas son travail ?", "Parlez-lui seul")):
+        assert m in (instant.answer(q) or ""), (q, (instant.answer(q) or "")[:80])
+    assert "Il parle ?" in instant.answer("Un visiteur fait un malaise, je fais quoi ?")
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

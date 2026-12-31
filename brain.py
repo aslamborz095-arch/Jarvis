@@ -468,6 +468,7 @@ GROUPS = {
     "papiers": (("rapport", "incident", "recu", "main courante", "compte rendu", "etiquette"), lambda n: n in ("create_label", "create_incident_report", "create_receipt")),
     "cv": (("cv", "curriculum"), lambda n: n == "create_cv"),
     "schema": (("schema", "logigramme", "organigramme", "arbre de decision", "procedure", "conduite a tenir", "flowchart", "marche a suivre", "protocole"), lambda n: n == "create_flowchart"),
+    "protection": (("virus", "antivirus", "pare-feu", "securite de mon pc", "securite du pc", "pirat", "protege"), lambda n: n == "pc_security"),
     "lettres": (("lettre", "courrier", "mise en demeure", "caution", "depot de garantie", "cumul", "contest"), lambda n: n == "create_letter"),
     "doublons": (("doublon", "en double", "place", "espace disque"), lambda n: n in ("duplicates_report", "duplicates_clean", "disk_report")),
     "calendrier": (("calendrier", "roulement", "jours feries"), lambda n: n == "create_calendar"),
@@ -779,7 +780,7 @@ AGI = re.compile(r"\b(?:enregistr|supprim|ajout|annul|programm|not|cré|lanc|act
 
 def pretend(st, text):
     """25/12 : « Supprime le rappel… » → « C'est fait. », sans aucun outil. L'IA annonce une action qu'elle n'a pas faite."""
-    if st.get("sub") or st.get("faits") or set(st.get("ran", [])) - READ_ONLY - {"plus_d_outils", "health_check", "disk_report", "duplicates_report", "find_files", "search_in_files", "memory_search", "creations_list", "devices_scan", "device_list"}:      # lire l'état du PC n'est pas agir (« micro coupé » après un simple diagnostic, 28/12)
+    if st.get("sub") or st.get("faits") or set(st.get("ran", [])) - READ_ONLY - {"plus_d_outils", "health_check", "disk_report", "duplicates_report", "pc_security", "find_files", "search_in_files", "memory_search", "creations_list", "devices_scan", "device_list"}:      # lire l'état du PC n'est pas agir (« micro coupé » après un simple diagnostic, 28/12)
         return False
     q = [m["content"] for m in st["messages"] if m.get("role") == "user" and isinstance(m.get("content"), str) and not m["content"].startswith("Tu n'as ")]
     q = _plain(re.sub(r"\[[^\]]*\]\s*", "", q[-1])).strip() if q else ""
@@ -904,7 +905,7 @@ def _call_model(st):
 
 
 # Résultats qui sont déjà une réponse lisible
-DIRECT = {"duplicates_clean", "pc_slow", "print_cost", "name_ideas", "route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
+DIRECT = {"pc_security", "duplicates_clean", "pc_slow", "print_cost", "name_ideas", "route_plan", "weather_forecast", "reminders_list", "tasks_list", "calendar_list", "briefing", "disk_report", "currency_convert",
           "place_search", "train_search", "team_matches", "matchs_du_jour", "book_read", "job_search", "rent_search", "client_log", "writing_log", "hours_log", "shopping_add", "training_log", "maintenance_log", "application_add", "fuel_prices", "cinema_today", "numero_urgence", "salaire_suisse", "password_generate", "tv_programme", "news_headlines", "price_compare", "echeances_status", "parcels_status", "emploi_status", "logement_status", "fuites_status",
           "admin_mail_status", "finances_status", "placements_status", "revenus_status", "vinted_status", "leboncoin_status", "factures_list", "listing_generate"}
 # Question qui demande plus que le résultat brut (avis, tri, suite) : l'IA garde la main
