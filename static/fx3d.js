@@ -185,7 +185,7 @@ const dixieme = (() => {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); const m = (o) => add(new THREE.LineBasicMaterial({ color: accent, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }));
   const vide = new THREE.LineSegments(g.clone(), m(0)), plein = new THREE.LineSegments(g, m(0)), tete = lueur(0); tete.scale.setScalar(0.5); cadran.add(vide, plein, tete); return { vide, plein, tete, fin: 0, total: 1, vu: 0 };
 })();
-function minuteur(fin, total) { dixieme.fin = fin; if (fin) dixieme.total = total; }
+function minuteur(fin, total, an) { dixieme.fin = fin; if (fin) dixieme.total = total; dixieme.an = !!(fin && an); }      // an : les dernières secondes de l'année
 
 // Le sol : une nappe de points sous l'orbe. Chaque question, chaque changement d'état, chaque mot dit y envoie une onde qui s'éloigne
 const sol = (() => {
@@ -501,6 +501,7 @@ function signal(quoi) {
   humeur = quoi; fin = performance.now() + (quoi === "ko" ? 1500 : 1350); touched = performance.now(); if (quoi === "ok") { eclat = CALME ? eclat : 0; choc = CALME ? choc : -0.4; vague(); } issue(quoi); }
 U.naiss.value = CALME ? 1 : 0;
 for (const ev of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(ev, () => { touched = performance.now(); }, { passive: true });
+let elan = 0, pluieOr = 0; const OR = new THREE.Color(0xffc861);      // dernière minute de l'année : la poussière d'or accélère, l'orbe se dore
 let vise3 = null; const lum = document.getElementById("s-lum"); if (lum) lum.vu = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -515,6 +516,7 @@ function frame(now) {
   const flash = now < fin, ko = flash && humeur === "ko" ? (fin - now) / 850 : 0;
   tmpCol.setHex(flash ? FLASH[humeur] : FX.perdu ? PERDU : FX.urgence && st !== "listening" ? ALERTE : STATE_COL[st]); if (!flash && st === "idle" && !FX.perdu && !FX.urgence) tmpCol.offsetHSL(Math.sin(t * 0.11) * 0.025, 0, 0);      // en veille, la teinte dérive à peine
   { const c = flash ? FLASH[humeur] : FX.perdu ? PERDU : FX.urgence && st !== "listening" ? ALERTE : STATE_COL[st]; if (c !== vise3) { U.avant.value.copy(vise3 === null ? tmpCol : accent); vise3 = c; U.vire.value = CALME ? 9 : 0; } if (U.vire.value < 9) U.vire.value = Math.min(9, U.vire.value + dt * (flash ? 7 : 3.4)); U.neuf.value.copy(CALME ? accent : tmpCol); }
+  { const r = dixieme.an ? dixieme.fin - now : -1; elan += ((r > 0 && r < 60000 ? 1 - r / 60000 : 0) - elan) * Math.min(1, dt * 2); if (elan > 0.01 && !flash && !FX.urgence && !FX.perdu) { tmpCol.lerp(OR, 0.25 + elan * 0.6); if (!CALME) U.neuf.value.copy(tmpCol); } }
   accent.lerp(tmpCol, Math.min(1, dt * (flash ? 12 : 3)));
   but.set(st === "listening" ? 1 : 0, st === "thinking" && !CALME ? 1 : 0, st === "speaking" ? 1 : 0); poids.lerp(but, Math.min(1, dt * 2.6));
   if (eclat < 1) eclat = Math.min(1, eclat + dt * 0.85); U.eclat.value = eclat;
@@ -574,7 +576,7 @@ function frame(now) {
   if (artifice >= 0) { artifice += dt; const u = gerbes.material.uniforms; gerbes.visible = true; u.t.value = artifice; u.px.value = ratio(); u.large.value = Math.min(5, 3.6 * innerWidth / innerHeight); touched = now; if (artifice > 6.2) { artifice = -1; gerbes.visible = false; } }
   if (rond < 40) rond += dt * (6.5 + rond * 0.35); { const u = sol.material.uniforms; u.onde.value = rond; u.px.value = ratio(); u.foyer.value = reactor.position.x; u.vie.value = CALME ? 1 : Math.min(1, u.vie.value + dt * 0.45); sol.visible = level < 3 && !FX.perdu; }
   if (arcManque.visible) arcManque.material.opacity = CALME ? 0.7 : 0.5 + 0.4 * Math.sin(t * 2.4);
-  if (paillettes) { paillettes.visible = level < 3 && !FX.urgence && !FX.perdu; paillettes.material.uniforms.t.value = t; paillettes.material.uniforms.px.value = ratio(); }
+  if (paillettes) { paillettes.visible = level < 3 && !FX.urgence && !FX.perdu; pluieOr += dt * (1 + 13 * elan * elan); paillettes.material.uniforms.t.value = pluieOr; paillettes.material.uniforms.px.value = ratio(); }
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;
 
   if (prise.id === null) { prise.ax += prise.vx * dt; prise.ay += prise.vy * dt; prise.vx *= Math.exp(-dt * 1.5); prise.vy *= Math.exp(-dt * 1.5); prise.ay += (Math.round(prise.ay / 6.2832) * 6.2832 - prise.ay) * Math.min(1, dt * 0.9); }      // l'élan s'éteint, l'orbe se redresse

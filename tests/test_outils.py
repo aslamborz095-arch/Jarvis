@@ -3960,6 +3960,13 @@ def test_dos_chat():
         assert x in (instant.answer(q) or ""), q
 
 
+def test_conserve():
+    import conserve as k, instant
+    for q, x in (("Combien de temps se garde le foie gras entamé ?", "2 à 3 jours"), ("Combien de temps garder du riz cuit au frigo ?", "2 jours"), ("Le saumon fumé ouvert se conserve combien de jours ?", "2 jours"), ("Donne-moi un petit discours pour minuit", "Bonne année"), ("Comment aider quelqu'un qui a trop bu ?", "Appelez le 15"), ("Que faire si mon chat a peur des pétards ?", "fenêtres")):
+        assert x in (instant.answer(q) or ""), q
+    assert "Plat cuisiné" not in (instant.answer("Combien de temps garder les fiches de paie ?") or "")
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""

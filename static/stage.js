@@ -190,11 +190,11 @@
     if (!compte) return; const r = compte.fin - performance.now(); if (r <= 0) return finMinuteur(true);
     const s = Math.ceil(r / 1000), h = Math.floor(s / 3600), n = (h ? h + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") : Math.floor(s / 60)) + ":" + String(s % 60).padStart(2, "0");
     if (n === vus) return; vus = n; const z = $("compte"); if (z.hidden) { z.hidden = false; window.FX3D?.suivre?.(); } z.classList.toggle("presque", s <= 10); z.replaceChildren(el("b", "", n), ...(compte.autres ? [el("small", "", `et ${compte.autres} autre${compte.autres > 1 ? "s" : ""}`)] : []));
-    if (s <= 10) { window.FX3D?.signal?.("touche"); window.FX3D?.ecrit?.(String(s), 1300); } window.FX3D?.minuteur?.(compte.fin, compte.total);
+    if (s <= 10) { window.FX3D?.signal?.("touche"); window.FX3D?.ecrit?.(String(s), 1300); } window.FX3D?.minuteur?.(compte.fin, compte.total, compte.nom === "nouvel an");
   }
   function finMinuteur(ok) {
-    clearInterval(tic); compte = null; vus = ""; window.FX3D?.minuteur?.(0, 1); const z = $("compte"); z.classList.remove("presque");
-    if (ok) { window.FX3D?.signal?.("ok"); z.replaceChildren(el("b", "", "Terminé")); } setTimeout(() => { if (!compte) { z.hidden = true; window.FX3D?.suivre?.(); } }, ok ? 8000 : 0); if (ok) setTimeout(jour, 9000);
+    const an = compte?.nom === "nouvel an"; clearInterval(tic); compte = null; vus = ""; window.FX3D?.minuteur?.(0, 1); const z = $("compte"); z.classList.remove("presque");
+    if (ok) { window.FX3D?.signal?.("ok"); z.replaceChildren(el("b", "", an ? "Bonne année" : "Terminé")); } setTimeout(() => { if (!compte) { z.hidden = true; window.FX3D?.suivre?.(); } }, ok ? 8000 : 0); if (ok) setTimeout(jour, 9000);
   }
 
   // ---------- Panneau « Aujourd'hui » ----------
