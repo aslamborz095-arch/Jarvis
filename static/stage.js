@@ -27,8 +27,18 @@
   const lien = (c, page) => (page ? "/voir/" : "/api/doc/") + encodeURIComponent(c.dossier) + "/" + encodeURIComponent(c.nom) + (!page && jeton() ? "?t=" + encodeURIComponent(jeton()) : "");
 
   let part = 0;
+  // Une fiche en remplace une autre : l'ancienne rétrécit et file dans l'orbe, la nouvelle se projette
+  function aspire() {
+    const S = $("stage"); if (CALME || document.hidden || S.classList.contains("tire")) return;
+    const r = S.getBoundingClientRect(), o = $("reactor").getBoundingClientRect(); if (r.height < 40) return;
+    const g = S.cloneNode(true); g.querySelectorAll("iframe,video,audio,canvas,.trame").forEach((x) => x.remove()); g.querySelectorAll("[id]").forEach((x) => { x.className += " f-" + x.id; x.removeAttribute("id"); }); g.removeAttribute("id"); g.className = "fantome"; g.inert = true; g.setAttribute("aria-hidden", "true");
+    Object.assign(g.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }); document.body.append(g);
+    const dx = o.left + o.width / 2 - (r.left + r.width / 2), dy = o.top + o.height / 2 - (r.top + r.height / 2);
+    g.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx * 0.35}px,${dy * 0.5}px) scale(.55,.5)`, opacity: 0.75, offset: 0.5 }, { transform: `translate(${dx}px,${dy}px) scale(.05,.04)`, opacity: 0 }], { duration: 430, easing: "cubic-bezier(.5,0,.75,.4)" }).onfinish = () => { g.remove(); window.FX3D?.signal?.("touche"); };
+    setTimeout(() => g.remove(), 1200); S.style.animation = "none"; void S.offsetWidth; S.style.animation = "";
+  }
   function ouvrir(titre, plein) {
-    clearTimeout(part); document.body.classList.remove("range"); if (vue) retient(); titreVu = titre;
+    clearTimeout(part); document.body.classList.remove("range"); if (!$("stage").hidden) aspire(); if (vue) retient(); titreVu = titre;
     window.decode ? window.decode($("s-titre"), titre) : ($("s-titre").textContent = titre); $("s-outils").replaceChildren(); $("s-corps").replaceChildren(); $("s-corps").scrollTop = 0;
     $("stage").classList.toggle("plein", !!plein);
     $("stage").hidden = false; document.body.classList.add("scene");

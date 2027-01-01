@@ -4008,6 +4008,20 @@ def test_cles_doubles():
                 assert len(k) == len(set(k)), (f.name, n.lineno, [x for x in set(k) if k.count(x) > 1])
 
 
+def test_personnages():
+    import personnages as k, instant, brain, studio
+    t = ("Ce soir-là, Nadia regarda Viktor sans un mot. Alors Viktor posa la main de Nadia sur la table. Elle pensa que Nadia mentait, et que Viktor le savait. Dehors, la pluie tombait sur la ville. " * 6)
+    N, L = k.releve(t); assert {n for n, _ in N} == {"Nadia", "Viktor"} and L and L[0][:2] == ("Nadia", "Viktor"), (N, L)
+    c, brain._cartes = brain._cartes, lambda *a: None
+    try:
+        r = instant.answer("Fais-moi une fiche de personnage pour mon roman"); assert "personnages sont ouverts" in r, r
+    finally:
+        brain._cartes = c
+    for q, x in (("Quel congé pour passer un entretien en Suisse ?", "Aucun congé spécial"), ("Comment éviter les crampes la nuit ?", "rampe"), ("Que mettre dans une trousse de secours moto ?", "compressif"), ("Comment faire une projection de tête en lutte ?", "jamais prise seule"),
+                 ("Comment retirer un tatouage de rouille sur la carrosserie ?", "Convertisseur"), ("Quelles questions poser à un client avant la première séance de coaching ?", "avis médical"), ("Combien de temps faut-il pour apprendre l'allemand ?", "| B1 |")):
+        assert x in (instant.answer(q) or ""), q
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
