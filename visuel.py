@@ -9,7 +9,7 @@ ROOT = pathlib.Path.home() / "Documents" / "Jarvis"
 SORTIE, SOURCES = ROOT / "Visuels", ROOT / ".sources"
 # nom : (largeur, hauteur en px, agrandissement, format d'impression)
 FORMATS = {"affiche": (1000, 1414, 2.5, "210mm 297mm"), "flyer": (840, 1188, 2.5, "148mm 210mm"), "carte": (850, 550, 2, "85mm 55mm"), "carre": (1080, 1080, 2, ""), "publication": (1080, 1350, 2, ""),
-           "story": (1080, 1920, 1.5, ""), "banniere": (1600, 600, 2, ""), "miniature": (1280, 720, 2, ""), "logo": (1000, 1000, 2, ""), "_vente": (1500, 1125, 2, "")}
+           "story": (1080, 1920, 1.5, ""), "banniere": (1600, 600, 2, ""), "miniature": (1280, 720, 2, ""), "logo": (1000, 1000, 2, ""), "_livre": (800, 1280, 2, ""), "_vente": (1500, 1125, 2, "")}
 GENRES = {"poster": "affiche", "a4": "affiche", "a5": "flyer", "prospectus": "flyer", "tract": "flyer", "visite": "carte", "carte de visite": "carte", "instagram": "publication", "post": "publication", "portrait": "publication",
           "reel": "story", "tiktok": "story", "facebook": "banniere", "couverture": "banniere", "paysage": "miniature", "youtube": "miniature", "invitation": "flyer", "square": "carre"}
 

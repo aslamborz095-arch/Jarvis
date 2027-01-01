@@ -4056,6 +4056,27 @@ def test_marque():
     assert "Tableau de marque" not in (instant.answer("Quelles sont les règles du score en lutte ?") or "")
 
 
+def test_couverture():
+    import couverture as k, instant, brain, visuel, docmaker
+    assert "main :is(button,a){pointer-events:auto}" in (pathlib.Path(k.__file__).parent / "static" / "hud.css").read_text(encoding="utf-8"), "les boutons de l'accueil ne reçoivent plus les clics"
+    assert k._lignes("LE TÉMOIN DU COULOIR 9", 5, 660, .8, 384, 150)[0][0] != "LE" and k._lignes("X", 5, 660, .8, 384, 150)[1] == 150
+    h, L, T, dos = k.page_impression("romance", "Ronces <b>", "Léa", "", "Texte", 240, "creme", (139.7, 215.9))
+    assert abs(dos - 15.24) < .01 and abs(L - (2 * 139.7 + 15.24 + 6.4)) < .01 and abs(T - 222.3) < .01 and "<b>" not in h and "rotate(-90deg)" in h
+    assert "rotate(-90deg)" not in k.page_impression("guide", "Court", "Léa", "", "", 60, "blanc", (139.7, 215.9))[0] and "Refusé" in k.create_book_cover("")
+    vu, c, f, im = [], brain._cartes, k.create_book_cover, None
+    brain._cartes = lambda *a: vu.append(a); k.create_book_cover = lambda *a: (vu.append(a), "Visuel créé : x.jpg\nok")[1]
+    try:
+        instant.SOURCE.t = ""
+        r = instant.answer("Crée la couverture de mon roman « La nuit des ronces » de Léa Martin, dark romance, 240 pages, avec ce résumé : Elle revient.")
+        a = vu[0]; assert r == "ok" and a[0] == "La nuit des ronces" and a[1] == "Léa Martin" and a[4] == "Elle revient." and a[5] == 240 and k._style(a[2]) == "romance", (r, vu)
+        assert "titre entre guillemets" in instant.answer("Crée une couverture pour mon livre")
+    finally:
+        brain._cartes, k.create_book_cover = c, f
+    for q, x in (("Une famille bloque le couloir des urgences, comment les faire bouger ?", "pas un ordre"), ("Ma voiture tire à droite quand je freine, pourquoi ?", "avant gauche"), ("Comment tenir en clinch en boxe thaï ?", "doigts croisés"),
+                 ("Quel plat préparer à l'avance pour trois nuits de travail ?", "chili"), ("Comment annoncer une augmentation de tarif sur Etsy ?", "pas besoin")):
+        assert x in (instant.answer(q) or ""), (q, instant.answer(q))
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
