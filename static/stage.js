@@ -28,17 +28,35 @@
 
   let part = 0;
   function ouvrir(titre, plein) {
-    clearTimeout(part); document.body.classList.remove("range");
+    clearTimeout(part); document.body.classList.remove("range"); if (vue) retient(); titreVu = titre;
     window.decode ? window.decode($("s-titre"), titre) : ($("s-titre").textContent = titre); $("s-outils").replaceChildren(); $("s-corps").replaceChildren(); $("s-corps").scrollTop = 0;
     $("stage").classList.toggle("plein", !!plein);
     $("stage").hidden = false; document.body.classList.add("scene");
     window.FX3D?.suivre?.();
     return $("s-corps");
   }
+  // ---------- Les dernières réponses tournent autour de l'orbe ----------
+  let vue = null; const SOUV = [];
+  function retient() {
+    const v = vue; vue = null; if (!v || !v.nom || document.body.classList.contains("urgence")) return;
+    const i = SOUV.findIndex((x) => x.nom === v.nom); if (i >= 0) SOUV.splice(i, 1); SOUV.unshift(v); SOUV.length = Math.min(5, SOUV.length);
+    $("souvenirs").replaceChildren(...SOUV.map((x, n) => {
+      const b = el("button"); b.type = "button"; b.style.setProperty("--n", n); b.setAttribute("aria-label", "Revoir : " + x.nom);
+      const nom = (on) => { const e = $("souv-nom"), r = b.getBoundingClientRect(); e.textContent = x.nom; e.style.left = Math.min(innerWidth - 276, Math.max(8, r.left + 30)) + "px"; e.style.top = Math.max(8, r.top - 8) + "px"; e.classList.toggle("vu", on); };
+      b.onpointerenter = b.onfocus = () => nom(true); b.onpointerleave = b.onblur = () => nom(false); b.onclick = (e) => { e.stopPropagation(); nom(false); x.ouvre(); }; return b;
+    })); orbite();
+  }
+  function orbite() {      // centre et rayon suivent l'orbe
+    const r = $("reactor"), z = $("souvenirs"); if (!SOUV.length || document.body.classList.contains("scene")) return;
+    z.style.left = r.offsetLeft + r.offsetWidth / 2 + "px"; z.style.top = r.offsetTop + r.offsetHeight / 2 + "px"; z.style.setProperty("--r", r.offsetWidth * 0.5 + "px");
+  }
+  new ResizeObserver(orbite).observe($("reactor")); addEventListener("resize", orbite);
+  const garde = (ouvre) => { vue = { nom: (titreVu || "").slice(0, 90), ouvre }; };
+  let titreVu = "";
   function fermer() {
-    if ($("stage").hidden) return;
+    if ($("stage").hidden) return; retient();
     urgence(false);
-    const fin = () => { $("stage").hidden = true; $("s-corps").replaceChildren(); document.body.classList.remove("scene", "range"); window.FX3D?.suivre?.(); };
+    const fin = () => { $("stage").hidden = true; $("s-corps").replaceChildren(); document.body.classList.remove("scene", "range"); window.FX3D?.suivre?.(); orbite(); };
     clearTimeout(part);
     if (CALME || document.hidden) return fin();
     document.body.classList.add("range"); part = setTimeout(fin, 210);      // la scène se replie dans l'orbe avant qu'il ne reprenne sa place
@@ -116,7 +134,7 @@
   }
   function reponse(res, demande) {
     const r = montre(res, demande), u = r && /ne remplacent pas les consignes du 15/.test(res.riche || res.reply || "");
-    if (r) urgence(u); if (u && !res.cartes?.length) outil("Pas à pas", () => window.send?.("Ouvre le guide d'urgence"));
+    if (r && !u) garde(() => reponse(res, demande)); if (r) urgence(u); if (u && !res.cartes?.length) outil("Pas à pas", () => window.send?.("Ouvre le guide d'urgence"));
     return r;
   }
   function montre(res, demande) {
@@ -178,7 +196,7 @@
     const C = $("s-corps"), bas = () => S.classList.toggle("suite", !S.classList.contains("plein") && C.scrollHeight - C.scrollTop - C.clientHeight > 12);
     C.addEventListener("scroll", bas, { passive: true }); new ResizeObserver(bas).observe(C); new MutationObserver(() => requestAnimationFrame(bas)).observe(C, { childList: true, subtree: true }); }
   addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });
-  window.Scene = { reponse, carte, fermer, fiche, ciel, GENRE, svg, jour: () => jour() };
+  window.Scene = { reponse, carte: (c) => { carte(c); garde(() => window.Scene.carte(c)); }, fermer, fiche, ciel, GENRE, svg, jour: () => jour() };
 
   // ---------- Minuteur : un anneau se vide autour de l'orbe, le temps restant s'affiche dessous ----------
   let compte = null, tic = 0, vus = "";

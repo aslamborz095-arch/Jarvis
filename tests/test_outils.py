@@ -3985,6 +3985,29 @@ def test_rafales():
         assert x in (instant.answer(q) or ""), q
 
 
+def test_previsionnel():
+    import previsionnel as k, instant, brain, studio
+    c, brain._cartes = brain._cartes, lambda *a: None
+    try:
+        r = instant.answer("Fais-moi un tableau de mes revenus possibles cette année"); assert "| Total |" in r and "Ajoutez votre salaire" in r, r
+        t = (studio.APPS / k.NOM).read_text(encoding="utf-8"); assert "__S__" not in t and "__A__" not in t
+        r = instant.answer("Simule mes revenus de l'année avec un salaire net de 1700 et des séances à 40 euros"); assert "20 400 €" in r and "Ajoutez" not in r, r
+    finally:
+        brain._cartes = c
+    for q, x in (("Comment réviser la voiture moi-même ?", "chandelles"), ("Combien me coûterait un appartement de 2 pièces à Genève ?", "la cuisine compte"), ("Comment améliorer ma saisie de lutte ?", "poignet"), ("Quel est le meilleur format pour un ebook ?", "EPUB")):
+        assert x in (instant.answer(q) or ""), q
+
+
+def test_cles_doubles():
+    """Une clé écrite deux fois dans un dictionnaire efface la première sans un mot (groupe « revenus », 01/01/2027)."""
+    import ast, pathlib
+    for f in pathlib.Path(__file__).parent.parent.glob("*.py"):
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if isinstance(n, ast.Dict):
+                k = [x.value for x in n.keys if isinstance(x, ast.Constant)]
+                assert len(k) == len(set(k)), (f.name, n.lineno, [x for x in set(k) if k.count(x) > 1])
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
