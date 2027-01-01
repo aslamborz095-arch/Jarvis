@@ -4017,9 +4017,28 @@ def test_personnages():
         r = instant.answer("Fais-moi une fiche de personnage pour mon roman"); assert "personnages sont ouverts" in r, r
     finally:
         brain._cartes = c
-    for q, x in (("Quel congé pour passer un entretien en Suisse ?", "Aucun congé spécial"), ("Comment éviter les crampes la nuit ?", "rampe"), ("Que mettre dans une trousse de secours moto ?", "compressif"), ("Comment faire une projection de tête en lutte ?", "jamais prise seule"),
+    for q, x in (("Quel congé pour passer un entretien en Suisse ?", "Aucun congé spécial"), ("Comment éviter les crampes la nuit ?", "Crampe de nuit"), ("Que mettre dans une trousse de secours moto ?", "compressif"), ("Comment faire une projection de tête en lutte ?", "jamais prise seule"),
                  ("Comment retirer un tatouage de rouille sur la carrosserie ?", "Convertisseur"), ("Quelles questions poser à un client avant la première séance de coaching ?", "avis médical"), ("Combien de temps faut-il pour apprendre l'allemand ?", "| B1 |")):
         assert x in (instant.answer(q) or ""), q
+
+
+def test_plan_piece():
+    import plan_piece as k, instant, brain, studio
+    from toolbox import plain
+    assert k._mesures("studio de 4 m sur 5,5 m")[:2] == (400, 550) and k._mesures("piece de 320 x 410 cm")[:2] == (320, 410) and k._mesures("chambre de 3.2 sur 4")[:2] == (320, 400), k._mesures("studio de 4 m sur 5,5 m")
+    l, h, n = k._mesures("studio de 20 m2"); assert abs(l * h / 1e4 - 20) < .5 and "supposé" in n, (l, h, n)
+    L = k._meubles(plain("un lit 160, deux chaises, une table basse, une table, un bureau et un canapé-lit")); assert sorted(L) == sorted(["Lit 160", "Chaise", "Chaise", "Table basse", "Table", "Bureau", "Canapé-lit"]), L
+    vu, c, brain._cartes = [], brain._cartes, lambda *a: vu.append(a)
+    try:
+        r = instant.answer("Fais le plan de mon studio de 4 m sur 5 avec un lit 140, un bureau, une armoire et deux chaises"); assert "5 meubles" in r and "4,00 m sur 5,00 m" in r and vu, r
+    finally:
+        brain._cartes = c
+    assert "Refusé" in k.room_plan("x", 20, 500) and "room_plan" in brain.CREE
+    for q, x in (("Un patient refuse de porter son bracelet d'identification, je fais quoi ?", "jamais de force"), ("Comment bien dormir la veille d'un changement de rythme jour vers nuit ?", "90 minutes"), ("Quelle huile pour la fourche de ma moto ?", "manuel d'atelier"),
+                 ("Comment faire un ramassement de jambe simple en lutte ?", "Tête à l'intérieur"), ("Quelles questions poser à la fin d'un entretien en Suisse ?", "prochaines étapes"), ("Comment nettoyer les optiques jaunies de ma voiture ?", "anti-UV"), ("Quel congé pour passer un entretien en Suisse ?", "Aucun congé spécial")):
+        assert x in (instant.answer(q) or ""), (q, instant.answer(q))
+    for q in ("Fais-moi un plan d'entraînement sur 4 semaines", "Comment meubler un studio pas cher ?", "Fais le plan d'un chapitre de mon roman dans une chambre"):
+        assert "à l'échelle" not in (instant.answer(q) or ""), q
 
 
 def test_noms():

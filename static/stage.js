@@ -244,5 +244,25 @@
     if (!/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { $("coupe-g").lastChild.textContent = "À faire sur le PC"; return; }
     window.open("/api/google/auth", "_blank"); const t = setInterval(jour, 4000); setTimeout(() => clearInterval(t), 180000);
   };
+  // La fiche a du relief : elle se penche vers la souris ou avec le téléphone. Immobile, elle redevient plate et le texte reste net.
+  if (!CALME) {
+    const S = $("stage"), F = $("s-ref"), T = $("s-titre"); let bx = 0, by = 0, x = 0, y = 0, f = 0, fx = 0, fy = 0, va = 0, fin = 0, g0 = null, b0 = null;
+    const pas = () => {
+      if (performance.now() > fin) bx = by = 0;
+      x += (bx - x) * 0.14; y += (by - y) * 0.14; const on = Math.abs(bx) + Math.abs(by) > 0.001; f += ((on ? 1 : 0) - f) * 0.14;
+      if (S.hidden || S.classList.contains("plein") || (!on && Math.abs(x) + Math.abs(y) < 0.01 && f < 0.02)) { va = x = y = f = 0; S.style.transform = T.style.transform = ""; F.style.opacity = 0; S.classList.remove("penche"); return; }
+      S.style.transform = `perspective(1100px) rotateX(${(-y * 3.2).toFixed(2)}deg) rotateY(${(x * 4.2).toFixed(2)}deg)`; T.style.transform = `translate(${(x * 5).toFixed(1)}px,${(y * 3).toFixed(1)}px)`;
+      F.style.opacity = f.toFixed(2); F.style.transform = `translate(${fx.toFixed(0)}px,${fy.toFixed(0)}px)`; va = requestAnimationFrame(pas);
+    };
+    const pousse = (a, b, ms) => { if (S.hidden || document.hidden || S.classList.contains("plein") || S.classList.contains("tire")) return; bx = Math.max(-1, Math.min(1, a)); by = Math.max(-1, Math.min(1, b)); fin = performance.now() + ms; if (!va) { S.classList.add("penche"); va = requestAnimationFrame(pas); } };
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse" || S.hidden || e.buttons) return; const r = S.getBoundingClientRect(), a = (e.clientX - r.left) / r.width * 2 - 1, b = (e.clientY - r.top) / r.height * 2 - 1;
+      if (Math.abs(a) > 1.15 || Math.abs(b) > 1.15) return; fx = a * r.width / 2; fy = b * r.height / 2; pousse(a, b, 900);
+    }, { passive: true });
+    addEventListener("deviceorientation", (e) => {      // écart avec la tenue habituelle du téléphone, qui se recale toute seule
+      if (e.gamma == null || S.hidden) { g0 = null; return; } if (g0 === null) { g0 = e.gamma; b0 = e.beta; } const a = (e.gamma - g0) / 16, b = (e.beta - b0) / 16; g0 += (e.gamma - g0) * 0.02; b0 += (e.beta - b0) * 0.02;
+      if (Math.abs(a) + Math.abs(b) < 0.12) return; fx = a * S.offsetWidth * 0.4; fy = b * S.offsetHeight * 0.4; pousse(a, b, 400);
+    });
+  }
   if (location.host !== "appassets.androidplatform.net") { setTimeout(jour, 600); setInterval(jour, 60000); }
 })();
