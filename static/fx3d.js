@@ -188,12 +188,23 @@ const dixieme = (() => {
 function minuteur(fin, total, an) { dixieme.fin = fin; if (fin) dixieme.total = total; dixieme.an = !!(fin && an); }      // an : les dernières secondes de l'année
 
 // Le sol : une nappe de points sous l'orbe. Chaque question, chaque changement d'état, chaque mot dit y envoie une onde qui s'éloigne
+// Le sillage : la poussière et le sol réagissent à la main (souris ou doigt) ; tout se calcule sur la carte graphique
+const SILLAGE = { paume: { value: new THREE.Vector2(9, 9) }, file: { value: new THREE.Vector2() }, souffle: { value: 0 }, ratio: { value: 1 } }, geste = { x: 0, y: 0, vx: 0, vy: 0, f: 0, vu: 0 };
+if (!CALME) for (const ev of ["pointermove", "pointerdown"]) addEventListener(ev, (e) => {
+  const x = e.clientX / innerWidth * 2 - 1, y = 1 - e.clientY / innerHeight * 2, n = performance.now();
+  if (n - geste.vu > 400 || ev === "pointerdown") { SILLAGE.paume.value.set(x, y); geste.vx = geste.vy = 0; } else { geste.vx += x - geste.x; geste.vy += y - geste.y; }
+  geste.f = Math.min(1, geste.f + (ev === "pointerdown" ? 1 : (Math.abs(x - geste.x) + Math.abs(y - geste.y)) * 3)); geste.x = x; geste.y = y; geste.vu = n;
+}, { passive: true });
+function sillage(dt) {
+  const k = Math.min(1, dt * 9), s = SILLAGE.souffle; SILLAGE.paume.value.x += (geste.x - SILLAGE.paume.value.x) * k; SILLAGE.paume.value.y += (geste.y - SILLAGE.paume.value.y) * k; SILLAGE.ratio.value = innerWidth / innerHeight;
+  geste.f *= Math.exp(-dt * 1.1); geste.vx *= Math.exp(-dt * 3.5); geste.vy *= Math.exp(-dt * 3.5); s.value += ((FX.urgence || FX.perdu ? 0 : geste.f) - s.value) * Math.min(1, dt * 6); SILLAGE.file.value.set(Math.max(-1, Math.min(1, geste.vx)), Math.max(-1, Math.min(1, geste.vy)));
+}
 const sol = (() => {
   const nx = LOW ? 84 : 120, nz = LOW ? 30 : 44, p = new Float32Array(nx * nz * 3); let i = 0;
   for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) { p[i++] = (x / (nx - 1) - 0.5) * 22; p[i++] = 0; p[i++] = 2.2 - Math.pow(z / (nz - 1), 1.35) * 15; }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3));
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { t: U.t, voix: U.voix, col: U.col, px: { value: 1 }, etat: U.etat, onde: { value: 40 }, vie: { value: 0 }, foyer: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float t, voix, px, onde, vie, foyer; uniform vec3 etat; varying float l;
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { t: U.t, voix: U.voix, col: U.col, px: { value: 1 }, etat: U.etat, onde: { value: 40 }, vie: { value: 0 }, foyer: { value: 0 }, ...SILLAGE }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float t, voix, px, onde, vie, foyer, souffle, ratio; uniform vec2 paume; uniform vec3 etat; varying float l;
 void main(){
   vec3 p = position; float d = length(vec2(p.x - foyer, (p.z + 1.) * 1.15));
   float front = exp(-pow((d - onde) * .95, 2.)) * exp(-onde * .13);                                  // l'onde s'éloigne et s'éteint
@@ -203,7 +214,8 @@ void main(){
   float h = houle * .09 + front * .85 + parle * .55 + ecoute * .22; p.y += h;
   vec4 m = modelViewMatrix * vec4(p, 1.); float loin = -m.z;
   l = (.6 + .4 * houle + front * 1.9 + max(parle, 0.) * 2.6 + max(ecoute, 0.) * 1.8) * smoothstep(21., 11., loin) * smoothstep(11., 6., abs(p.x)) * smoothstep(0., .9, vie * 14. - d) * (.55 + .45 * exp(-d * .16));
-  gl_PointSize = px * (2.6 + front * 2.) * 13. / loin; gl_Position = projectionMatrix * m;
+  vec4 q = projectionMatrix * m; vec2 v = (q.xy / q.w - paume) * vec2(ratio, 1.6); float pres = souffle * exp(-dot(v, v) * 9.); q.y += pres * .07 * q.w; l += pres * 1.1;      // le sol se soulève et s'éclaire sous la main
+  gl_PointSize = px * (2.6 + front * 2. + pres * 1.6) * 13. / loin; gl_Position = q;
 }`,
     fragmentShader: `uniform vec3 col; varying float l; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; gl_FragColor = vec4(mix(col, vec3(1.), clamp(l - .5, 0., .45)), (1. - d) * l); }` }));
   m.frustumCulled = false; m.position.y = -3.35; scene.add(m); return m;
@@ -315,8 +327,13 @@ function cielNuit(now, dt, t) {
 const N = LOW ? 260 : 700, pos = new Float32Array(N * 3);
 for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 26; pos[i * 3 + 1] = (Math.random() - 0.5) * 15; pos[i * 3 + 2] = -9 + Math.random() * 11; }
 const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(pos, 3)),
-  add(new THREE.PointsMaterial({ color: accent, size: 0.05, map: glowTex, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })));
-scene.add(dust);
+  new THREE.ShaderMaterial({ uniforms: { col: U.col, map: { value: glowTex }, haut: { value: 800 }, ...SILLAGE }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float haut, souffle, ratio; uniform vec2 paume, file; varying float l;
+void main(){ vec4 m = modelViewMatrix * vec4(position, 1.), q = projectionMatrix * m; vec2 n = q.xy / q.w, d = (n - paume) * vec2(ratio, 1.); float r = length(d) + 1e-4, f = souffle * exp(-r * r * 7.);      // près de la main
+  vec2 tour = vec2(-d.y, d.x) / r; n += (d / r * .07 + tour * .1 + file * .22) * f / vec2(ratio, 1.); q.xy = n * q.w; l = .5 + f * 1.5;
+  gl_PointSize = .05 * haut * projectionMatrix[1][1] * .5 / -m.z * (1. + f * 1.5); gl_Position = q; }`,
+    fragmentShader: `uniform vec3 col; uniform sampler2D map; varying float l; void main(){ vec4 c = texture2D(map, gl_PointCoord); gl_FragColor = vec4(c.rgb * mix(col, vec3(1.), clamp(l - .6, 0., .4)), c.a * l); }` }));
+dust.frustumCulled = false; scene.add(dust);
 
 // Le flux : des filets de lumière convergent vers l'orbe pendant la réflexion, repartent de lui quand il parle
 const flux = (() => {
@@ -579,6 +596,7 @@ function frame(now) {
   if (rond < 40) rond += dt * (6.5 + rond * 0.35); { const u = sol.material.uniforms; u.onde.value = rond; u.px.value = ratio(); u.foyer.value = reactor.position.x; u.vie.value = CALME ? 1 : Math.min(1, u.vie.value + dt * 0.45); sol.visible = level < 3 && !FX.perdu; }
   if (arcManque.visible) arcManque.material.opacity = CALME ? 0.7 : 0.5 + 0.4 * Math.sin(t * 2.4);
   if (paillettes) { paillettes.visible = level < 3 && !FX.urgence && !FX.perdu; pluieOr += dt * (1 + 13 * elan * elan); paillettes.material.uniforms.t.value = pluieOr; paillettes.material.uniforms.px.value = ratio(); }
+  sillage(dt); dust.material.uniforms.haut.value = innerHeight * ratio();
   dust.rotation.y = Math.sin(t * 0.03) * 0.1; dust.position.y = (t * 0.02) % 0.6;
 
   if (prise.id === null) { prise.ax += prise.vx * dt; prise.ay += prise.vy * dt; prise.vx *= Math.exp(-dt * 1.5); prise.vy *= Math.exp(-dt * 1.5); prise.ay += (Math.round(prise.ay / 6.2832) * 6.2832 - prise.ay) * Math.min(1, dt * 0.9); }      // l'élan s'éteint, l'orbe se redresse

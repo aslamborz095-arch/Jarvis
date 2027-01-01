@@ -4041,6 +4041,21 @@ def test_plan_piece():
         assert "à l'échelle" not in (instant.answer(q) or ""), q
 
 
+def test_marque():
+    import marque as k, instant, brain, studio
+    fx = (pathlib.Path(studio.__file__).parent / "static" / "fx3d.js").read_text(encoding="utf-8"); assert not re.search(r"(?:uniform|varying|attribute) \w+ [^;]*\bmain\b[^;]*;", fx), "« main » est le nom de la fonction du nuanceur"
+    vu, c, brain._cartes = [], brain._cartes, lambda *a: vu.append(a)
+    try:
+        r = instant.answer("Ouvre un tableau de marque pour un match de lutte gréco entre Karim et Jonas, U17"); assert "Tableau de marque prêt" in (r or "") and vu, r
+    finally:
+        brain._cartes = c
+    h = (studio.APPS / k.NOM).read_text(encoding="utf-8"); assert '{"s": "greco", "a": "jeune", "n": ["Karim", "Jonas"]}' in h, h[h.find("const R="):][:120]
+    for q, x in (("Comment réagir si un patient me filme avec son téléphone ?", "pas l'obliger à effacer"), ("Mon colis est marqué livré mais je n'ai rien reçu", "L216-2"), ("Comment passer le contrôle technique avec un voyant moteur allumé ?", "contre-visite"), ("Combien coûte un abonnement de train en Suisse ?", "195 francs"),
+                 ("Quel échauffement des épaules avant la lutte ?", "Omoplates"), ("Comment remplacer un essuie-glace arrière ?", "référence exacte"), ("Comment changer un essuie-glace ?", "languette")):
+        assert x in (instant.answer(q) or ""), (q, instant.answer(q))
+    assert "Tableau de marque" not in (instant.answer("Quelles sont les règles du score en lutte ?") or "")
+
+
 def test_noms():
     import noms, instant, brain, verif, creator
     creator.CONNU.q = ""
